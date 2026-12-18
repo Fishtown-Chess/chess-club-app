@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
+import type { BlogStore } from "../blog/blog";
 import { useClub } from "../club/useClub";
 import { describeNight, type EventStore, type UpcomingNight } from "../events/events";
 import { useLoaded } from "../lib/useLoaded";
@@ -8,6 +9,7 @@ import { ClubPages } from "../terms/ClubPages";
 import { theWording } from "../wording/wording";
 import { Words } from "../wording/Words";
 import { WhoWeAreRow } from "./About";
+import { NewestPost } from "./Blog";
 import { HowANightWorksRow } from "./HowItWorks";
 import { FULL_LINE, MeetupCard } from "./MeetupCard";
 
@@ -39,9 +41,10 @@ function NightCard({ night, first, now }: { night: UpcomingNight; first: boolean
  * The club's front door for someone who isn't signed in: the club's own lines, then the next meetups,
  * each with who's coming and "Count me in". How a night works and who we are are a row each that
  * opens where it is, so this page stays short and nobody leaves it to read them. The meetups
- * are the one thing a visitor may read.
+ * are the one thing a visitor may read from the database. Under them, the blog's newest post as
+ * one row, when the club has a blog: words that came with the site, not from the database.
  */
-export function Landing({ events, now = realNow }: { events: EventStore | null; now?: () => Date }) {
+export function Landing({ events, blog = null, now = realNow }: { events: EventStore | null; blog?: BlogStore | null; now?: () => Date }) {
   const read = useMemo(() => (events?.loadUpcoming ? () => events.loadUpcoming!() : NO_NIGHTS), [events]);
   const loaded = useLoaded(read, "the next meetups");
   const today = now();
@@ -83,6 +86,8 @@ export function Landing({ events, now = realNow }: { events: EventStore | null; 
           </>
         )}
       </section>
+
+      <NewestPost blog={blog} />
 
       <div className="fold-rows">
         <HowANightWorksRow />

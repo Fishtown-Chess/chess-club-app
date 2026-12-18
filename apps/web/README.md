@@ -42,6 +42,7 @@ Every feature folder under `src/` follows one pattern, so a screen can be tested
 | `organize/` | The organizer's night page, forms and their rules (club time zone, time controls). |
 | `ladder/` | A Ladder night and season: the player's quad and game, each quad's table, the words for seating and closing, and the ladder page's moves. |
 | `people/`, `bans/` | The admin's People screen, bans and concerns. |
+| `blog/` | The blog: `blog.ts`, the one store over the files. The posts are the club's own, in `club/posts/` at the top of the repository, each a Markdown file that `scripts/posts.ts` turns into HTML when the site is built. A post that breaks a rule fails the build and `scripts/posts.test.ts` by name. With no post the app has no blog and shows no link to one. Publishing one is in [the runbook](../../docs/runbook.md#publish-a-post-on-the-blog). |
 | `roster/` | The club's roster, everyone by name. |
 | `menu/` | The menu on a phone: the header's button and the sheet of destinations. A new top-level screen is a row in `menuRows()` and a link in the header's row for laptops. |
 | `feedback/`, `came-back/` | "How was the meetup?", who came back. |
