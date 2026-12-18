@@ -18,7 +18,8 @@ const NO_NIGHTS: () => Promise<UpcomingNight[]> = () => Promise.resolve([]);
 function NightCard({ night, first, now }: { night: UpcomingNight; first: boolean; now: Date }) {
   const full = night.spacesLeft === 0;
   return (
-    // "Competitive" is the homepage's word for a Swiss night (How a night works); a casual one names itself.
+    // Under a meetup's own name the format line keeps "Competitive" and "Casual", where the app's other
+    // words say "league" and "social": the name above it already says which kind it is.
     <MeetupCard
       night={night}
       now={now}

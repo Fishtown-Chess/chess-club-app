@@ -279,10 +279,11 @@ describe("the demo bar's casual meetup", () => {
   it("makes tonight a casual meetup with nothing paired, and a Swiss one again", async () => {
     const { bar, demo, events } = show();
     act(() => demo.signInAs("player"));
-    fireEvent.click(button(bar, "Make it a casual meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
     expect(demo.get()).toMatchObject({ casual: true, ladder: false, night: "open", lateArrival: null });
     const tonight = (await events.loadTonight(NOW))!;
     expect(tonight.night.format).toBe("casual");
+    expect(tonight.night.name).toBe("Social meetup");
     expect(tonight.rounds).toEqual([]);
     // A casual meetup is not also a Ladder one: that button goes while it is casual.
     expect(bar.queryByRole("button", { name: "Make it a Ladder meetup" })).not.toBeInTheDocument();
@@ -296,7 +297,7 @@ describe("the demo bar's casual meetup", () => {
   it("starts it for whoever is in, then pairs each late arrival with whoever has no board", async () => {
     const { bar, demo, events } = show();
     act(() => demo.signInAs("player"));
-    fireEvent.click(button(bar, "Make it a casual meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
     // Nobody arrives late before the start: there is nothing to be late for.
     expect(bar.queryByRole("button", { name: /arrives late$/ })).not.toBeInTheDocument();
 

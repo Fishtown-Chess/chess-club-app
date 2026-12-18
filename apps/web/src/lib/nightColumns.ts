@@ -4,8 +4,8 @@
 import type { Night } from "../events/events";
 import type { WideCell } from "./LinkRow";
 
-/** A night's format in a word, for its column. */
-const FORMAT_WORDS: Record<Night["format"], string> = { swiss: "Swiss", ladder: "Ladder", casual: "Casual" };
+/** A night's format in a word, for its column. A casual night is "Social" on a screen. */
+const FORMAT_WORDS: Record<Night["format"], string> = { swiss: "Swiss", ladder: "Ladder", casual: "Social" };
 
 /**
  * The format, then the players where the list read them ("14 played", "6 coming"; an empty cell

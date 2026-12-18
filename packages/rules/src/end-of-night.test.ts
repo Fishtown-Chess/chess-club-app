@@ -108,7 +108,7 @@ describe("endOfNightCard", () => {
 
   it("names a casual next night's kind in words", () => {
     expect(nextNightLine({ ...wednesday, time: "7:30 PM", casual: true })).toEqual({
-      line: "Next meetup: Wednesday 25 Nov, 7:30 PM. Casual meetup: play whoever's free.",
+      line: "Next meetup: Wednesday 25 Nov, 7:30 PM. Social meetup: play whoever's free.",
       button: "Count me in",
     });
   });
