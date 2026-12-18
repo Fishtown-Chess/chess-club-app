@@ -40,4 +40,4 @@ Every step in full, what runs by itself afterwards and the free plans' limits ar
 
 ## Licence
 
-The code is under the MIT licence: see [LICENSE](LICENSE). The licence covers the code, not any club that runs it: a club's name, marks and logos are its own, and a club running its own copy uses its own. The fonts in `design/design-system/fonts/` keep their own licence, the SIL Open Font License.
+The code is under the MIT licence: see [LICENSE](LICENSE). The licence covers the code, not any club that runs it: a club's name, marks and logos are its own, and a club running its own copy uses its own. The fonts in `design/design-system/fonts/` keep their own licence, the SIL Open Font License: each family's copyright line and the licence text are in the `LICENSE-*.txt` files beside them.

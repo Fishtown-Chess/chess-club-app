@@ -239,7 +239,7 @@ The SQL editor leaves no row in the audit log: write down what was changed, when
 
 ## Turn on the first-check-in gate
 
-A new account can be made to check in to one meetup before it reads other members' names, ratings and who is coming. The app is built for it and it is off in production, so that everyone signed up for the first meetup on 13 December sees who else is coming. Turn it on when a maintainer says, after that meetup, in the SQL editor:
+A new account can be made to check in to one meetup before it reads other members' names, ratings and who is coming. The app is built for it and a new project starts with it off, so that everyone signed up for a club's first meetup sees who else is coming. While it is off, anyone who signs up can read those. Turn it on after that meetup, in the SQL editor:
 
 ```sql
 update public.club_settings set first_checkin_gate = true where true;
