@@ -135,7 +135,7 @@ export function DemoBar({ demo, reload = hardReload }: Props) {
         {/* A casual meetup: nothing is paired until it starts, and whoever arrives after that is paired. */}
         {!ladder && (
           <button type="button" onClick={() => demo.setCasual(!casual)}>
-            {casual ? "Make it a Swiss meetup" : "Make it a casual meetup"}
+            {casual ? "Make it a Swiss meetup" : "Make it a social meetup"}
           </button>
         )}
         {casualCanStart && (

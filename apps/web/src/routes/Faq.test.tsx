@@ -51,8 +51,8 @@ describe("questions people ask", () => {
   it("has how a night works first, a row for each kind of meetup with its steps", () => {
     show("signed-out");
     const steps = (kind: string) => within(row(kind)).getAllByRole("listitem", { hidden: true }).map((step) => step.textContent);
-    expect(steps("A competitive meetup")).toHaveLength(8);
-    expect(steps("A casual meetup").at(-1)).toBe("Nothing is rated. Your rating gets the night off.");
+    expect(steps("A league meetup")).toHaveLength(8);
+    expect(steps("A social meetup").at(-1)).toBe("Nothing is rated. Your rating gets the night off.");
   });
 
   it("keeps each answer folded under its question until the row is opened", () => {
@@ -76,6 +76,11 @@ describe("questions people ask", () => {
     expect(row("Do I need to be good at chess?")).toHaveTextContent(
       "No. Each round you play someone on about the same score as you, so after a round or two your games are close.",
     );
+  });
+
+  it("says a social meetup sets no time control", () => {
+    show("signed-out");
+    expect(row("How many rounds are there, and how long is a game?")).toHaveTextContent("A social meetup sets no time control.");
   });
 
   it("links How we play from the dispute answer, and the club's address from the last one", () => {

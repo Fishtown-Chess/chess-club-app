@@ -155,7 +155,7 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
             <li>Any round of a meetup you asked to sit out with a bye, but not why.</li>
             <li>
               Your games: who you played, the result, and what you reported about each one, such as a result, a
-              dispute or an opponent who didn&apos;t show. On a casual meetup, only who you started against: no result.
+              dispute or an opponent who didn&apos;t show. On a social meetup, only who you started against: no result.
             </li>
             <li>Your club rating, how it moved after each game, and your place and points at each meetup and in the season.</li>
             <li>Whether you chose to hide your rating from other players.</li>
