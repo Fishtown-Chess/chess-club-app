@@ -1,0 +1,45 @@
+# Weekly update pull requests for the actions the workflows use and for the workspace's npm
+# packages. Grouped so a week brings at most a few pull requests: one for actions, one
+# for npm minor and patch updates, one for npm major updates.
+#
+# Actions not under actions/ are pinned by full commit SHA with the tag in a comment, so a moved
+# tag cannot change what runs; Dependabot updates the SHA and the comment together. The labels
+# must exist in .github/labels.yml, because the label sync deletes any that do not.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # The workflows, and the composite actions in this repository, which pin actions of their own.
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+    labels: ["area:ci", "kind:chore"]
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The root pnpm workspace: one lockfile for apps/* and packages/*.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: ["kind:chore"]
+    # Majors held back on purpose. Remove an entry when its reason no longer holds.
+    ignore:
+      # typescript-eslint refuses to run on TypeScript 7 (it throws "does not support TS 7.0"), so
+      # lint fails; take it once typescript-eslint supports it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # @types/node follows the Node major in .nvmrc (22), not the newest Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      npm-major:
+        patterns: ["*"]
+        update-types: [major]

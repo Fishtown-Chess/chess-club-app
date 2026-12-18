@@ -1,0 +1,65 @@
+# Says whether the Cloudflare settings exist: the two secrets, and the repository variable that
+# names the Pages project. A workflow skips its Pages deploy without them. Used by the live deploy
+# and the PR preview. It only checks they are not empty; the deploy itself trims the secrets (see
+# pages-deploy). It never fails the step: with required, a missing one is reported as an error
+# rather than a notice, and the caller fails the run.
+#
+# The project's name has no default on purpose. A deploy that guessed one would make a new, empty
+# Pages project and publish there, green, while the address people open went on serving the old site.
+name: Check for the Cloudflare settings
+description: Sets configured=true when CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_PAGES_PROJECT all exist.
+
+inputs:
+  cloudflare-api-token:
+    description: The CLOUDFLARE_API_TOKEN secret.
+    default: ""
+  cloudflare-account-id:
+    description: The CLOUDFLARE_ACCOUNT_ID secret.
+    default: ""
+  pages-project:
+    description: The CLOUDFLARE_PAGES_PROJECT repository variable, the Pages project's name.
+    default: ""
+  skipped-title:
+    description: The notice's title when one is missing, e.g. "Preview deploy skipped".
+    required: true
+  required:
+    description: '"true" reports a missing one as an error, for a run that must deploy.'
+    default: "false"
+
+outputs:
+  configured:
+    description: '"true" when the two secrets and the variable exist, otherwise "false".'
+    value: ${{ steps.check.outputs.configured }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check for the Cloudflare settings
+      id: check
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.cloudflare-api-token }}
+        ACCOUNT: ${{ inputs.cloudflare-account-id }}
+        PROJECT: ${{ inputs.pages-project }}
+        SKIPPED_TITLE: ${{ inputs.skipped-title }}
+        REQUIRED: ${{ inputs.required }}
+      run: |
+        missing=""
+        if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+          missing="CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing from the repository secrets."
+        fi
+        # A Pages project's name: lower-case letters, digits and hyphens. Anything else is a typo,
+        # and would be passed to a shell and put in an address.
+        if ! printf %s "$PROJECT" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; then
+          missing="$missing The repository variable CLOUDFLARE_PAGES_PROJECT (Settings > Secrets and variables > Actions > Variables) is missing or is not a Pages project's name."
+        fi
+        missing="${missing# }"
+        if [ -z "$missing" ]; then
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+        elif [ "$REQUIRED" = "true" ]; then
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          echo "::error title=Cloudflare settings missing::$missing This run cannot publish the site."
+        else
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=$SKIPPED_TITLE::$missing"
+        fi

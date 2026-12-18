@@ -1,0 +1,240 @@
+# Deploys a Cloudflare Pages preview for every pull request, and deletes it when the pull request
+# closes, merged or not.
+# Needs the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID and the repository variable
+# CLOUDFLARE_PAGES_PROJECT, the Pages project's name. Without them the deploy and the clean-up
+# are skipped and this workflow still succeeds, so it never blocks a PR. After a deploy it
+# leaves one comment on the PR with the address, and edits that same comment on later pushes.
+#
+# Run by hand (Actions > Preview > Run workflow), it deletes the previews of every branch that has
+# no open pull request: a sweep for those left behind before the clean-up existed.
+name: Preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+
+# Every event of one pull request shares a group, so closing it cancels a deploy still running
+# rather than racing the clean-up.
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+
+jobs:
+  preview:
+    name: Cloudflare Pages preview
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # pull-requests: write is only for posting and editing the comment with the preview's address.
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm, Node from .nvmrc, and pnpm install.
+      - uses: ./.github/actions/setup
+
+      # A preview is always a demo: made-up people, nothing sent or saved. It is
+      # built WITHOUT the Supabase settings on purpose, so an unfinished branch can never sign
+      # anyone in to, or write to, the project the club runs on. Do not add them here.
+      - name: Build web app as a demo
+        run: pnpm --filter @fscc/web build
+        env:
+          VITE_DEMO: "true"
+
+      # Two checks, because the first alone is not enough (see the action): the demo code is there,
+      # and the real project's address is nowhere in the files about to be published. The secret
+      # is read there only to look for it, never by the build step above. This runs whether or not
+      # Cloudflare is set up.
+      - name: Check the build is a demo
+        uses: ./.github/actions/check-demo
+        with:
+          real-project-url: ${{ secrets.SUPABASE_URL }}
+          publishing-as: a preview
+
+      - name: Check for the Cloudflare settings
+        id: cf
+        uses: ./.github/actions/cloudflare-secrets
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          pages-project: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          skipped-title: Preview deploy skipped
+
+      # Creates the Pages project on the first run, then deploys to a branch named after this one.
+      - name: Deploy preview
+        id: deploy
+        if: steps.cf.outputs.configured == 'true'
+        uses: ./.github/actions/pages-deploy
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          project: ${{ env.CLOUDFLARE_PAGES_PROJECT }}
+          branch: ${{ github.head_ref }}
+          summary-title: Preview
+
+      # One comment per PR, found again by the marker on its first line and edited on each push,
+      # so the address is a click away without opening the run. Fork PRs never get here: they
+      # have no Cloudflare secrets, so the deploy above is skipped.
+      - name: Comment the preview address on the PR
+        if: steps.deploy.outputs.url != ''
+        uses: actions/github-script@v9
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        with:
+          script: |
+            const marker = '<!-- preview-address -->';
+            const body = [
+              marker,
+              `**Preview:** ${process.env.PREVIEW_URL}`,
+              '',
+              `Built from ${process.env.COMMIT.slice(0, 7)}. A demo with made-up people: nothing is sent or saved.`,
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const mine = comments.find((c) => c.user?.type === 'Bot' && c.body?.startsWith(marker));
+            if (mine) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+  # Deletes the Pages deployments of a closed pull request's branch, or, run by hand, of every
+  # branch with no open pull request. Wrangler cannot delete a branch's deployments, so this calls
+  # the Cloudflare API: list the project's preview deployments (every page first, since deleting
+  # while paging would shift the pages), keep those whose branch is to go, and delete each with
+  # force=true, which a branch alias's current deployment needs. It never touches main (the live
+  # site) or the demo of main's branch, and refuses a pull request whose branch is one of them.
+  # It needs no checkout: a closed pull request's merge ref may be gone.
+  cleanup:
+    name: Delete the Cloudflare Pages preview
+    if: github.event_name == 'workflow_dispatch' || github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # pull-requests: read is only for the sweep, to find the branches that still have an open PR.
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Delete the preview deployments
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_API: https://api.cloudflare.com/client/v4
+          GH_API: ${{ github.api_url }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          # The live site's branch and the demo of main's (deploy.yml publishes the demo to "demo").
+          PROTECTED: main demo
+        run: |
+          set -euo pipefail
+          # Pasted secrets often carry a trailing newline or space; Cloudflare rejects them.
+          token="$(printf %s "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          account="$(printf %s "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+          if [ -z "$token" ] || [ -z "$account" ]; then
+            echo "::notice title=Preview clean-up skipped::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing from the repository secrets."
+            echo "### Preview clean-up: skipped, the Cloudflare secrets are missing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # The project's name goes into the address below, so it is checked like the action checks it.
+          if ! printf %s "$CLOUDFLARE_PAGES_PROJECT" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'; then
+            echo "::notice title=Preview clean-up skipped::The repository variable CLOUDFLARE_PAGES_PROJECT is missing or is not a Pages project's name."
+            echo "### Preview clean-up: skipped, the CLOUDFLARE_PAGES_PROJECT variable is missing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          deployments="$CF_API/accounts/$account/pages/projects/$CLOUDFLARE_PAGES_PROJECT/deployments"
+
+          is_protected() {
+            local b
+            for b in $PROTECTED; do [ "$1" = "$b" ] && return 0; done
+            return 1
+          }
+
+          if [ "$EVENT" = "pull_request" ]; then
+            if [ -z "$HEAD_REF" ] || is_protected "$HEAD_REF"; then
+              echo "::warning title=Preview clean-up refused::This pull request's branch is '$HEAD_REF', which is the live site's or the demo's. Nothing was deleted."
+              echo "### Preview clean-up: refused for branch '$HEAD_REF'; nothing deleted" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+
+          # Every preview deployment, one {id, branch} per line.
+          all="$RUNNER_TEMP/deployments.jsonl"
+          : > "$all"
+          page=1
+          while :; do
+            if ! resp="$(curl -sS --fail-with-body -H "Authorization: Bearer $token" "$deployments?env=preview&page=$page")"; then
+              echo "::error title=Could not list the preview deployments::Cloudflare answered: $resp"
+              exit 1
+            fi
+            if [ "$(jq -r '.success' <<< "$resp")" != "true" ]; then
+              echo "::error title=Could not list the preview deployments::Cloudflare answered: $(jq -c '.errors' <<< "$resp")"
+              exit 1
+            fi
+            jq -c '.result[] | {id, branch: (.deployment_trigger.metadata.branch // "")}' <<< "$resp" >> "$all"
+            count="$(jq '.result | length' <<< "$resp")"
+            total_pages="$(jq '.result_info.total_pages // 0' <<< "$resp")"
+            if [ "$count" -eq 0 ] || [ "$page" -ge "$total_pages" ] || [ "$page" -ge 500 ]; then
+              break
+            fi
+            page=$((page + 1))
+          done
+          echo "Found $(wc -l < "$all") preview deployments."
+
+          # The branches whose deployments go, one per line.
+          doomed="$RUNNER_TEMP/branches.txt"
+          if [ "$EVENT" = "pull_request" ]; then
+            printf '%s\n' "$HEAD_REF" > "$doomed"
+          else
+            open="$RUNNER_TEMP/open.txt"
+            : > "$open"
+            page=1
+            while :; do
+              if ! prs="$(curl -sS --fail-with-body -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "$GH_API/repos/$REPO/pulls?state=open&per_page=100&page=$page")"; then
+                echo "::error title=Could not list the open pull requests::GitHub answered: $prs"
+                exit 1
+              fi
+              [ "$(jq 'length' <<< "$prs")" -gt 0 ] || break
+              jq -r '.[].head.ref' <<< "$prs" >> "$open"
+              page=$((page + 1))
+            done
+            : > "$doomed"
+            while IFS= read -r branch; do
+              [ -n "$branch" ] || continue
+              is_protected "$branch" && continue
+              grep -qxF -- "$branch" "$open" && continue
+              printf '%s\n' "$branch" >> "$doomed"
+            done < <(jq -r '.branch' "$all" | sort -u)
+          fi
+
+          deleted=0
+          failed=0
+          while IFS= read -r id; do
+            if out="$(curl -sS --fail-with-body -X DELETE -H "Authorization: Bearer $token" "$deployments/$id?force=true")" \
+              && [ "$(jq -r '.success' <<< "$out")" = "true" ]; then
+              deleted=$((deleted + 1))
+            else
+              failed=$((failed + 1))
+              echo "::warning title=Could not delete deployment $id::Cloudflare answered: $out"
+            fi
+          done < <(jq -r --rawfile doomed "$doomed" '($doomed | split("\n") | map(select(. != ""))) as $b | select(.branch as $x | any($b[]; . == $x)) | .id' "$all")
+
+          branches="$(paste -sd ' ' "$doomed")"
+          echo "Deleted $deleted preview deployments of: ${branches:-no branch}."
+          echo "### Preview clean-up: deleted $deleted deployments, $failed could not be deleted (branches: ${branches:-none})" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$failed" -gt 0 ]; then
+            echo "::error title=Preview clean-up incomplete::Deployments that could not be deleted: $failed. Re-run this job, or run the workflow by hand to sweep."
+            exit 1
+          fi

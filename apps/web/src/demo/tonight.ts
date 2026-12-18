@@ -1,0 +1,476 @@
+// The demo's night as the screens read it (see demo.ts): the made-up room with whatever the
+// people the demo has been looked at as have done on top, tonight's rounds, and the past nights.
+import { nightSections, pairCasualNight, seatLateArrivals } from "@fscc/rules";
+import { GameChangedError, type Attendee, type FinalResult, type Night, type Round, type Tonight } from "../events/events";
+import { organizerChange } from "../events/organizer-change";
+import type { Season } from "../events/season";
+import { DEFAULT_SPACES_GRACE_MINUTES, spacesFree, spacesReleaseAt, type Spaces } from "../events/spaces";
+import {
+  demoAttendees,
+  demoGameId,
+  demoKidsSeason,
+  demoNight,
+  demoPastNights,
+  demoRating,
+  demoSeason,
+  finalOf,
+  pastGameId,
+  type DemoBoard,
+  type DemoRound,
+} from "./demo-night";
+import { PERSONAS } from "./personas";
+import { boardRating, changeShown, clubRatings, ratingShown } from "./ratings";
+import { demoLadderPast, demoLadderPastQuads, demoLadderPastRounds, type DemoLadder } from "./ladder";
+import type { DemoStore } from "./store";
+
+/** A played board of tonight's, with its round, the player on Black and the given player's opponent. */
+function playedBoard(round: DemoRound, board: DemoBoard, userId: string) {
+  const { black } = board;
+  if (black === null || (board.white !== userId && black !== userId)) return null;
+  return { round, board, black, opponent: board.white === userId ? black : board.white };
+}
+
+export type DemoTonight = ReturnType<typeof demoTonight>;
+
+export function demoTonight(store: DemoStore) {
+  const { nameOf } = store;
+  /** Tonight as a Ladder night, set once the demo has built it: it reads who is checked in from here. */
+  let ladder: DemoLadder | null = null;
+  const useLadder = (made: DemoLadder) => {
+    ladder = made;
+  };
+  /** Tonight is a Ladder night: the demo bar made it one. */
+  const isLadder = () => store.state.nightEdits.format === "ladder";
+
+  /** Writes down what someone did about the night: signed up, withdrew, checked in or out. */
+  function attend(userId: string, done: { signedUp?: boolean; checkedIn?: boolean; movedIn?: boolean }) {
+    const { attendance, byeRequests } = store.state;
+    // Who is in the room decides whether the demo bar can pair a round. A requested bye belongs to
+    // the check-in, as in the database: taking the check-in back takes it too.
+    const requests = done.checkedIn === false ? byeRequests.filter((request) => request.userId !== userId) : byeRequests;
+    store.change({ attendance: { ...attendance, [userId]: { ...attendance[userId], ...done } }, byeRequests: requests }, false);
+  }
+
+  /** The made-up room, with whatever the people the demo has been looked at as have done on top. */
+  function attendeesNow(): Attendee[] {
+    const { state } = store;
+    const attendees = demoAttendees(state.night);
+    // Anyone's: the personas the demo is looked at as, and whoever an organizer checked in.
+    for (const [userId, done] of Object.entries(state.attendance)) {
+      if (!done) continue;
+      const base = attendees.find((candidate) => candidate.userId === userId);
+      const merged = {
+        userId,
+        displayName: nameOf(userId),
+        rating: null,
+        signedUp: done.signedUp ?? base?.signedUp ?? false,
+        checkedIn: (done.checkedIn ?? base?.checkedIn ?? false) && state.night !== "before",
+        ...(done.movedIn ? { movedIn: true } : {}),
+      };
+      if (base) Object.assign(base, merged);
+      else attendees.push(merged);
+    }
+    // A name changed on the profile screen shows in the list too, and one an organizer gave.
+    for (const person of PERSONAS) {
+      const row = attendees.find((candidate) => candidate.userId === person.id);
+      if (row) row.displayName = store.profileOf(person).displayName;
+    }
+    for (const row of attendees) {
+      const named = store.state.nameEdits[row.userId];
+      if (named !== undefined) row.displayName = named;
+    }
+    // Someone who played tonight and is no longer checked in has left after their last round.
+    const lastRoundOf = new Map<string, number>();
+    for (const round of state.rounds) {
+      for (const board of round.boards) {
+        for (const id of board.black === null ? [board.white] : [board.white, board.black]) lastRoundOf.set(id, round.number);
+      }
+    }
+    for (const row of attendees) row.leftAfterRound = row.checkedIn ? null : (lastRoundOf.get(row.userId) ?? null);
+    for (const [userId, round] of lastRoundOf) {
+      if (attendees.some((row) => row.userId === userId)) continue;
+      attendees.push({ userId, displayName: nameOf(userId), rating: null, signedUp: false, checkedIn: false, leftAfterRound: round });
+    }
+    // Everyone's club rating as it stands, as the viewer may read it, and whether
+    // they gave one of their own.
+    const ratings = clubRatings(store, new Date());
+    for (const row of attendees) {
+      Object.assign(row, ratingShown(store, ratings, row.userId));
+      row.ratingGiven = store.ratingGivenOf(row.userId);
+    }
+    return attendees
+      .filter((person) => person.signedUp || person.checkedIn || person.leftAfterRound != null)
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }
+
+  const checkedInIds = () => attendeesNow().filter((person) => person.checkedIn).map((person) => person.userId);
+
+  /** Tonight is a casual meetup. */
+  const isCasual = () => store.state.nightEdits.format === "casual";
+
+  /** A casual board as the demo keeps it: nothing on it to report. */
+  const casualBoard = (board: { board: number; white: string; black: string }): DemoBoard => ({
+    ...board,
+    result: null,
+    status: "pending",
+    reportedBy: null,
+    claim: null,
+    disputedAs: null,
+    rematch: false,
+  });
+
+  /**
+   * Pairs a casual night's one round for whoever is checked in, as pair_casual_night() does, with
+   * the same rules code. Does nothing once it is paired. The demo keeps no check-in times: the
+   * list's order stands in for them, the last the latest.
+   */
+  function pairCasualStart() {
+    if (store.state.rounds.length > 0) return;
+    const here = checkedInIds().map((id, index) => ({ id, rating: demoRating(id), checkedInAt: new Date(index * 60_000).toISOString() }));
+    store.change({ rounds: [{ number: 1, pairing: "casual", boards: pairCasualNight(here).boards.map(casualBoard) }] }, false);
+  }
+
+  /**
+   * After the start, a check-in pairs whoever is in and on no board, as
+   * seat_late_arrivals() does, with the same rules code. The demo keeps no check-in times: the
+   * list's order stands in for them, with `latest`, who has just checked in, the last.
+   */
+  function seatLateArrival(latest?: string) {
+    const [round] = store.state.rounds;
+    if (round?.pairing !== "casual") return;
+    const seated = new Set(round.boards.flatMap((board) => [board.white, board.black]));
+    const here = checkedInIds();
+    const unseated = [...here.filter((id) => id !== latest), ...here.filter((id) => id === latest)].filter((id) => !seated.has(id));
+    const boards = seatLateArrivals(round.boards, unseated).map(casualBoard);
+    if (boards.length > 0) store.change({ rounds: [{ ...round, boards: [...round.boards, ...boards].sort((a, b) => a.board - b.board) }] }, false);
+  }
+
+  /**
+   * An organizer marks a player with a board as left on a casual night: the board is taken back and
+   * their opponent is paired again, with whoever is waiting or the next arrival. The
+   * database does it within 15 minutes of the pairing; the demo keeps no times, so always.
+   */
+  function freeNoShowsOpponent(userId: string) {
+    const [round] = store.state.rounds;
+    const onIt = (board: DemoBoard) => board.white === userId || board.black === userId;
+    if (round?.pairing !== "casual" || !round.boards.some(onIt)) return;
+    store.change({ rounds: [{ ...round, boards: round.boards.filter((board) => !onIt(board)) }] }, false);
+    seatLateArrival();
+  }
+
+  /** Writes one board's new state: by the round's number, and on a night in sections its section. */
+  function setBoard(round: number | Pick<DemoRound, "number" | "section">, board: number, next: Partial<DemoBoard>) {
+    const at = typeof round === "number" ? { number: round, section: undefined } : round;
+    const rounds = store.state.rounds.map((candidate) =>
+      candidate.number !== at.number || candidate.section !== at.section
+        ? candidate
+        : { ...candidate, boards: candidate.boards.map((b) => (b.board === board ? { ...b, ...next } : b)) },
+    );
+    store.change({ rounds }, false);
+  }
+
+  /**
+   * The rounds the player's section plays, on a night whose sections pair their own;
+   * every round otherwise, and for someone in no section yet.
+   */
+  function roundsFor(userId: string): DemoRound[] {
+    const { rounds } = store.state;
+    const section = rounds
+      .flatMap((round) => round.boards)
+      .find((board) => board.white === userId || board.black === userId)?.section;
+    if (section === undefined || !rounds.some((round) => round.section !== undefined)) return rounds;
+    return rounds.filter((round) => round.section === section);
+  }
+
+  /**
+   * The game a player writes about. Refused, as the database refuses it, when the game has moved on
+   * from under the screen: the night is over, the round was taken back, or the game isn't theirs.
+   */
+  function playersGame(gameId: string, userId: string) {
+    const { state } = store;
+    if (state.closedResults || state.night === "none" || state.night === "cancelled") {
+      throw new GameChangedError("The night is not open.");
+    }
+    for (const round of state.rounds) {
+      const board = round.boards.find((candidate) => demoGameId(round.number, candidate.board, round.section) === gameId);
+      const game = board ? playedBoard(round, board, userId) : null;
+      if (game) return game;
+    }
+    throw new GameChangedError("No such game for this player.");
+  }
+
+  /** The viewer's own game in the latest round, if they have one; on a Ladder night, their first with no result. */
+  function viewersGame() {
+    const viewer = store.viewerId();
+    const latest = viewer ? roundsFor(viewer).at(-1) : undefined;
+    if (!viewer || !latest) return null;
+    if (isLadder()) {
+      const games = store.state.rounds.flatMap((round) => round.boards.flatMap((board) => playedBoard(round, board, viewer) ?? []));
+      return games.find((game) => game.board.result === null) ?? games.at(-1) ?? null;
+    }
+    for (const board of latest.boards) {
+      const game = playedBoard(latest, board, viewer);
+      if (game) return game;
+    }
+    return null;
+  }
+
+  /** A board of tonight's rounds by its game id, with its round. */
+  function tonightsBoard(gameId: string) {
+    for (const round of store.state.rounds) {
+      const board = round.boards.find((candidate) => demoGameId(round.number, candidate.board, round.section) === gameId);
+      if (board) return { round, board };
+    }
+    throw new Error("No such game today.");
+  }
+
+  /** The demo's own night, with whatever an organizer has changed about it. */
+  function demoNightNow(now: Date): Night | null {
+    const night = demoNight(store.state.night, now);
+    if (!night) return null;
+    const edits = store.state.nightEdits;
+    const edited: Night = { autoRounds: true, nextRoundHeld: false, ...night, ...edits };
+    // The database counts each change the calendar entry shows; the demo, one for
+    // any of them, which is enough for a re-added entry to replace the first.
+    const shown = (["name", "location", "address", "rounds", "timeControl", "format"] as const).some(
+      (key) => edits[key] !== undefined && JSON.stringify(edits[key]) !== JSON.stringify(night[key]),
+    );
+    return { ...edited, sequence: shown ? 1 : 0 };
+  }
+
+  /**
+   * The demo night's spaces as night_spaces() counts them: until the release,
+   * everyone with a space and everyone checked in; from it, those checked in. The release is the
+   * start plus the night's grace, as spaces_release_at() has it. Null with no limit.
+   */
+  function spacesNow(now: Date): Spaces | null {
+    const night = demoNightNow(now);
+    if (!night || night.spaces == null) return null;
+    const releasesAt = spacesReleaseAt(night.startsAt, night.spacesGraceMinutes ?? DEFAULT_SPACES_GRACE_MINUTES);
+    const released = now.getTime() >= Date.parse(releasesAt);
+    const taken = attendeesNow().filter((person) => person.checkedIn || (!released && person.signedUp)).length;
+    const ratings = clubRatings(store, now);
+    return {
+      limit: night.spaces,
+      taken,
+      releasesAt,
+      released,
+      waiting: store.state.waitlist.map((id) => ({ userId: id, displayName: nameOf(id), rating: ratingShown(store, ratings, id).rating })),
+    };
+  }
+
+  /** A waiting player gets a space: off the waitlist, and marked as having waited for it. */
+  function moveIn(userId: string) {
+    store.change({ waitlist: store.state.waitlist.filter((id) => id !== userId) }, false);
+    attend(userId, { signedUp: true, movedIn: true });
+  }
+
+  /**
+   * As fill_spaces() does: until the release, the first in line take any free space; on a night with
+   * no limit, everyone waiting has one. After the release nothing moves by itself.
+   */
+  function fillSpaces(now: Date) {
+    const spaces = spacesNow(now);
+    if (!spaces) {
+      for (const id of store.state.waitlist) moveIn(id);
+      return;
+    }
+    if (spaces.released) return;
+    for (const person of spaces.waiting.slice(0, spacesFree(spaces))) moveIn(person.userId);
+  }
+
+  /**
+   * What a ban takes from tonight, as the database's does when it starts: the player's
+   * sign-up or place on the waitlist, their check-in and the requested byes that go with it.
+   * Then the line moves into a space they held.
+   */
+  function banned(userId: string, now: Date) {
+    const { attendance, waitlist, byeRequests } = store.state;
+    store.change(
+      {
+        attendance: { ...attendance, [userId]: { ...attendance[userId], signedUp: false, checkedIn: false, movedIn: false } },
+        waitlist: waitlist.filter((id) => id !== userId),
+        byeRequests: byeRequests.filter((request) => request.userId !== userId),
+      },
+      false,
+    );
+    fillSpaces(now);
+  }
+
+  /** The demo's own season, with whatever an organizer has changed about it. */
+  const seasonNow = (now: Date): Season => ({ ...demoSeason(now), ...store.state.seasonEdits });
+  /** The kids' league's season, with whatever an organizer has changed about it. */
+  const kidsSeasonNow = (now: Date): Season => ({ ...demoKidsSeason(now), ...store.state.kidsSeasonEdits });
+
+  /**
+   * The demo's rounds as the screens read them, with names and club ratings: tonight's, or the
+   * past night's. As the policies have it, the viewer sees who reported, and any claim, for their
+   * own games only, or for every game when they are staff; and only in the latest round, as the
+   * Supabase store reads them.
+   */
+  function roundsNow(rounds: readonly DemoRound[] = store.state.rounds, pastNightId: string | null = null): Round[] {
+    const ratings = clubRatings(store, new Date());
+    const player = (id: string) => ({ userId: id, displayName: nameOf(id), ...boardRating(store, ratings, id) });
+    const viewer = store.viewer();
+    const staff = store.viewerCanOrganize();
+    // The latest round of the night, or on a night in sections of each section.
+    const latestOf = new Map<number | undefined, number>();
+    for (const round of rounds) latestOf.set(round.section, Math.max(latestOf.get(round.section) ?? 0, round.number));
+    // On a Ladder night every round is played at once: each is read as the latest is.
+    const everyRound = pastNightId === null && isLadder();
+    const gameIdOf = (round: number, board: number, section?: number) =>
+      pastNightId === null ? demoGameId(round, board, section) : pastGameId(pastNightId, round, board);
+    // A round of each section with the same number is one round to the screens, as the Supabase
+    // store reads them: each board names its section.
+    const numbers = [...new Set(rounds.map((round) => round.number))].sort((a, b) => a - b);
+    return numbers.map((number) => {
+      const parts = rounds.filter((round) => round.number === number).sort((a, b) => (a.section ?? 0) - (b.section ?? 0));
+      return {
+      number,
+      pairing: parts[0]!.pairing,
+      boards: parts.flatMap((round) => round.boards.map((board) => {
+        const latest = latestOf.get(round.section);
+        const yours = staff || board.white === viewer?.id || board.black === viewer?.id;
+        // Claims as the Supabase store reads them, for the latest round; who reported and who says
+        // it's wrong for every round of an open night.
+        const seen = (everyRound || round.number === latest) && yours;
+        const open = pastNightId === null && !store.state.closedResults;
+        const gameId = gameIdOf(round.number, board.board, round.section);
+        // As the Supabase store reads them: for tonight's latest round, once the game is counted.
+        const counted = pastNightId === null && (everyRound || round.number === latest) ? ratings.changes.get(gameId) : undefined;
+        return {
+          board: board.board,
+          gameId,
+          ...(board.quad !== undefined ? { quad: board.quad } : {}),
+          white: player(board.white),
+          black: board.black === null ? null : player(board.black),
+          result: board.result,
+          status: board.status,
+          // When its round was paired: a player's no-show claim opens five minutes on.
+          ...(pastNightId === null && round.pairedAt ? { pairedAt: round.pairedAt } : {}),
+          // As the database has it for everyone: when the report was made.
+          ...(board.status === "submitted" && board.reportedAt ? { reportedAt: board.reportedAt } : {}),
+          reportedBy: open && yours ? board.reportedBy : null,
+          noShowClaim: seen ? board.claim : null,
+          disputedAs: open && yours ? board.disputedAs : null,
+          disputedBy: open && yours ? (board.disputedBy ?? null) : null,
+          ratingChange: counted && board.black !== null ? changeShown(store, counted, board.white, board.black) : null,
+          ...(board.section !== undefined ? { section: board.section } : {}),
+          // As the Supabase store reads it: for the viewer's own games, in every round.
+          ...(board.white === viewer?.id || board.black === viewer?.id
+            ? { organizerChange: organizerChange(board.staffMoves ?? [], { result: board.result, status: board.status }) }
+            : {}),
+        };
+      })),
+      };
+    });
+  }
+
+  /** Tonight's night as the screens see it: closed, with its table, once an organizer has closed it. */
+  function tonightNow(now: Date): Tonight | null {
+    const night = demoNightNow(now);
+    if (!night) return null;
+    // A closed Ladder night's results say each player's quad, as event_results does.
+    const quadOf = new Map((isLadder() ? (store.state.ladderNight?.closed?.results ?? []) : []).map((result) => [result.userId, result.section]));
+    const final: FinalResult[] | null =
+      store.state.closedResults?.map(({ userId, section: own, place, gamePoints, seasonPoints }) => {
+        const section = own ?? quadOf.get(userId);
+        return { userId, place, ...(section !== undefined ? { section } : {}), gamePoints, seasonPoints };
+      }) ?? null;
+    // A night in sections: its two sections, once round 1 has written them.
+    // Each with its own next round once each pairs its own.
+    const seen = store.asSeen(night);
+    const sections =
+      night.splitRating !== undefined && store.state.rounds.length > 0
+        ? {
+            sections: nightSections(night.splitRating).map((section) => ({
+              ...section,
+              nextRoundHeld: (seen.heldSections ?? []).includes(section.number),
+            })),
+          }
+        : {};
+    const spaces = spacesNow(now);
+    // The viewer's own "can't make it", as the policies let them read it, on a night still open.
+    const viewer = store.viewerId();
+    const notComing = night.status === "open" && viewer !== null && store.state.notComing.includes(viewer);
+    const attendees = attendeesNow();
+    // The night's numbers, as night_counts() gives them to any signed-in account.
+    const counts = {
+      coming: attendees.filter((person) => person.signedUp).length,
+      here: attendees.filter((person) => person.checkedIn).length,
+      waiting: spaces?.waiting.length ?? 0,
+    };
+    return {
+      night: seen,
+      attendees,
+      rounds: roundsNow(),
+      final,
+      byeRequests: store.state.byeRequests,
+      ...(night.status === "open" && viewer !== null ? { counts } : {}),
+      ...(spaces ? { spaces } : {}),
+      ...(notComing ? { notComing } : {}),
+      ...(isLadder() && ladder ? { quads: ladder.quadsNow() } : {}),
+      ...sections,
+    };
+  }
+
+  /** The past nights as their pages read them, oldest first: everyone's games, and the table each closed with. */
+  function pastNightsNow(now: Date): Tonight[] {
+    return demoPastNights(now).map(({ night, rounds, results }) => ({
+      night,
+      attendees: [],
+      rounds: roundsNow(rounds, night.id),
+      final: finalOf(results),
+    }));
+  }
+
+  /**
+   * The Ladder season's first night as its page reads it, once the demo bar has made tonight
+   * a Ladder night and so the season is the club's: every quad's games, the quads, and the results
+   * quad by quad. Null before.
+   */
+  function ladderPastNightNow(now: Date): Tonight | null {
+    if (!isLadder()) return null;
+    const past = demoLadderPast(now);
+    return {
+      night: past.night,
+      attendees: [],
+      rounds: roundsNow(demoLadderPastRounds(now), past.night.id),
+      final: past.closed.results.map((result) => ({
+        userId: result.id,
+        place: result.place,
+        gamePoints: result.points,
+        seasonPoints: result.seasonPoints,
+        section: result.quad,
+      })),
+      quads: demoLadderPastQuads(now),
+    };
+  }
+
+  return {
+    useLadder,
+    isLadder,
+    isCasual,
+    pairCasualStart,
+    seatLateArrival,
+    freeNoShowsOpponent,
+    ladderPastNightNow,
+    attend,
+    attendeesNow,
+    checkedInIds,
+    setBoard,
+    playersGame,
+    viewersGame,
+    tonightsBoard,
+    demoNightNow,
+    spacesNow,
+    moveIn,
+    fillSpaces,
+    banned,
+    seasonNow,
+    kidsSeasonNow,
+    roundsNow,
+    tonightNow,
+    pastNightsNow,
+  };
+}

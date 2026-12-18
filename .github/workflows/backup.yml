@@ -1,0 +1,163 @@
+# Backs up the hosted database: once a week, before every deploy's migrations
+# (deploy.yml calls this file), and whenever someone runs it from the Actions tab.
+#
+# A backup is a plain-SQL dump of the auth and public schemas, made by supabase/backup/dump.sh,
+# then encrypted with age to the public keys in BACKUP_AGE_RECIPIENT (a repository variable, one
+# or more keys separated by spaces). Each private key is held by one admin and nowhere else. Only the encrypted file is uploaded, as a workflow artifact kept for 35
+# days. The dump holds players' emails, so nothing readable leaves the runner: the plain files
+# live in the runner's temp directory and are deleted at the end.
+#
+# After the upload, the same dump is restored into a local database on the runner with
+# supabase/backup/restore.sh, which fails unless the counts, standings and ratings match the
+# hosted project's at the time of the dump. So every backup has been restored once before
+# anyone needs it. A failed restore check fails the weekly run, but not a deploy.
+#
+# Skips with a notice until the three Supabase secrets and the BACKUP_AGE_RECIPIENT variable exist.
+name: Back up the database
+
+on:
+  schedule:
+    # Mondays at 08:23 UTC, the small hours in the Americas and before a working day in Europe.
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      reason:
+        description: Why this backup is taken. Goes in the artifact's name.
+        type: string
+        default: before-deploy
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump, encrypt, upload, restore once
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REASON: ${{ inputs.reason || (github.event_name == 'schedule' && 'weekly') || 'by-hand' }}
+    steps:
+      - name: Check the secrets and the key exist
+        id: check
+        env:
+          SB_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SB_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SB_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          if [ -z "$SB_TOKEN" ] || [ -z "$SB_REF" ] || [ -z "$SB_PASS" ]; then
+            echo "::notice title=Backup skipped::Add SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD as repository secrets."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$(printf %s "$RECIPIENT" | tr -d '[:space:]')" ]; then
+            echo "::notice title=Backup skipped::Add BACKUP_AGE_RECIPIENT, one or more age public keys (age1...), as a repository variable. docs/runbook.md, \"Backups\", says how to make one."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            # Every word must be an age public key. A typo here would make backups nobody can open.
+            for key in $RECIPIENT; do
+              if ! printf %s "$key" | grep -Eq '^age1[0-9a-z]{58}$'; then
+                echo "::error title=Backup not taken::BACKUP_AGE_RECIPIENT holds something that is not an age public key. Each key starts with age1 and is 62 characters long."
+                exit 1
+              fi
+            done
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.check.outputs.run == 'true'
+
+      # Only the Supabase CLI, at the version pinned in .github/actions/setup/action.yml.
+      - uses: ./.github/actions/setup
+        if: steps.check.outputs.run == 'true'
+        with:
+          node: "false"
+          supabase-cli: "true"
+
+      - name: Install age
+        if: steps.check.outputs.run == 'true'
+        run: sudo apt-get install -y --no-install-recommends age
+
+      - name: Link project
+        if: steps.check.outputs.run == 'true'
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+      # Into the runner's temp directory, outside the checkout, so no later step can pick the
+      # plain files up by accident. The script prints MANIFEST.txt: dates, counts and checksums,
+      # nothing personal. check.csv holds names and ratings, so it is never printed here.
+      - name: Dump the hosted database
+        if: steps.check.outputs.run == 'true'
+        run: supabase/backup/dump.sh "$RUNNER_TEMP/backup" --remote
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+      - name: Encrypt
+        id: encrypt
+        if: steps.check.outputs.run == 'true'
+        env:
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -o pipefail
+          name="fscc-db-$(date -u +%Y%m%dT%H%MZ)-${REASON}"
+          mkdir -p "$RUNNER_TEMP/encrypted"
+          file="$RUNNER_TEMP/encrypted/$name.tar.gz.age"
+          recipients=()
+          for key in $RECIPIENT; do recipients+=(--recipient "$key"); done
+          tar -C "$RUNNER_TEMP/backup" -czf - . | age --encrypt "${recipients[@]}" --output "$file"
+          # Refuse to upload anything that is not an age file.
+          head -c 21 "$file" | grep -qx 'age-encryption.org/v1' || { echo "::error::Encryption did not produce an age file."; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Database backup: $name"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/backup/MANIFEST.txt"
+            echo '```'
+            echo
+            echo "Encrypted to the keys in BACKUP_AGE_RECIPIENT. Kept for 35 days. To restore it, see docs/runbook.md, \"Backups\"."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the encrypted file
+        if: steps.check.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.encrypt.outputs.name }}
+          path: ${{ steps.encrypt.outputs.file }}
+          if-no-files-found: error
+          retention-days: 35
+          # Already compressed, and encrypted.
+          compression-level: 0
+
+      # The practice restore, into a database on this runner, never the hosted one: restore.sh only
+      # talks to the local stack. Before a deploy a failure here is a warning, so a problem with the
+      # check cannot hold up a release that already has its backup.
+      - name: Start a local database
+        if: steps.check.outputs.run == 'true'
+        run: supabase db start
+
+      - name: Restore the backup into it and compare
+        if: steps.check.outputs.run == 'true'
+        continue-on-error: ${{ inputs.reason == 'before-deploy' }}
+        run: supabase/backup/restore.sh "$RUNNER_TEMP/backup"
+
+      - name: Delete the plain files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/backup"
+
+  # Opens an issue, or comments on the open one, when the weekly backup fails. Only for
+  # the scheduled run: before a deploy, Deploy's own report job covers it, and a run started by
+  # hand has someone watching it.
+  report:
+    name: Report a failure
+    needs: backup
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      needs: ${{ toJSON(needs) }}

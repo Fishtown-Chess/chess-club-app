@@ -1,0 +1,73 @@
+# Publishes apps/web/dist to Cloudflare Pages. Used by the PR preview, the live site and the demo
+# of main.
+#
+# wrangler is called directly: cloudflare/wrangler-action runs "pnpm add wrangler" at the
+# workspace root, which pnpm refuses. Its version lives here and nowhere else. Unless told not to,
+# the first run creates the Pages project, so nobody has to make it in the dashboard; later runs
+# find it and move on.
+name: Deploy to Cloudflare Pages
+description: Creates the Pages project if it is missing, then deploys apps/web/dist to a branch.
+
+inputs:
+  cloudflare-api-token:
+    description: The CLOUDFLARE_API_TOKEN secret.
+    required: true
+  cloudflare-account-id:
+    description: The CLOUDFLARE_ACCOUNT_ID secret.
+    required: true
+  project:
+    description: The Pages project's name.
+    required: true
+  branch:
+    description: The Pages branch to deploy to. "main" is the live site.
+    required: true
+  create-project:
+    description: Create the Pages project first if it does not exist.
+    default: "true"
+  summary-title:
+    description: The heading in the job summary, before the address.
+    required: true
+  summary-url:
+    description: The address for the job summary. Empty uses the one wrangler prints.
+    default: ""
+
+outputs:
+  url:
+    description: The address the job summary shows. Empty if wrangler printed none.
+    value: ${{ steps.deploy.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Deploy to Cloudflare Pages
+      id: deploy
+      shell: bash -e {0}
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+        CLOUDFLARE_PAGES_PROJECT: ${{ inputs.project }}
+        BRANCH: ${{ inputs.branch }}
+        CREATE_PROJECT: ${{ inputs.create-project }}
+        SUMMARY_TITLE: ${{ inputs.summary-title }}
+        SUMMARY_URL: ${{ inputs.summary-url }}
+        WRANGLER: wrangler@4.156.2
+      run: |
+        set -o pipefail
+        # Pasted secrets often carry a trailing newline or space; Cloudflare rejects them.
+        export CLOUDFLARE_ACCOUNT_ID="$(printf %s "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')"
+        export CLOUDFLARE_API_TOKEN="$(printf %s "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+        if [ "$CREATE_PROJECT" = "true" ]; then
+          if npx --yes "$WRANGLER" pages project list | grep -q " $CLOUDFLARE_PAGES_PROJECT "; then
+            echo "Pages project $CLOUDFLARE_PAGES_PROJECT already exists."
+          else
+            npx --yes "$WRANGLER" pages project create "$CLOUDFLARE_PAGES_PROJECT" --production-branch=main
+          fi
+        fi
+        npx --yes "$WRANGLER" pages deploy apps/web/dist --project-name="$CLOUDFLARE_PAGES_PROJECT" --branch="$BRANCH" | tee deploy.log
+        url="$SUMMARY_URL"
+        if [ -z "$url" ]; then
+          # Never fails the step: the deploy has happened by now.
+          url="$(grep -o 'https://[^ ]*\.pages\.dev' deploy.log | tail -1)" || true
+        fi
+        echo "### $SUMMARY_TITLE: $url" >> "$GITHUB_STEP_SUMMARY"
+        echo "url=$url" >> "$GITHUB_OUTPUT"

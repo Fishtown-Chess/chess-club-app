@@ -1,0 +1,52 @@
+# Pings the Supabase project once a day so the free tier does not pause it after a week of quiet.
+# Needs SUPABASE_URL and SUPABASE_ANON_KEY. Without them the job logs a notice and succeeds.
+# The ping calls the database function keepalive(), the one thing an anonymous caller may run,
+# so it is a real query and not just the API gateway answering. Only a 2xx
+# answer passes: a revoked or rotated key (401), a missing function (404) or anything else fails
+# the run, and the report job below opens an issue. SUPABASE_KEEPALIVE_PATH (a
+# repository variable) overrides the path.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          KEEPALIVE_PATH: ${{ vars.SUPABASE_KEEPALIVE_PATH || 'rest/v1/rpc/keepalive' }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::notice title=Keepalive skipped::SUPABASE_URL or SUPABASE_ANON_KEY is missing from the repository secrets."
+            exit 0
+          fi
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "${SUPABASE_URL%/}/${KEEPALIVE_PATH}")
+          echo "Supabase answered HTTP $status"
+          case "$status" in
+            2??) exit 0 ;;
+            *) echo "::error::Supabase answered HTTP $status; the ping needs a 2xx. Check SUPABASE_URL, SUPABASE_ANON_KEY and that keepalive() exists."; exit 1 ;;
+          esac
+
+  # Opens an issue, or comments on the open one, when the daily ping fails. Only for the
+  # scheduled run; a run started by hand has someone watching it.
+  report:
+    name: Report a failure
+    needs: ping
+    if: failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      needs: ${{ toJSON(needs) }}

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Imports name their .ts files so the same source runs unchanged under Deno
+    // (Supabase Edge Functions), Vite and Vitest.
+    "allowImportingTsExtensions": true,
+    "types": []
+  },
+  "include": ["src", "vitest.config.ts"]
+}

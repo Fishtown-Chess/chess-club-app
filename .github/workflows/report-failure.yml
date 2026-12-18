@@ -1,0 +1,71 @@
+# Tells someone when a run nobody is watching fails: Deploy on a merge to main, and the
+# weekly backup and the daily keepalive on their schedules. Called as the last job of those three
+# workflows, only when an earlier job failed.
+#
+# Opens an issue titled "<workflow> failed", labelled ci-failure, naming the run and the jobs that
+# failed. If one with that title is already open, it adds a comment instead, so a workflow that
+# keeps failing gives one issue with a comment per run. Close the issue once the cause is fixed.
+#
+# The caller's job needs `permissions: issues: write`, the only permission this uses. It needs no
+# checkout: `gh` works from the repository's name.
+name: Report a failed run
+
+on:
+  workflow_call:
+    inputs:
+      needs:
+        description: The calling job's `toJSON(needs)`, from which the failed jobs are named.
+        type: string
+        required: true
+
+permissions:
+  issues: write
+
+jobs:
+  report:
+    name: Open or update the failure issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open or update the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ inputs.needs }}
+          WORKFLOW: ${{ github.workflow }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          set -o pipefail
+          label="ci-failure"
+          title="$WORKFLOW failed"
+
+          failed="$(jq -r 'to_entries[] | select(.value.result == "failure") | "- `\(.key)`"' <<< "$NEEDS")" || failed=""
+          [ -n "$failed" ] || failed="- (none reported as failed; see the run)"
+
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "**$WORKFLOW** failed on \`$REF\` ($EVENT), at commit $SHA."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo "Jobs that failed:"
+            echo "$failed"
+            echo
+            echo "Opened by .github/workflows/report-failure.yml. Later failures of the same workflow are added here as comments until this issue is closed."
+          } > "$body"
+
+          # The label is in .github/labels.yml. Make sure it exists in case that has not synced yet.
+          gh label create "$label" --color B60205 --description "An unattended workflow run failed" >/dev/null 2>&1 || true
+
+          number="$(gh issue list --state open --label "$label" --limit 100 --json number,title \
+            | jq -r --arg title "$title" 'map(select(.title == $title)) | first | .number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$body"
+            echo "::notice title=Failure reported::Commented on issue #$number."
+          else
+            url="$(gh issue create --title "$title" --label "$label" --body-file "$body")"
+            echo "::notice title=Failure reported::Opened $url"
+          fi

@@ -1,0 +1,17 @@
+The app's header: the clock and the club's name on the left, over a hairline. One row, 57px tall, at every width. What is on the right depends on the width: on a phone one button with three lines, which opens the Menu; from 900px the main links in a row and the player's initials in a circle.
+
+A laptop's header is a sidebar for a signed-in player with somewhere to go: from 900px it is a column 216px wide down the left of the window, the clock and the club's name at its top, each destination an icon and its word (Meetup, Season, Roster, Past nights, then "Running the club" over Organize and, for an admin, People and roles, which goes straight to the people screen), and the player's circle with their name at its foot. The page they are on is raised in `ground-raised`, not underlined in red. The markup is the same `nav.nav-row`; the stylesheet lays it out. Signed out, and while a new player has nowhere to go yet, the header is still the one row across the top.
+
+**Markup:** `<header class="header">` holding `<a class="brand">` (the clock at 40 by 28 and the name in `label`), then `<nav class="nav nav-row">` for a laptop and `<button class="menu-button">` for a phone. Both are in the page; the stylesheet shows one.
+
+**You provide:** for the row, the links for this person's role (Meetup, Season and Roster for everyone, Organize for an organizer or an admin, People and roles for an admin), the link to their profile last (`class="who"`, holding `<span class="who-circle" aria-hidden="true">` with their initials and their whole name in `visually-hidden`, see Initials), and `aria-current="page"` on the current one. The first link is always `<a class="nav-tonight">Meetup</a>`. For the button, nothing: it holds the three lines as an `svg` with `aria-hidden="true"` and the word "Menu" in `visually-hidden`, with `aria-haspopup="dialog"` and `aria-expanded`.
+
+- On a phone the header is two things, whatever the role and however many screens the app has: the brand, which goes to Meetup, and the button. A new screen is a row of the Menu, never a word here.
+- The button is 24px of lines in a 48px target, with no border. Its lines end on the page's own 24px edge, in line with what is under them.
+- In the row, the current page is underlined in `red`; on the profile the circle is ringed in `text` instead (the second header in the preview, an organizer on their profile).
+- While the player isn't on the list for the next meetup, the header carries a `red` dot: `<span class="nav-dot" role="img" aria-label="Action needed">`. On a phone it is over the top right corner of the button's lines, after a space inside the button, so the button is read "Menu Action needed". In the row it is over the top right corner of "Meetup", read "Meetup Action needed". It takes no room, and its meaning is in its label, never in its colour alone. It is the one red thing in the header besides the clock, and it goes as soon as the player is on the list (see ListCard).
+- Every link and the button are 48px targets. The circle is 40px, padded to 48.
+- Signed out, the header is the brand and "Sign in / Sign up". A new account's is the brand alone until its profile is saved, and so is a suspended player's: every link would lead back to the one page they can use.
+- It never wraps. Short of room the club's name gives way, and nothing else does. Sign out is at the foot of the profile, not here and not in the Menu.
+
+Static rendition of the markup in `apps/web/src/App.tsx (Header)` and `apps/web/src/menu/MenuSheet.tsx (.menu-button)`.

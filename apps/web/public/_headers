@@ -1,0 +1,18 @@
+# Response headers Cloudflare Pages adds to every file of the site, previews and the demo included.
+# The format is Cloudflare's: a path, then its headers indented under it.
+# https://developers.cloudflare.com/pages/configuration/headers/
+#
+# No other site may show the app inside a frame, so a page cannot be laid over it to trick a tap
+# on "Close the night" or "Make organizer". Nothing embeds the app today, the big screen included:
+# it is opened as a page of its own.
+# The rest: a file is only ever read as the type it is served as; another site learns only which
+# site a visitor came from, never the page or its address; and the app asks for no camera,
+# microphone or location, so the browser refuses any script that tries.
+# A full Content Security Policy is not here yet: it needs checking on a real deploy against
+# Supabase, the fonts and the build's scripts first.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

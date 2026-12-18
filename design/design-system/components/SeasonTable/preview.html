@@ -1,0 +1,45 @@
+<!-- @dsCard group="Night" height=1120 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><style>body{padding:0}.shell.phone,.shell.laptop{padding-top:24px;padding-bottom:24px;margin:0}.shell.phone{width:390px}.shell.laptop{width:960px}</style></head>
+<body>
+<!-- On a phone: the shell is 390px wide, so its content is under 900px and the wide-only cells are out of the table. -->
+<main class="shell phone">
+<div class="tonight wide">
+<p class="label">Under way · October 1 to December 17, 2026</p>
+<h1>Autumn season</h1>
+<section class="standings" aria-labelledby="se-title">
+<h2 class="label" id="se-title">The table</h2>
+<table class="season-table"><thead><tr><th scope="col" class="place"><span aria-hidden="true">#</span><span class="visually-hidden">Place</span></th><th scope="col">Player</th><th scope="col" class="number wide-only season-nights">Meetups</th><th scope="col" class="number wide-only season-wdl"><span aria-hidden="true">W</span><span class="visually-hidden">Won</span></th><th scope="col" class="number wide-only season-wdl"><span aria-hidden="true">D</span><span class="visually-hidden">Drawn</span></th><th scope="col" class="number wide-only season-wdl"><span aria-hidden="true">L</span><span class="visually-hidden">Lost</span></th><th scope="col" class="number wide-only season-rating">Club rating</th><th scope="col" class="number">Pts</th></tr></thead>
+<tbody>
+<tr><td class="place">1</td><td><button type="button" class="row-toggle" aria-expanded="true"><span class="standing-name">Iris Bellamy</span></button><span class="season-line"><span>3 meetups</span> · <span aria-hidden="true">9W 2D 1L</span><span class="visually-hidden">9 won, 2 drawn, 1 lost</span></span></td><td class="number wide-only season-nights">3</td><td class="number wide-only season-wdl">9</td><td class="number wide-only season-wdl">2</td><td class="number wide-only season-wdl">1</td><td class="number wide-only season-rating">1563</td><td class="number">27</td></tr>
+<tr class="player-row"><td></td><td colspan="2"><ul class="player-nights"><li><a href="#">Swiss night 3</a><span class="muted">5 November: 1st with 4 points, and 10 season points</span></li></ul></td><td class="wide-only" colspan="5"></td></tr>
+<tr class="mine"><td class="place">2</td><td><button type="button" class="row-toggle" aria-expanded="false"><span class="standing-name">Ellie Park <span class="muted">(you)</span></span></button><span class="season-line"><span>3 meetups</span> · <span aria-hidden="true">6W 3D 3L</span><span class="visually-hidden">6 won, 3 drawn, 3 lost</span></span></td><td class="number wide-only season-nights">3</td><td class="number wide-only season-wdl">6</td><td class="number wide-only season-wdl">3</td><td class="number wide-only season-wdl">3</td><td class="number wide-only season-rating"></td><td class="number">21</td></tr>
+<tr><td class="place">3</td><td><button type="button" class="row-toggle" aria-expanded="false"><span class="standing-name">Marcus Bell</span></button><span class="season-line"><span>2 meetups</span> · <span aria-hidden="true">5W 2D 1L</span><span class="visually-hidden">5 won, 2 drawn, 1 lost</span></span></td><td class="number wide-only season-nights">2</td><td class="number wide-only season-wdl">5</td><td class="number wide-only season-wdl">2</td><td class="number wide-only season-wdl">1</td><td class="number wide-only season-rating">1623</td><td class="number">18</td></tr>
+</tbody></table>
+<p class="muted">Tap a name to see that player's meetups.</p>
+<p class="muted">W won, D drew, L lost.</p>
+</section>
+</div>
+</main>
+<!-- On a laptop: the same markup in a shell 960px wide, whose content is 912px, so the record and the rating have columns and the season line goes. Ellie Park hid her rating, so its cell is empty. -->
+<main class="shell laptop">
+<div class="tonight wide">
+<p class="label">Under way · October 1 to December 17, 2026</p>
+<h1>Autumn season</h1>
+<section class="standings" aria-labelledby="se-title-wide">
+<h2 class="label" id="se-title-wide">The table</h2>
+<table class="season-table"><thead><tr><th scope="col" class="place"><span aria-hidden="true">#</span><span class="visually-hidden">Place</span></th><th scope="col">Player</th><th scope="col" class="number wide-only season-nights">Meetups</th><th scope="col" class="number wide-only season-wdl"><span aria-hidden="true">W</span><span class="visually-hidden">Won</span></th><th scope="col" class="number wide-only season-wdl"><span aria-hidden="true">D</span><span class="visually-hidden">Drawn</span></th><th scope="col" class="number wide-only season-wdl"><span aria-hidden="true">L</span><span class="visually-hidden">Lost</span></th><th scope="col" class="number wide-only season-rating">Club rating</th><th scope="col" class="number">Pts</th></tr></thead>
+<tbody>
+<tr><td class="place">1</td><td><button type="button" class="row-toggle" aria-expanded="true"><span class="standing-name">Iris Bellamy</span></button><span class="season-line"><span>3 meetups</span> · <span aria-hidden="true">9W 2D 1L</span><span class="visually-hidden">9 won, 2 drawn, 1 lost</span></span></td><td class="number wide-only season-nights">3</td><td class="number wide-only season-wdl">9</td><td class="number wide-only season-wdl">2</td><td class="number wide-only season-wdl">1</td><td class="number wide-only season-rating">1563</td><td class="number">27</td></tr>
+<tr class="player-row"><td></td><td colspan="2"><ul class="player-nights"><li><a href="#">Swiss night 3</a><span class="muted">5 November: 1st with 4 points, and 10 season points</span></li></ul></td><td class="wide-only" colspan="5"></td></tr>
+<tr class="mine"><td class="place">2</td><td><button type="button" class="row-toggle" aria-expanded="false"><span class="standing-name">Ellie Park <span class="muted">(you)</span></span></button><span class="season-line"><span>3 meetups</span> · <span aria-hidden="true">6W 3D 3L</span><span class="visually-hidden">6 won, 3 drawn, 3 lost</span></span></td><td class="number wide-only season-nights">3</td><td class="number wide-only season-wdl">6</td><td class="number wide-only season-wdl">3</td><td class="number wide-only season-wdl">3</td><td class="number wide-only season-rating"></td><td class="number">21</td></tr>
+<tr><td class="place">3</td><td><button type="button" class="row-toggle" aria-expanded="false"><span class="standing-name">Marcus Bell</span></button><span class="season-line"><span>2 meetups</span> · <span aria-hidden="true">5W 2D 1L</span><span class="visually-hidden">5 won, 2 drawn, 1 lost</span></span></td><td class="number wide-only season-nights">2</td><td class="number wide-only season-wdl">5</td><td class="number wide-only season-wdl">2</td><td class="number wide-only season-wdl">1</td><td class="number wide-only season-rating">1623</td><td class="number">18</td></tr>
+</tbody></table>
+<p class="muted">Tap a name to see that player's meetups.</p>
+<p class="muted">W won, D drew, L lost.</p>
+</section>
+</div>
+</main>
+</body>
+</html>

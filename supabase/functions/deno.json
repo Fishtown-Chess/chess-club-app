@@ -1,0 +1,24 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.119.0",
+    "@echecs/swiss": "npm:@echecs/swiss@5.0.0",
+    "@echecs/tournament": "npm:@echecs/tournament@3.3.0",
+    "@std/assert": "jsr:@std/assert@1.0.19"
+  },
+  "nodeModulesDir": "none",
+  "lock": false,
+  "tasks": {
+    "test": "deno test --allow-env --allow-net --allow-run=supabase --allow-read",
+    "test:unit": "deno test --allow-env --allow-read _shared night-status pair-round unpair-round seat-quads close-night recompute-standings calendar unsubscribe send-emails report-result settle-result save-night sign-up emails-due casual-night people",
+    "check": "deno check _shared night-status pair-round unpair-round seat-quads close-night recompute-standings calendar unsubscribe send-emails report-result settle-result save-night sign-up emails-due casual-night people scripts tests && deno lint && deno fmt --check",
+    "seed-results": "deno run --allow-env --allow-net --allow-run=supabase --allow-read --allow-write=../seeds scripts/seed-results.ts"
+  },
+  "fmt": {
+    "lineWidth": 120
+  },
+  "lint": {
+    "rules": {
+      "tags": ["recommended"]
+    }
+  }
+}

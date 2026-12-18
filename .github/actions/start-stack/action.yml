@@ -1,0 +1,32 @@
+# Starts the local Supabase stack with only the services the tests need, after the setup action
+# has installed the Supabase CLI (supabase-cli: "true"). The list of services left out lives here
+# and nowhere else, so the Playwright job (ci.yml) and the Edge functions job (database.yml) start
+# the same stack, apart from Realtime, which only the Playwright job needs.
+#
+# Left out, to start faster: Studio, the image proxy, the log pipeline (Vector, Logflare), Storage,
+# the connection pooler (Supavisor) and the metadata API behind Studio (postgres-meta). What is
+# left: Postgres, Auth, the REST API, the API gateway (Kong), the inbox (Mailpit) and the edge
+# runtime, which `supabase start` points at supabase/functions.
+name: Start the local Supabase stack
+description: supabase start, leaving out the services no test needs.
+
+inputs:
+  realtime:
+    description: Start Realtime too. "true" for a test that listens on a channel.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Start the stack
+      shell: bash
+      # The top of the checkout, whatever working directory the calling job defaults to.
+      working-directory: ${{ github.workspace }}
+      env:
+        REALTIME: ${{ inputs.realtime }}
+      run: |
+        exclude="studio,imgproxy,vector,logflare,storage-api,supavisor,postgres-meta"
+        if [ "$REALTIME" != "true" ]; then
+          exclude="$exclude,realtime"
+        fi
+        supabase start -x "$exclude"

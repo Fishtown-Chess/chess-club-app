@@ -1,0 +1,271 @@
+# Runs the pgTAP suite in supabase/tests against a local database, checks that the
+# committed TypeScript types still match the schema, and tests the edge functions in
+# supabase/functions against a local stack. A fourth job, not meant to be required, dumps and
+# restores the seeded database with the backup scripts.
+#
+# The three checks are meant to be required. A required check has to report on every pull
+# request, and a workflow that a `paths` filter keeps from starting reports nothing, so GitHub would
+# wait for it forever. So the workflow starts on every pull request and push to main, and its first
+# job, "Decide what to run", works out whether anything the checks cover has changed. When nothing
+# has, the three jobs are skipped, and a skipped job counts as passed. Their names stay the same on
+# every run.
+#
+# The first job fails towards running the tests. The jobs are skipped only when it finished, could
+# tell exactly what changed, and none of it is under the paths below. If it fails, cannot find the
+# commits to compare (a new branch, a force-push) or meets an event it does not expect, they run.
+name: Database
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: database-${{ github.ref }}
+  # Only pull requests cancel an older run. A run for a pull request looks at the whole pull
+  # request, so a newer one covers everything the older one would have. A run for a push to main
+  # looks only at that push, so cancelling it could lose the only test of a database change.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Not meant to be required: the three jobs below are. If this one fails, they run anyway.
+  changes:
+    name: Decide what to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history, so both ends of the comparison are here.
+          fetch-depth: 0
+
+      - name: Compare with the base
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          # The paths the three jobs cover. Anything under supabase/, the rules the edge functions
+          # import, the generated types, the root package.json (its db:test and db:types scripts
+          # are what the jobs run), and this file.
+          covered='^(supabase/|packages/rules/|package\.json$|apps/web/src/lib/database\.types\.ts$|\.github/workflows/database\.yml$)'
+
+          run_all() {
+            echo "::notice title=Database checks will run::$1"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          case "$EVENT" in
+            pull_request)
+              base="$PR_BASE"; head="$PR_HEAD"
+              # What the pull request changes since it left main, the same as its Files tab.
+              range_from() { git merge-base "$base" "$head"; } ;;
+            push)
+              base="$PUSH_BEFORE"; head="$PUSH_AFTER"
+              range_from() { echo "$base"; } ;;
+            *)
+              run_all "Event '$EVENT' is not one this job knows how to compare." ;;
+          esac
+
+          # A new branch has no "before" commit (all zeros), and a force-push can leave it out of the
+          # history. Either way there is nothing safe to compare with.
+          if [ -z "$base" ] || [ -z "$head" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            run_all "No commit to compare with."
+          fi
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null || ! git cat-file -e "$head^{commit}" 2>/dev/null; then
+            run_all "Commit $base or $head is not in the history."
+          fi
+          if ! from="$(range_from)" || [ -z "$from" ]; then
+            run_all "No common ancestor for $base and $head."
+          fi
+          # --no-renames lists a moved file under both names, so moving one out of supabase/ counts.
+          if ! changed="$(git diff --name-only --no-renames "$from" "$head")"; then
+            run_all "git diff failed."
+          fi
+          if [ -z "$changed" ]; then
+            run_all "No changed files found, which is not expected."
+          fi
+
+          # grep exits 1 when no line matches. Anything else is an error, and an error runs the jobs.
+          status=0
+          matched="$(grep -E "$covered" <<< "$changed")" || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "Changed files the database checks cover:"
+            echo "$matched"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -eq 1 ]; then
+            echo "Nothing the database checks cover has changed, so they are skipped. Changed files:"
+            echo "$changed"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            run_all "grep failed with status $status."
+          fi
+
+  pgtap:
+    name: pgTAP
+    needs: changes
+    # Skip only on a clear "nothing changed". !cancelled() lets the job run when "changes" failed,
+    # which a plain `needs` would turn into a skip, and a skip counts as passed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # deploy.yml applies migrations with `supabase db push`, which refuses a migration that sorts
+      # before the last one production has. Once two pull requests merged side by side,
+      # the one with the earlier timestamp second, and every deploy stopped at the database step
+      # until that file was renamed.
+      #
+      # The pull request's own migrations are what its checkout has and the base had when the run
+      # started (the event's base commit). They are compared with the base branch as it is now,
+      # fetched here, not as it was when the event fired: a re-run before merging sees whatever
+      # landed on main in between. The deploy checks the same thing against production before it
+      # pushes, for anything that merges between this run and the deploy.
+      - name: New migrations sort after every migration on main
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -o pipefail
+          git fetch --quiet --depth=1 origin "$PR_BASE" "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+          git ls-tree --name-only "$PR_BASE" supabase/migrations/ | sort > /tmp/at-start
+          git ls-tree --name-only "origin/$BASE_REF" supabase/migrations/ | sort > /tmp/on-main
+          ls supabase/migrations/*.sql | sort > /tmp/here
+          # What this pull request adds: here but not on the base when the run started, and not on
+          # the base now either (in case the same file has landed there since).
+          comm -13 /tmp/at-start /tmp/here | comm -23 - /tmp/on-main > /tmp/added
+          newest=$(tail -n 1 /tmp/on-main)
+          late=$(awk -v newest="$newest" '$0 < newest' /tmp/added)
+          if [ -n "$late" ]; then
+            echo "::error title=A migration sorts before one already on $BASE_REF::Rename it with a timestamp after $newest, so production applies it: $(echo $late)"
+            exit 1
+          fi
+          echo "Every new migration sorts after $newest, the newest on $BASE_REF now."
+
+      # pnpm and Node to run the package scripts, nothing installed, and the Supabase CLI at the
+      # version pinned in .github/actions/setup/action.yml.
+      - uses: ./.github/actions/setup
+        with:
+          install: "false"
+          supabase-cli: "true"
+
+      # Postgres only: the tests need no API, Auth or Studio container. Starting it applies
+      # every migration from empty and loads the seed, so a broken migration or seed fails here.
+      - name: Start the database
+        run: supabase db start
+
+      - name: Run pgTAP
+        run: pnpm db:test
+
+  types:
+    name: Generated types
+    needs: changes
+    # Skip only on a clear "nothing changed". !cancelled() lets the job run when "changes" failed,
+    # which a plain `needs` would turn into a skip, and a skip counts as passed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same as the pgtap job. The generator's output can change between CLI versions, so both
+      # use the one pinned in the setup action.
+      - uses: ./.github/actions/setup
+        with:
+          install: "false"
+          supabase-cli: "true"
+
+      - name: Start the database
+        run: supabase db start
+
+      - name: Regenerate the types
+        run: pnpm db:types
+
+      - name: Fail if the committed types are out of date
+        run: |
+          if ! git diff --exit-code -- apps/web/src/lib/database.types.ts; then
+            echo "::error file=apps/web/src/lib/database.types.ts::The committed types do not match the migrations. Run 'pnpm db:types' against a freshly reset local database and commit the result."
+            exit 1
+          fi
+
+  # The backup and restore scripts, on the seeded database: dump it, restore the
+  # dump into an emptied copy, and fail unless the counts, standings and ratings match. The weekly
+  # backup does the same with the hosted project's dump, so this keeps the scripts working as the
+  # migrations change. Not one of the three meant to be required.
+  restore:
+    name: Backup and restore (not required)
+    needs: changes
+    # The same condition as the three jobs above and below.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only the Supabase CLI.
+      - uses: ./.github/actions/setup
+        with:
+          node: "false"
+          supabase-cli: "true"
+
+      - name: Start the database
+        run: supabase db start
+
+      - name: Dump it
+        run: supabase/backup/dump.sh "$RUNNER_TEMP/backup"
+
+      - name: Restore the dump and compare
+        run: supabase/backup/restore.sh "$RUNNER_TEMP/backup"
+
+  # The edge functions (supabase/functions). They need more of the stack than the pgTAP job: Auth to
+  # sign test people in, the API gateway, and the edge runtime, which `supabase start` runs and
+  # points at supabase/functions. The rest of the stack, Realtime included, is left out to save
+  # time; the list is in .github/actions/start-stack.
+  functions:
+    name: Edge functions
+    needs: changes
+    # Skip only on a clear "nothing changed". !cancelled() lets the job run when "changes" failed,
+    # which a plain `needs` would turn into a skip, and a skip counts as passed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          # Pinned for the same reason as the CLI. The edge runtime has its own Deno; this one runs
+          # the type check, lint, format check and tests.
+          deno-version: 2.9.6
+
+      # Only the Supabase CLI.
+      - uses: ./.github/actions/setup
+        with:
+          node: "false"
+          supabase-cli: "true"
+
+      - name: Type check, lint and format
+        run: deno task check
+
+      # Runs at the top of the checkout, not in the job's default working directory.
+      - name: Start the stack
+        uses: ./.github/actions/start-stack
+
+      # Unit tests and the tests that call the functions as a player, an organizer and an admin.
+      # They read the local address and keys from `supabase status` themselves.
+      - name: Test
+        run: deno task test

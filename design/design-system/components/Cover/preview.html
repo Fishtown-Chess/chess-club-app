@@ -1,0 +1,22 @@
+<!-- @dsCard height=288 -->
+<style>html,body{margin:0;background:var(--ground)}svg{display:block}
+.blk{rx:var(--radius-none)}.red{fill:var(--red)}.txt{fill:var(--text)}.mut{fill:var(--text-muted)}.rt{fill:var(--red-text)}
+.move{fill:none;stroke:var(--ground);stroke-width:2;stroke-dasharray:6 6}.dot{fill:var(--ground)}
+.name{font-family:var(--font-display);font-size:64px;fill:var(--text)}
+.tag{font-family:var(--font-sans);font-size:14px;fill:var(--text-muted)}</style>
+<svg width="960" height="288" viewBox="0 0 960 288" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rookwood Chess Club">
+<!-- blocks: red 432x120, text 240x120, text-muted 96x120, red-text 192x120; widths are multiples of space-4 (24px), height 5 x space-4, corners radius-none -->
+<!-- arrangement: top-band skeleton (the name is too wide for the 440px zone): one flush strip of unequal bands bleeding off both edges, red taking the most, name beneath on the ground -->
+<!-- pattern: a literal motif, the dashed move line joining a few dots, cut in the ground color across the red and paper bands; the README names it as the brand's one drawn device -->
+<!-- steps and radii: dots sit on a space-4 grid, 12px across; left inset space-5; radius-none throughout -->
+<rect class="blk red" x="0" y="0" width="432" height="120"/>
+<rect class="blk txt" x="432" y="0" width="240" height="120"/>
+<rect class="blk mut" x="672" y="0" width="96" height="120"/>
+<rect class="blk rt" x="768" y="0" width="192" height="120"/>
+<path class="move" d="M48 84 L144 36 L264 72 L384 36"/>
+<circle class="dot" cx="48" cy="84" r="6"/><circle class="dot" cx="144" cy="36" r="6"/><circle class="dot" cx="264" cy="72" r="6"/><circle class="dot" cx="384" cy="36" r="6"/>
+<path class="move" d="M480 36 L552 84 L624 48"/>
+<circle class="dot" cx="480" cy="36" r="6"/><circle class="dot" cx="552" cy="84" r="6"/><circle class="dot" cx="624" cy="48" r="6"/>
+<text class="name" x="48" y="212">Rookwood Chess Club</text>
+<text class="tag" x="48" y="250">Chess every week. Come as you are.</text>
+</svg>

@@ -1,0 +1,294 @@
+# Production deploy on every merge to main: a backup, then migrations, then edge functions, then
+# the web app, and beside it the sign-in email's templates.
+# A last job publishes a demo copy of main at a separate address; it is not the live site.
+# On a merge to main the Supabase and Cloudflare settings must exist: a missing one fails the first
+# job, so nothing is deployed and the failure is reported like any other. A run started
+# by hand instead skips each stage whose settings are missing, with a notice. The backup skips on
+# its own terms (see backup.yml). What it reads:
+#   Supabase:   SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD
+#   Web build:  SUPABASE_URL, SUPABASE_ANON_KEY (public values, baked into the bundle)
+#   Cloudflare: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_PAGES_PROJECT, the Pages
+#               project's name (a repository variable, not a secret, with no default: see the
+#               cloudflare-secrets action)
+#   Backup:     BACKUP_AGE_RECIPIENT (a repository variable, not a secret; see backup.yml)
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+
+jobs:
+  preflight:
+    name: Check which secrets exist
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      supabase: ${{ steps.check.outputs.supabase }}
+      cloudflare: ${{ steps.cf.outputs.configured }}
+    steps:
+      # Only for the Cloudflare check below, which is an action in this repository.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+      # Both checks only report; the last step fails a merge's run once both have had their say.
+      - id: check
+        env:
+          SB_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SB_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SB_PASS: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          REQUIRED: ${{ github.event_name == 'push' }}
+        run: |
+          if [ -n "$SB_TOKEN" ] && [ -n "$SB_REF" ] && [ -n "$SB_PASS" ]; then
+            echo "supabase=true" >> "$GITHUB_OUTPUT"
+          elif [ "$REQUIRED" = "true" ]; then
+            echo "supabase=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=Supabase secrets missing::SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF or SUPABASE_DB_PASSWORD is missing from the repository secrets, so this run cannot deploy the database."
+          else
+            echo "supabase=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Supabase deploy skipped::SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF or SUPABASE_DB_PASSWORD is missing from the repository secrets."
+          fi
+      - id: cf
+        uses: ./.github/actions/cloudflare-secrets
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          pages-project: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+          skipped-title: Cloudflare deploy skipped
+          required: ${{ github.event_name == 'push' }}
+      # A merge to main that cannot deploy all of itself deploys none of it, and goes red so the
+      # report job below opens an issue. A green run that published nothing would go unnoticed.
+      - name: Fail a merge's deploy when a secret is missing
+        if: github.event_name == 'push' && (steps.check.outputs.supabase != 'true' || steps.cf.outputs.configured != 'true')
+        run: |
+          echo "::error title=Deploy stopped::A secret or variable this deploy needs is missing (see the errors above). Nothing was deployed. Add it, then re-run this workflow."
+          exit 1
+
+  # A copy of the database as it was before this deploy's migrations. It skips
+  # with a notice until the BACKUP_AGE_RECIPIENT variable exists. If it fails, nothing below runs:
+  # no migration goes on without a copy to go back to.
+  backup:
+    name: 0. Back up the database
+    needs: preflight
+    if: needs.preflight.outputs.supabase == 'true'
+    # backup.yml has a job of its own that reports a failed weekly run, and a called workflow may
+    # not ask for more than its caller grants, so this grants issues: write as well. That job
+    # skips here (it reports only scheduled runs; the report job below covers a deploy), and the
+    # backup job itself keeps backup.yml's contents: read.
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/backup.yml
+    with:
+      reason: before-deploy
+    secrets: inherit
+
+  migrate:
+    name: 1. Database migrations
+    needs: [preflight, backup]
+    if: needs.preflight.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      # Only the Supabase CLI, at the version pinned in .github/actions/setup/action.yml.
+      - uses: ./.github/actions/setup
+        with:
+          node: "false"
+          supabase-cli: "true"
+      - name: Link project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # `supabase db push` refuses a migration that sorts before the newest one production already
+      # has, which stopped every deploy. database.yml checks a pull request
+      # against main, but two can still merge side by side, so look again here, against
+      # production's own history, and say which file to rename.
+      - name: Check no new migration sorts before production's newest
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -o pipefail
+          if ! list="$(supabase migration list --remote --output-format json)"; then
+            echo "::error title=Could not read production's migrations::supabase migration list failed; nothing was pushed."
+            exit 1
+          fi
+          # Each entry has "local" and "remote" versions; one of the two is empty when only one side
+          # has it. Versions are timestamps of the same length, so they sort as text.
+          if ! newest="$(jq -er '[.migrations[].remote | select(. != "")] | max // ""' <<< "$list")" \
+            || ! late="$(jq -er --arg newest "$newest" '[.migrations[] | select(.remote == "" and .local != "" and .local < $newest) | .local] | join(" ")' <<< "$list")"; then
+            echo "::error title=Could not read production's migrations::supabase migration list printed something this step does not understand; nothing was pushed."
+            exit 1
+          fi
+          if [ -n "$late" ]; then
+            echo "::error title=A migration sorts before one production already has::Production's newest is $newest. Rename these in a new pull request with a timestamp after it, so db push applies them: $late"
+            exit 1
+          fi
+          echo "No migration waiting to be pushed sorts before ${newest:-anything}, the newest production has."
+      - name: Push migrations
+        # Newer CLIs push to a local stack unless told otherwise (--remote) and ask for confirmation,
+        # which a CI run cannot answer (--yes).
+        run: supabase db push --remote --yes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+
+  functions:
+    name: 2. Edge functions
+    needs: [preflight, migrate]
+    if: needs.preflight.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      # Only the Supabase CLI, at the version pinned in .github/actions/setup/action.yml.
+      - uses: ./.github/actions/setup
+        with:
+          node: "false"
+          supabase-cli: "true"
+      - name: Deploy functions
+        # Deploys every function under supabase/functions. Succeeds with a note when there are none yet.
+        run: |
+          if [ -d supabase/functions ] && [ -n "$(ls -A supabase/functions 2>/dev/null)" ]; then
+            # --remote names the project (--project-ref is deprecated here). --yes because the CLI
+            # asks before changing a hosted project, and a CI run cannot answer.
+            supabase functions deploy --remote="$SUPABASE_PROJECT_REF" --yes
+          else
+            echo "::notice::No edge functions in supabase/functions yet; nothing to deploy."
+          fi
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+
+  # The sign-in email. The hosted project sends what is in its Auth settings,
+  # not the files in supabase/templates, and until this job a person pasted them into the
+  # dashboard. The script sends the two subjects and two bodies config.toml names, only when one
+  # differs, and reads them back. It changes no other Auth setting. The site does not wait for it:
+  # the old email still signs people in, so a failure here is reported and nothing else stops.
+  emails:
+    name: 2b. Sign-in emails
+    needs: [preflight, functions]
+    if: needs.preflight.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      # Node from .nvmrc and nothing installed: the script uses only what Node has.
+      - uses: ./.github/actions/setup
+        with:
+          install: "false"
+      - name: Send the sign-in emails to the hosted project
+        run: node scripts/sign-in-emails.mjs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+
+  web:
+    name: 3. Web app
+    # Runs after the Supabase stages when they are enabled, and on its own when they are skipped,
+    # so the build is exercised on every merge either way. A failed backup stops it too, because
+    # the migrations it would run against did not happen.
+    needs: [preflight, backup, migrate, functions]
+    if: always() && needs.preflight.result == 'success' && needs.backup.result != 'failure' && needs.migrate.result != 'failure' && needs.functions.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm, Node from .nvmrc, and pnpm install.
+      - uses: ./.github/actions/setup
+      - name: Build web app
+        run: pnpm --filter @fscc/web build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          # Both off until the repository variable exists (runbook): the bot check on sign-in
+          # and page views. Public values, so variables, not secrets.
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          VITE_GOATCOUNTER_URL: ${{ vars.GOATCOUNTER_URL }}
+      # Creates the Pages project on the first run, then deploys to its production branch.
+      - name: Deploy to Cloudflare Pages
+        if: needs.preflight.outputs.cloudflare == 'true'
+        uses: ./.github/actions/pages-deploy
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          project: ${{ env.CLOUDFLARE_PAGES_PROJECT }}
+          branch: main
+          summary-title: Site
+      # Only a run started by hand gets here without the secrets: a merge's run stops in preflight.
+      - name: Deploy skipped
+        if: needs.preflight.outputs.cloudflare != 'true'
+        run: |
+          echo "::notice title=Web deploy skipped::The Cloudflare secrets or the CLOUDFLARE_PAGES_PROJECT variable are missing. The build succeeded; nothing was published."
+
+  # A second copy of main, in demo mode, at a fixed address, the Pages project's "demo" branch:
+  #   https://demo.<CLOUDFLARE_PAGES_PROJECT>.pages.dev
+  # It is built WITHOUT the Supabase settings and with the demo flag, so it runs on made-up people
+  # and never talks to the real project, whatever secrets exist. The live site's build, in the job
+  # above, never carries the flag. A failure here does not fail the deploy: continue-on-error keeps
+  # a broken demo from turning a good production deploy red, and no job waits on this one. That is
+  # unlike the Playwright job in ci.yml, where the same flag only hid failures.
+  demo:
+    name: Demo of main (not the live site)
+    needs: preflight
+    if: needs.preflight.outputs.cloudflare == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm, Node from .nvmrc, and pnpm install.
+      - uses: ./.github/actions/setup
+      - name: Build the demo
+        run: pnpm --filter @fscc/web build
+        env:
+          VITE_DEMO: "true"
+      # The same two checks as preview.yml (see the action): the demo code is there, and the real
+      # project's address is nowhere in the files about to be published.
+      - name: Check the build is a demo
+        uses: ./.github/actions/check-demo
+        with:
+          real-project-url: ${{ secrets.SUPABASE_URL }}
+          publishing-as: a demo
+      # Only deploys, as before: the web job creates the Pages project when it is missing.
+      - name: Publish to the demo address
+        uses: ./.github/actions/pages-deploy
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          project: ${{ env.CLOUDFLARE_PAGES_PROJECT }}
+          # preview.yml's clean-up never deletes this branch's deployments (PROTECTED there).
+          branch: demo
+          create-project: "false"
+          summary-title: Demo of main
+          summary-url: https://demo.${{ env.CLOUDFLARE_PAGES_PROJECT }}.pages.dev
+
+  # Opens an issue, or comments on the open one, when a deploy of main fails, so somebody
+  # hears about it. Runs started by hand are left out: whoever started one is watching it. So is
+  # the demo, which is not the live site and is allowed to fail.
+  report:
+    name: Report a failure
+    needs: [preflight, backup, migrate, functions, emails, web]
+    if: failure() && github.event_name == 'push'
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml
+    with:
+      needs: ${{ toJSON(needs) }}

@@ -1,0 +1,6741 @@
+/* Colors, fonts, type styles, spacing and radii come from tokens.css, generated from
+   design/design-system/tokens.json at dev and build time (apps/web/scripts/tokens.ts). */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--ground);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+/* The page is drawn to the edges of the screen (viewport-fit=cover in index.html), so that the
+   ground colour runs under a phone's notch and rounded corners. What is on the page keeps clear
+   of them: the header and every screen sit inside this padding. On a screen with no notch each
+   of these is nought. */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* As wide as the header, so on a wide screen each screen's column (.tonight, .panel,
+   .privacy) starts under the clock, left aligned, instead of sitting left of centre in a
+   narrower box. Below 640px both are the screen's width, so a phone sees no change.
+   It is also the container the wide layout asks about: a screen that shows
+   history is marked .wide, and its rules sit in @container shell (min-width: 900px), so the
+   layout follows the room the shell has, not the device. Its content is 912px at most, so they
+   apply from a window about 948px wide. A container of its inline size only: its height still
+   comes from the page, and a fixed strip or sheet inside it is still placed on the screen. */
+.shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  container-type: inline-size;
+  container-name: shell;
+}
+
+/* A name or a night's name with no spaces in it breaks where the line ends, so no page ever
+   scrolls sideways. Words that fit are left whole. */
+.header,
+.shell {
+  overflow-wrap: anywhere;
+}
+
+/* The keyboard's first stop on every page: past the header's links, to the page itself. It is out
+   of sight until it has the focus, and then sits over the corner of the header. */
+.skip-link {
+  position: absolute;
+  top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+  left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
+  z-index: 1;
+  padding: 12px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--ground);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* The page, and a page's heading, take focus so that a screen reader says where it is: after the
+   skip link, and after a link is followed (lib/usePage.ts). Neither is a control, so no ring. */
+.shell:focus,
+.shell h1:focus {
+  outline: none;
+}
+
+.label {
+  font: var(--type-heading);
+  color: var(--text-muted);
+  margin: 0 0 24px;
+}
+
+h1 {
+  font: var(--type-display-l);
+  margin: 0 0 16px;
+}
+
+.muted {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* The loading line: the clock at 24px, then what is loading. lib/Waiting.tsx. */
+.setting-up p {
+  margin: 0;
+}
+
+.setting-up p + p {
+  margin-top: 8px;
+}
+
+.setting-up-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.loading-clock {
+  flex: none;
+  display: block;
+}
+
+/* Still, the clock shows the left side running: its button up, the right one pressed. */
+.loading-clock-right.loading-clock-button {
+  transform: translateY(5px);
+}
+
+/* The app's one motion: the clock runs as a real chess clock does.
+   A cycle is 7s. The left hand ticks 6deg a second three times, the sides swap at 3.5s, and the
+   right hand ticks three times. Each hand's own animation goes back to 0 at the end of the cycle
+   just as the group around it steps on by the 18deg it has ticked, so the hand never jumps back:
+   20 cycles make the group's full turn. Nothing moves under reduced motion. */
+@keyframes loading-clock-left-ticks {
+  0% {
+    transform: rotate(0deg);
+  }
+  14.286% {
+    transform: rotate(6deg);
+  }
+  28.571% {
+    transform: rotate(12deg);
+  }
+  42.857%,
+  100% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes loading-clock-right-ticks {
+  0% {
+    transform: rotate(0deg);
+  }
+  64.286% {
+    transform: rotate(6deg);
+  }
+  78.571% {
+    transform: rotate(12deg);
+  }
+  92.857%,
+  100% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes loading-clock-turns {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loading-clock-left-button {
+  0% {
+    transform: none;
+  }
+  50%,
+  100% {
+    transform: translateY(5px);
+  }
+}
+
+@keyframes loading-clock-right-button {
+  0% {
+    transform: translateY(5px);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-clock-hand.loading-clock-left {
+    animation: loading-clock-left-ticks 7s step-end infinite;
+  }
+
+  .loading-clock-hand.loading-clock-right {
+    animation: loading-clock-right-ticks 7s step-end infinite;
+  }
+
+  .loading-clock-turns {
+    animation: loading-clock-turns 140s steps(20, end) infinite;
+  }
+
+  .loading-clock-button.loading-clock-left {
+    animation: loading-clock-left-button 7s step-end infinite;
+  }
+
+  .loading-clock-button.loading-clock-right {
+    animation: loading-clock-right-button 7s step-end infinite;
+  }
+}
+
+/* One row, 57px tall, on every screen, with a hairline under it. Nothing wraps. On a phone
+   it is the clock and the club's name, which go home, and at the end one button with three lines,
+   which opens the menu: two things, whatever the role and however many
+   screens the app has. From 900px the row has room, and the destinations are words in it, with the
+   player's initials in a circle at the end (.nav-row); the button is gone. Every link and the
+   button are 48px targets (rule 6), with 4px above and below. Short of room the club's name beside
+   the clock gives way, and nothing else does. The clock keeps the page's own 24px from the left
+   edge at every width, in line with the words under it. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 4px clamp(12px, 15vw - 36px, 24px) 4px 24px;
+  border-bottom: 1px solid var(--hairline);
+  overflow: hidden;
+}
+
+/* The clock and, when there is room, the club's name, in a link as tall as the row: a 48px
+   target. Short of room, the name wraps to a second line, which is out of sight and still there
+   for a screen reader. It is the only thing in the row that gives way (see .nav). */
+.brand {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 16px 12px;
+  height: 48px;
+  min-width: 40px;
+  padding: 10px 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand img,
+.brand .label {
+  flex: none;
+}
+
+.brand .label {
+  margin: 0;
+  font: var(--type-label);
+  letter-spacing: 0.08em;
+}
+
+/* The links never give way. They take the room they need, and the club's name makes room. */
+.nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: clamp(4px, 1.3vw, 8px);
+  font-size: clamp(13px, 3.9vw, 16px);
+}
+
+/* Each link is a 48px target and the targets touch: the room between the words is padding. */
+.nav a {
+  flex: none;
+  padding: 11px clamp(3px, 2.9vw - 6.3px, 8px);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* A signed-in player's links in a row are a laptop's: on a phone the menu's button is there
+   instead. Out of the page altogether below 900px, so a screen reader and
+   the keyboard meet each destination once. The signed-out "Sign in / Sign up" is not one of these. */
+.nav-row {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .nav-row {
+    display: flex;
+  }
+}
+
+.nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 6px;
+}
+
+/* The player's initials, in a 40px circle padded to the 48px target. The target reaches
+   4px into the row's padding on the right, so the circle itself ends where the row does. The
+   initials are in the labels' mono face, at 15px so that they read at arm's length. */
+.nav a.who {
+  position: relative;
+  margin-right: -4px;
+  padding: 4px;
+  border-radius: 50%;
+}
+
+.who-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding-left: 0.08em;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: var(--ground-raised);
+  color: var(--text);
+  font: 500 15px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* On the profile the circle is ringed in paper: the links' red underline is for the tabs, and red
+   is kept for what is live or waiting on the player. */
+.nav a.who[aria-current="page"] {
+  text-decoration: none;
+}
+
+.nav a.who[aria-current="page"] .who-circle {
+  border: 2px solid var(--text);
+}
+
+/* Form screens: sign-in and the profile. Built for a phone: full-width controls,
+   48px touch targets, and 16px text in the fields so iOS does not zoom the page on focus. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 400px;
+}
+
+.panel h1,
+.panel p {
+  margin: 0;
+}
+
+.panel h1:focus {
+  outline: none;
+}
+
+.panel form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.panel label {
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.panel input,
+.panel select {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.panel input[aria-invalid="true"],
+.panel select[aria-invalid="true"] {
+  border-color: var(--red-text);
+}
+
+/* A second and third field in one form get room above their labels. */
+.panel form :is(input, select, .problem) + label {
+  margin-top: var(--space-2);
+}
+
+/* The code from the sign-in email: mono, as in the email, with room between the digits. */
+.panel input.code {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  letter-spacing: 0.3em;
+}
+
+.panel form .button {
+  margin-top: var(--space-2);
+}
+
+/* A yes or no in a form, the box before its words: the whole line is the tap target. */
+.panel label.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  margin-top: var(--space-2);
+  font: var(--type-body);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+
+.panel label.switch input {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--red);
+}
+
+.button {
+  min-height: 48px;
+  width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--ground);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--hairline);
+}
+
+.problem {
+  color: var(--red-text);
+}
+
+.notice {
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--red);
+  background: var(--ground-raised);
+}
+
+/* A night that is over is neither live nor waiting on anyone (rule 2): its
+   line keeps the box, with an edge of paper, not red. The big screen's line likewise. */
+.notice.notice-over {
+  border-left-color: var(--text-muted);
+}
+
+.address {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  font: var(--type-small);
+}
+
+:focus-visible {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+
+/* A message that takes focus so it is brought into view and read out (a save that failed on the
+   night and season forms). The keyboard ring is for controls. */
+.problem:focus {
+  outline: none;
+}
+
+/* A confirm's question, focused as it appears so it is read out (lib/Confirm.tsx). */
+p[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* The home screen: tonight's night, your own state, and who is here. One column, built for
+   a phone held in one hand; the buttons are the same 48px targets as the forms. */
+.tonight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 400px;
+}
+
+.tonight > .label,
+.tonight h1,
+.tonight p {
+  margin: 0;
+}
+
+.tonight > .label {
+}
+
+/* A night's facts: Date, Time, Venue and Format, a line each. The mono label keeps a fixed
+   column, so the values line up and a long venue wraps under itself, never under its label. */
+.night-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-3);
+  margin: 0;
+}
+
+.night-facts > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.night-facts dt {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 26px;
+  color: var(--text-muted);
+}
+
+.night-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The venue and what is played each take a line of their own; the date and the time share one. */
+.night-fact-line {
+  flex-basis: 100%;
+}
+
+.tonight-you {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.people {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-3);
+}
+
+.people .label {
+  margin: 0 0 var(--space-2);
+}
+
+.people ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* "Count me in". Not on the list is the one red thing waiting on the player: a red edge
+   and its label in red-text words. On the list is quiet: a hairline and a tick. */
+.list-card {
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+.list-card p {
+  margin: 0;
+}
+
+.list-card.not-on-list {
+  border-color: var(--red);
+}
+
+/* 13px, a size up from the label: it says whether you're on the list (rule 6). */
+.list-card-label {
+  font: var(--type-label);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.not-on-list .list-card-label {
+  color: var(--red-text);
+}
+
+.list-card-line {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.25;
+}
+
+.not-on-list .button-primary {
+  min-height: 52px;
+}
+
+/* In the card the next move is the one loud button. "Can't make it" and "Take me off the
+   waitlist" are quiet, whichever night drew them (YourSpace makes its buttons through Tonight). */
+.list-card .button:not(.button-primary) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.coming-you {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.coming-you .button {
+  width: auto;
+  flex: none;
+}
+
+/* A new player's three steps, above the card on their first visit:
+   account and name ticked, "Count me in" still to do. The tick and the number tell them apart, and
+   the words carry the rest: never colour alone. 13px: it says where they stand (rule 6). */
+.first-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font: var(--type-small);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.first-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.first-step-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-family: var(--font-mono);
+}
+
+.first-step-next {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.first-step-next .first-step-mark {
+  border: 1px solid var(--text);
+  border-radius: 50%;
+}
+
+/* The strip under the header on every other page while the player isn't on the list. */
+.list-strip {
+  margin: 0;
+  border-bottom: 1px solid var(--red);
+  background: var(--ground-raised);
+}
+
+.list-strip a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 48px;
+  padding: var(--space-1) var(--space-3);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* On paper there is nothing to tap. */
+@media print {
+  .list-strip {
+    display: none;
+  }
+}
+
+.list-strip-label {
+  font: var(--type-label);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--red-text);
+}
+
+.list-strip-action {
+  margin-left: auto;
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* How long the player has to get to their board: one plain line on their card under what
+   the game is, in the body's size and colour. Not red: nothing is late, and nothing waits on them
+   that the card's buttons do not already say. The figure is the line's first word. */
+.time-to-board {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dot on Meetup, and on the menu's button on a phone: a pull back to the card. Its
+   meaning is in its label, never colour alone. It sits over the top right corner of the word, or
+   of the three lines, above them and out of the row's flow. */
+.nav a.nav-tonight,
+.menu-button {
+  position: relative;
+}
+
+.nav-dot {
+  position: absolute;
+  top: 7px;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+/* While a round is in play the heading folds to one small line: the place and "Tonight" on
+   the left, the round on the right in red, as what is live tonight (rule 2). So the player's board
+   is the first thing on a phone. 13px, a size up from the label: it says which round (rule 6). */
+.tonight-line .label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font: var(--type-small);
+}
+
+/* On the right, even when a long place name pushes it to a line of its own. */
+.tonight-round {
+  margin-left: auto;
+}
+
+/* How fresh the screen is (lib/Updated.tsx): "Updated just now" and a quiet "Look again" on
+   one small line. "Look again" is a refresh icon: 48px square to the finger, which
+   reaches above and below the line and past its end, so the line stays as low as its words and
+   the icon sits on the column's edge. */
+.updated {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.updated p {
+  margin: 0;
+}
+
+.updated-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.updated-line .button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  margin: -14px -14px -14px 0;
+  padding: 0;
+  font: inherit;
+}
+
+/* While it looks the button is dimmed, like any button that takes no tap. The icon does not turn:
+   the loading clock is the app's one animation. */
+@media (hover: hover) and (pointer: fine) {
+  .updated-again:hover:not(:disabled) {
+    color: var(--text);
+  }
+}
+
+/* "Live": the red dot of what is live (rule 2), then the word. */
+.updated-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.updated-live::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+/* "Add to calendar" and "Add to Google Calendar" under a night's place: two
+   quiet links side by side, each a 48px target, going onto two lines on a narrow phone. */
+.calendar-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+.calendar-links .button {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  padding-inline: 0;
+  font: var(--type-small);
+}
+
+/* On the list: one quiet row, the state on the left and the way out on the right. */
+.on-list-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* A space that only just became theirs is news: on a line of its own, at reading size. */
+.on-list-news {
+  display: block;
+  font: var(--type-body);
+  color: var(--text);
+}
+
+.on-list-row .button {
+  flex: none;
+  width: auto;
+  padding-inline: 0;
+}
+
+/* The player's own game, once a round is paired: readable at arm's length on a phone. */
+.your-game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-left: 4px solid var(--red);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+.your-game .label {
+}
+
+.your-board {
+  font: var(--type-display-l);
+  color: var(--text);
+}
+
+/* "Your board" on the left and its number, large, on the right. */
+.your-board-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Both players on their own rows, White first: a square for the colour, the name, and the club
+   rating at the right in mono with figures that line up (rule 4). */
+.your-players {
+  list-style: none;
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.your-players li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.your-player-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.your-player-rating {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Filled for White, outlined for Black. */
+.colour-mark {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--text);
+}
+
+.colour-mark.colour-white {
+  background: var(--text);
+}
+
+.your-game-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* What the player does about their game's result: big buttons, a thumb's width apart. */
+.game-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Focused only so a screen reader reads the new question; the keyboard ring is for buttons. */
+.game-question:focus {
+  outline: none;
+}
+
+/* The line that says what a tap did ("You're on the list.", "You're checked in."), focused for the
+   same reason once the button is gone. */
+.after-tap:focus {
+  outline: none;
+}
+
+/* The player's choices sit side by side: "I won", "Draw" and "I lost" three across, the two
+   left to dispute with two across, down to a 320px phone. The organizer's board lays its own choices out
+   further down, under .game-row. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr));
+  gap: var(--space-2);
+}
+
+/* Three across on a small phone leaves each button about 73px: its words need the room that a
+   button's usual padding would take. */
+.your-game .choices .button {
+  padding-inline: var(--space-1);
+}
+
+/* On the raised card the buttons sit on the ground colour, so they read as buttons. */
+.your-game .button {
+  background: var(--ground);
+}
+
+.your-game .button-primary {
+  background: var(--text);
+}
+
+/* The way out of a question, and the rarer choice: a button that doesn't shout. */
+.button-quiet,
+.your-game .button-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tonight > h2.label {
+  margin: 0;
+}
+
+.boards ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A board's row: its number, White's name on the left, the result in the middle and Black's
+   name on the right. The two names share what is left equally, so the result sits in the middle
+   of every row, whatever its width. */
+.board {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.board-number {
+  font: var(--type-title);
+  color: var(--text-muted);
+}
+
+.board-side {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* For the moment NightTables.tsx measures whether a name's longest word fits its side:
+   no break inside a word, so one too wide shows as overflow. */
+.board-side.whole-words {
+  overflow-wrap: normal;
+}
+
+/* A side whose name has a word too wide for half the row even at 13px takes three fifths of it;
+   the result then sits a little off the middle of that one row. Both such sides share it equally. */
+.board.white-wide {
+  grid-template-columns: 1.75rem minmax(0, 3fr) auto minmax(0, 2fr);
+}
+
+.board.black-wide {
+  grid-template-columns: 1.75rem minmax(0, 2fr) auto minmax(0, 3fr);
+}
+
+.board.white-wide.black-wide {
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.board-black {
+  text-align: right;
+}
+
+/* "Rematch" and "Time odds?", each on its own line under the two names: said in words, at the label's size. */
+.board-rematch,
+.board-odds {
+  grid-column: 2 / -1;
+  font: var(--type-label);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* The club rating under the name, in mono with figures that line up (rule 4), 13px (rule 6). */
+.board-rating {
+  display: block;
+  font: var(--type-label);
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dimmed until it is final: "Playing", a score still inside its window, "Disputed", "Bye". */
+.board-result {
+  max-width: 5.5rem;
+  font: var(--type-label);
+  /* A size up from the label: "Playing", "0-1" and "Bye" are read at arm's length. */
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A final result is plain. */
+.board-result.settled {
+  color: var(--text);
+}
+
+.board.mine {
+  margin: 0 calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+  border-left: 4px solid var(--red);
+  background: var(--ground-raised);
+}
+
+/* A result reported and not final yet says so in a dashed tag under it: it can still change.
+   Paper on black, but red on the player's own board, where it is about them (rule 2). */
+.board-result-note {
+  display: block;
+  width: fit-content;
+  margin: var(--space-1) auto 0;
+  padding: 0 var(--space-1);
+  border: 1px dashed var(--text-muted);
+}
+
+.board.mine .board-result-note {
+  border-color: var(--red-text);
+  color: var(--red-text);
+}
+
+/* An earlier round, or a closed night's, is neither live nor waiting on the player (rule 2):
+   their board keeps its marking, with an edge of paper, not red. */
+.board.mine.over {
+  border-left-color: var(--text-muted);
+}
+
+/* The one line under the list that says what a dimmed score is. */
+.boards .board-key {
+  margin: var(--space-2) 0 0;
+}
+
+.board-key > span {
+  font: var(--type-label);
+  font-size: 13px;
+}
+
+.board-key-final {
+  color: var(--text);
+}
+
+.earlier {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-2);
+}
+
+.earlier summary {
+  margin: 0;
+  cursor: pointer;
+}
+
+.earlier[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+/* What the organizer doesn't need in this phase of the night, folded: spaced as the page is. */
+.organize-more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.organize-more[open] > summary {
+  margin-bottom: 0;
+}
+
+/* The night's table: place, name with each round under it, and points, in one narrow column
+   set that never needs sideways scrolling on a phone. */
+.standings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.standings .label {
+  margin: 0;
+}
+
+.standings table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.standings th {
+  font: var(--type-label);
+  /* A size up from the label: "Pts" and "Season" say what the numbers are (rule 6). */
+  font-size: 13px;
+  color: var(--text-muted);
+  text-align: left;
+  padding: 0 0 var(--space-1);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.standings td {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.standings .place {
+  width: 2.25rem;
+  font: var(--type-title);
+  color: var(--text-muted);
+}
+
+.standings th.place {
+  font: var(--type-label);
+  /* Rule 6, as the other headings. */
+  font-size: 13px;
+}
+
+/* Points in mono with figures that line up, right-aligned (rule 4). */
+.standings .number {
+  width: 3.5rem;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.standing-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.marks {
+  display: flex;
+  gap: 0.35rem;
+  font: var(--type-label);
+  /* A size up from the label: each mark is how a round went (rule 6). */
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.marks > span {
+  width: 0.75rem;
+  text-align: center;
+}
+
+/* A result still inside its window (rule 3): its mark in the boards list's dashed box, and
+   the points that count it dimmed, until it stands. */
+.marks > span.waiting {
+  outline: 1px dashed var(--text-muted);
+  outline-offset: 1px;
+}
+
+.standings td.number.waiting {
+  color: var(--text-muted);
+}
+
+.standings tr.mine td {
+  background: var(--ground-raised);
+}
+
+.standings tr.mine td:first-child {
+  box-shadow: inset 4px 0 0 var(--red);
+  padding-left: var(--space-2);
+}
+
+/* A closed night's table likewise, and a season's row a player card's link marks:
+   nothing on either waits on the viewer. On screen only: on paper the row has no edge at all. */
+@media screen {
+  .standings tr.mine.over td:first-child,
+  .standings tr.mine.marked td:first-child {
+    box-shadow: inset 4px 0 0 var(--text-muted);
+  }
+}
+
+/* What the club asks or tells the player on the home screen (routes/HomeCards.tsx): the
+   question about the last night and the club's note. In the night's own column, after the
+   player's next move, so the column's gap sets it apart. */
+.home-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 400px;
+}
+
+/* The end-of-night card may turn out to be off, or still on its way: an empty column takes no gap. */
+.home-cards:empty {
+  display: none;
+}
+
+/* A card the player may answer or close, and need not: raised, with no red edge, which is kept
+   for what needs them. The organizer's screen shows the note that is up in the same card. */
+.club-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+.club-card p,
+.club-card form {
+  margin: 0;
+}
+
+.club-card form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.club-card .label {
+}
+
+/* The question, in the type of a small headline. */
+.card-question {
+  font: var(--type-title);
+}
+
+/* On the raised card the buttons sit on the ground colour, so they read as buttons. */
+.club-card .button {
+  background: var(--ground);
+}
+
+.club-card .button-quiet {
+  background: transparent;
+}
+
+/* Three across on a small phone: "Not great" needs the room a button's usual padding would take. */
+.club-card .choices .button {
+  padding-inline: var(--space-1);
+}
+
+/* For its first moment on the screen a card's buttons take no tap (HomeCards.tsx says why). They
+   look as they will: a button that dimmed and came back would read as something still loading. */
+.club-card.arriving .button:disabled {
+  opacity: 1;
+}
+
+/* Focused only so a screen reader reads what the card says next; the keyboard ring is for controls. */
+.club-card p:focus {
+  outline: none;
+}
+
+/* The one line a player may add: a 48px target, and 16px text so a phone does not zoom on it. */
+.club-card input {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+/* Above a long table, the player's own place: a small card with the place large in the
+   display face, who and of how many, the points and games in mono, and "Your row" at the right, a
+   quiet button that keeps its thumb-sized target. No red edge: that is for the row itself. */
+.your-place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.your-place > p {
+  grid-column: 1;
+  margin: 0;
+}
+
+.your-place-place {
+  font: var(--type-display-l);
+}
+
+.your-place-record {
+  font: var(--type-label);
+  /* Rule 6: the points and games carry meaning. */
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.your-place .button {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  width: auto;
+  padding: 0;
+}
+
+/* "Jump to your row" puts focus on the row, so a screen reader reads it. The ring shows where the
+   jump landed, however it was tapped. */
+.standings tr.mine:focus {
+  outline: 2px solid var(--red-text);
+  outline-offset: -2px;
+}
+
+/* What the table's marks and order mean, folded under it behind one row. */
+.table-notes p {
+  margin: 0 0 var(--space-2);
+}
+
+/* The player's club rating, first on the profile screen, and under the form every game
+   they have had. The rating is a raised card under the player's name, as the club's cards
+   are, with no red edge: nothing in it waits on the player. A rule sets the games apart from the form. */
+.your-rating,
+.game-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.your-rating {
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+/* The number, and what tonight did to it at the right. */
+.rating-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Rule 4: a rating's change is set in mono with tabular figures. */
+.rating-tonight {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* Where the rating has been: the design system's move line, 2px dashed red with a 12px red
+   dot at each end, the only dashed red line on the profile. The drawing stretches to the card, and
+   neither the dashes nor the dots stretch with it; the dots sit half outside the drawing, so it
+   keeps their radius clear on every side. */
+.rating-trend {
+  display: block;
+  width: calc(100% - 12px);
+  height: 40px;
+  margin: 6px;
+  overflow: visible;
+}
+
+.rating-trend polyline {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2px;
+  stroke-dasharray: 6px 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rating-trend-end {
+  stroke: var(--red);
+  stroke-width: 12px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A dot for each night between the first and the last: smaller than the ends. */
+.rating-trend-dot {
+  stroke: var(--red);
+  stroke-width: 6px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The line night by night, with the highest and lowest ratings at its side and the
+   first and last nights' days under it, in mono: the figures are for the eye, the drawing's words
+   for a screen reader. */
+.trend {
+  margin: 0;
+}
+
+.trend-plot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-2);
+}
+
+.trend-plot > .rating-trend {
+  grid-row: 1 / span 2;
+}
+
+.trend-high,
+.trend-low,
+.trend-days {
+  font: var(--type-label);
+  /* Rule 6: figures that carry meaning are 13px. */
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-high {
+  align-self: start;
+}
+
+.trend-low {
+  align-self: end;
+}
+
+.your-rating .trend-days {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-1) 0 0;
+}
+
+/* "Provisional" beside the number, in the label style at 13px (rule 6), and "Rating hidden" in its
+   place for a viewer the player hid it from, in the display face it would have had. */
+.rating-provisional {
+  font-size: 13px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.rating-hidden {
+  font: var(--type-title);
+  color: var(--text-muted);
+}
+
+/* The player card's record and seasons, under the rating card, each set apart by a rule. */
+.card-record,
+.card-seasons,
+.card-games {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-3);
+}
+
+.card-record > .label,
+.card-seasons > .label {
+  margin: 0;
+}
+
+.card-record p,
+.card-seasons p,
+.card-games p {
+  margin: 0;
+}
+
+/* The record: a real table, four narrow columns that fit 320px without scrolling sideways. Each
+   share sits on a line of its own under its count, in mono, as every figure in it is (rule 4). */
+.record-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.record-table th,
+.record-table td {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+  text-align: left;
+  font-weight: 400;
+}
+
+.record-table thead th {
+  font: var(--type-label);
+  font-size: 13px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.record-table tbody th {
+  width: 34%;
+  color: var(--text-muted);
+}
+
+.record-table .number {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-share {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.record-table .record-hidden {
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.card-seasons ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Every game, behind a fold: the heading is the fold's row. */
+.card-games > details > summary > .label {
+  margin: 0;
+}
+
+.card-games > details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.card-games .button {
+  margin-top: var(--space-2);
+}
+
+/* One game on a phone: "Round 2 · White · W · +14" on a line, and the opponent with their rating
+   under the colour, so a long name still fits 320px. The round and the colour are fixed widths, so
+   the results and changes line up down the night. */
+.history-night li.card-game {
+  grid-template-columns: 4.5rem 3.5rem 1.5rem minmax(0, 1fr);
+  row-gap: 0;
+}
+
+.card-game-result {
+  font-family: var(--font-mono);
+}
+
+/* A bye or a forfeit has no colour, result letter or change: its words take their room. */
+.history-night li.card-game > .card-game-result:last-child {
+  grid-column: 2 / -1;
+  font-family: inherit;
+}
+
+.history-night li.card-game > .card-game-opponent {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+
+/* The opponent's rating at the time, in mono at 13px (rules 4 and 6). */
+.card-game-rating {
+  font: var(--type-label);
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.game-history {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-4);
+}
+
+.your-rating .label,
+.your-rating p,
+.game-history .label,
+.game-history p {
+  margin: 0;
+}
+
+.your-rating > .label,
+.game-history > .label {
+}
+
+/* The heading takes focus when the link under the rating, or a link to another page of games, is
+   followed. It is not a control, so no ring. */
+.game-history > .label:focus {
+  outline: none;
+}
+
+.rating-number {
+  font: var(--type-display-l);
+  color: var(--text);
+}
+
+.history-night h3 {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.history-night h3 a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* The night's name is small type and still a 48px target (rule 6): the link itself is
+   48px tall, padding out and margin back, so nothing around it moves. Positioned, so its padding
+   lies over the line under it. A name that wraps only makes it taller. */
+.history-night h3 a {
+  position: relative;
+  display: inline-block;
+  margin: -16px 0;
+  padding: 16px 0;
+}
+
+.history-night ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Round, opponent, result, change: one line on a phone, the name taking what is left. */
+.history-night li {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto 3rem;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.history-night li > span:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+
+/* Rule 4: each change in mono with tabular figures, right-aligned, so the column lines up. */
+.rating-change {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The link from the rating down to its games: a 44px target that looks no taller than its
+   words, as a link on a line of its own is everywhere else. */
+.your-rating p > a {
+  display: inline-block;
+  margin: -12px 0;
+  padding: 12px 0;
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* The player's season, under the rating card: the season on the left, their line in
+   its table on the right, and a chevron, the whole row a 48px link to the table, as the lists of
+   links are (LinkRow). */
+.season-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.season-row-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.season-row .season-line {
+  flex: none;
+  text-align: right;
+}
+
+.season-row .chevron {
+  transform: rotate(-45deg);
+}
+
+/* The outside rating and where it is from share a row, the night form's way (.field-row):
+   the number needs less room than the list. A narrower side to the list keeps "Chess.com rapid"
+   whole beside the number at 320px. */
+.panel form .field-row.outside-rating {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.panel .outside-rating select {
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+
+/* One line of help under the outside rating: the sentence, then "How ratings work", which
+   opens the rest under it. The button is a 48px target as tall as the line it sits in, so nothing
+   reaches over the fields above; on a narrow phone it goes under the sentence, whole. */
+.rating-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-1);
+}
+
+.rating-help button {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* "How ratings work", once open: a few short paragraphs, with room between them. */
+.how-ratings-work p + p {
+  margin-top: var(--space-2);
+}
+
+/* "Sign out" at the foot of the profile: a quiet link to look at, as wide as its
+   words, and still a 48px target. */
+.panel .sign-out {
+  align-self: flex-start;
+  width: auto;
+  padding-inline: 0;
+}
+
+/* The filters over the games: the season, then the two days side by side. Each field is a
+   48px target with 16px text, from .panel. */
+.history-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.history-days {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.history-days > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* A date field draws its own picker button beside the date: less room at the sides leaves the whole
+   date in view at 360px, and on a narrower phone the two days go one above the other. */
+.history-days input {
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+
+@media (max-width: 359px) {
+  .history-days {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* When the night was and in which season, under its name. */
+.history-when {
+  display: block;
+}
+
+/* The page that is on the screen while the next one is fetched: still readable, plainly not new. */
+.history-list[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The bye has no opponent, result or change: the word takes the rest of the line. */
+.history-night li > .history-bye {
+  grid-column: 2 / -1;
+}
+
+/* A forfeit, or a game that was not rated, has no change beside it: how it went takes both columns,
+   set against the right edge where the changes are. */
+.history-night li > .history-unrated {
+  grid-column: 3 / -1;
+  text-align: right;
+}
+
+/* "Newer games" and "Older games", each on its own side on every page, and under them where this
+   page is, with the way to either end. */
+.history-pages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Two buttons to a row on a 320px phone: less room at the sides keeps each on one line. */
+.history-pages > .button {
+  padding: var(--space-1) var(--space-2);
+}
+
+.history-pages > p {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 48px;
+}
+
+.history-pages > p > :last-child {
+  text-align: right;
+}
+
+/* A link on a line of its own is a 48px target (rule 6) that looks no taller than its words. */
+.history-pages > p > a,
+.game-history > p > a {
+  margin: -14px 0;
+  padding: 14px 0;
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+.game-history > p > a {
+  display: inline-block;
+}
+
+/* A player's name opens their card: on the boards, the night's table, the season table, the
+   list of who is coming, and the opponents on a card. A 48px target that looks no taller than the
+   name (rule 6): padding out, margin back, positioned so the padding lies over what is around it.
+   Underlined in the hairline, not red: a page of names is not a page of things waiting on you. */
+.player-link {
+  position: relative;
+  display: inline-block;
+  margin: -14px 0;
+  padding: 14px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tonight .player-link {
+  color: inherit;
+  text-decoration-color: var(--hairline);
+}
+
+/* In a table's cell the name's line is the cell's own, so the target reaches the cell's edges. */
+.standing-name > .player-link {
+  display: inline;
+  padding: 14px 0;
+  margin: 0;
+}
+
+/* The season's table: a name opens that player's card. */
+/* A 48px target (rule 6): it reaches up into the cell's padding, and past the name's line down over
+   the top of the season line under it, which stays where it was. */
+.row-link {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: -12px 0 -4px;
+  padding: 12px 0 0;
+  box-sizing: border-box;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row-link .standing-name {
+  text-decoration: none;
+}
+
+.season-line {
+  display: block;
+  font: var(--type-label);
+  /* Rule 6: "8W 5D 2L" carries meaning, so it is a size up from the label. */
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.season-line > span {
+  white-space: nowrap;
+}
+
+/* A table's cell that only a wide screen shows: out of the table, and out of what
+   a screen reader hears, until the shell has room for it, on a screen marked .wide. */
+.wide-only {
+  display: none;
+}
+
+/* A past night's pairings, every round open and two or three across, and the line in the night
+   table's key that says what the number beside a round's mark is: only a wide screen shows
+   them. The phone's folded rounds are the same boards. And the headings over a list's columns on a
+   wide screen (lib/WideHead.tsx): for the eye, and aria-hidden, since each row says what its
+   cells are. None of them is there at all on a phone. */
+.rounds-across,
+.wide-note,
+.wide-head {
+  display: none;
+}
+
+/* On a laptop: a screen marked .wide takes the shell's whole width, but only
+   its tables do. What is not a table (the notices, the player's place, the lines under a table and
+   the links onward) keeps the phone's column. The season's table gains real columns for what a
+   phone puts on the season line, which goes: Nights, W, D, L and the club rating, each in mono
+   with tabular figures, right-aligned (rule 4). A hidden rating's cell is empty. Nothing
+   here applies below 900px, so a phone sees no change. */
+@container shell (min-width: 900px) {
+  .tonight.wide {
+    max-width: none;
+  }
+
+  .wide > :not(.standings, .all-rounds, .goes-wide),
+  .wide .standings > :not(table),
+  .wide .goes-wide > p {
+    max-width: 400px;
+  }
+
+  /* Only on a screen marked .wide: Tonight shows the night's table too, and keeps the phone's. */
+  .wide .wide-only {
+    display: table-cell;
+  }
+
+  /* What a phone shows that a wide screen has a column for instead: the line under a night's
+     name, a role or a ban as a tag. Out of what a screen reader hears too, so each is heard once. */
+  .phone-only {
+    display: none;
+  }
+
+  .season-table .season-line {
+    display: none;
+  }
+
+  /* With no season line under it, the name's 48px target reaches as far down as it does up. */
+  .season-table .row-link {
+    margin-bottom: -12px;
+  }
+
+  .season-table .season-nights {
+    width: 4.5rem;
+  }
+
+  .season-table .season-wdl {
+    width: 3rem;
+  }
+
+  .season-table .season-rating {
+    width: 7.5rem;
+  }
+
+  /* The record and the rating at the text's own weight: the points stay the row's figure. */
+  .season-table td.wide-only {
+    font-weight: 400;
+  }
+
+  /* A past night's table: a column for each round, then the points, then each tiebreak in
+     the order the rules use them (Median, Solkoff, Cumulative, Opp. cumulative, Between them),
+     then the season points. The marks under each name, and the words a screen reader hears there, go: each round's
+     cell has both. The name's column takes whatever the others leave, so nine rounds still fit. */
+  .wide .night-table {
+    table-layout: auto;
+  }
+
+  .wide .night-table th {
+    vertical-align: bottom;
+  }
+
+  /* With nothing under the names, every figure in a row sits on the name's line. */
+  .wide .night-table td {
+    vertical-align: baseline;
+  }
+
+  .wide .night-table .standing-name ~ .marks,
+  .wide .night-table .round-words {
+    display: none;
+  }
+
+  /* The round's mark, as the phone shows it (the dashed box too, see WaitingMark), and the place of
+     the player they met beside it, in the same mono at 13px, so the column reads down. */
+  .wide .night-table .night-round {
+    width: 3.25rem;
+    white-space: nowrap;
+  }
+
+  .wide .night-table .marks > .round-opponent {
+    width: auto;
+    min-width: 1.25rem;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Five tiebreaks in the room four had: a long header wraps onto two lines. */
+  .wide .night-table .night-tiebreak {
+    width: 4rem;
+  }
+
+  /* The tiebreaks at the text's own weight: the points stay the row's figure. */
+  .wide .night-table td.night-tiebreak {
+    font-weight: 400;
+  }
+
+  /* The pairings: every round open, three across, in place of one long list of folds. */
+  .wide .all-rounds > details.earlier {
+    display: none;
+  }
+
+  .wide .rounds-across {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .round-across {
+    border-top: 1px solid var(--hairline);
+    padding-top: var(--space-2);
+  }
+
+  .round-across > .label {
+    margin: 0 0 var(--space-2);
+  }
+
+  .wide .wide-note {
+    display: block;
+  }
+}
+
+/* The games as a table, for a wide screen only: out of the page, and out of what a screen
+   reader hears, while the list by night is shown. */
+.history-table {
+  display: none;
+}
+
+/* The profile on a laptop: two panes. On the left the phone's 400px column,
+   as it was: the name, the rating card with its line, the record and the seasons, the form (the outside rating
+   among it) and the foot of the page. On the right, the games, from the top, as a table: the
+   profile's, or every game on a player card, which has no form or foot. The
+   order on the screen is the order in the page, but for the foot, which comes after the games.
+   The left column's rows are auto and the last row takes what the games need past them, so a long
+   list never pulls the left column apart. Nothing here applies below 900px. */
+@container shell (min-width: 900px) {
+  .panel.profile.wide {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    /* As many rows as the left column has items, at most, then one for the rest of the games. */
+    grid-template-rows: repeat(9, auto) 1fr;
+    column-gap: var(--space-4);
+    align-items: start;
+    max-width: none;
+  }
+
+  .panel.profile.wide > * {
+    grid-column: 1;
+    max-width: 400px;
+  }
+
+  .panel.profile.wide > .sign-out {
+    justify-self: start;
+  }
+
+  .panel.profile.wide > .game-history,
+  .panel.profile.wide > .card-games {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    max-width: none;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .wide .game-history .history-list,
+  .wide .card-game-list {
+    display: none;
+  }
+
+  .panel.profile.wide > .card-games {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  /* The season and the two days in one row over the table, each day as wide as the season, and
+     "Show all games" under them while something is narrowed, as on a phone. */
+  .wide .history-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-gap: var(--space-2);
+  }
+
+  .wide .history-filters > label {
+    grid-area: 1 / 1;
+  }
+
+  .wide .history-filters > select {
+    grid-area: 2 / 1;
+  }
+
+  .wide .history-filters > .history-days {
+    grid-area: 1 / 2 / span 2;
+    margin-top: 0;
+  }
+
+  .wide .history-filters > .button {
+    grid-area: 3 / 1 / auto / -1;
+    justify-self: start;
+    width: auto;
+    padding-inline: 0;
+  }
+
+  .wide .history-table {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    font: var(--type-small);
+    font-size: 14px;
+  }
+
+  .history-table[aria-busy="true"] {
+    opacity: 0.6;
+  }
+
+  .history-table thead th {
+    font: var(--type-label);
+    /* Rule 6, as the season table's headings. */
+    font-size: 13px;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 0 var(--space-2) var(--space-1) 0;
+    border-bottom: 1px solid var(--hairline);
+    white-space: nowrap;
+  }
+
+  .history-table td,
+  .history-table tbody th {
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: top;
+    text-align: left;
+    font-weight: 400;
+  }
+
+  .history-table :is(th, td):last-child {
+    padding-right: 0;
+  }
+
+  /* The pane is about 460px, so the columns take the room their words need: the date, the round,
+     the colour and the change stay whole, and a long night's name, opponent or result wraps. */
+  .history-table .history-date {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* The night's name is a 48px target all the same (rule 6): padding out, margin back. */
+  .history-table .history-night-name a {
+    position: relative;
+    display: inline-block;
+    margin: -14px 0;
+    padding: 14px 0;
+    color: var(--text);
+    text-decoration-color: var(--red);
+    text-underline-offset: 4px;
+  }
+
+  .history-season {
+    display: block;
+    font: var(--type-label);
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .history-table .history-round {
+    color: var(--text-muted);
+  }
+
+  .history-table :is(.history-round, .history-colour, .history-change, .history-night-name a) {
+    white-space: nowrap;
+  }
+
+  .history-table .history-opponent {
+    overflow-wrap: anywhere;
+  }
+
+  /* Rule 4: the round and the change in mono with tabular figures, right-aligned. */
+  .history-table .number {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.all-rounds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.all-rounds > .label {
+  margin: 0;
+}
+
+.past-nights {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.past-nights li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The whole row is the link, so it is a thumb-sized target (lib/LinkRow.tsx): the name with
+   a detail under it, a status tag, and a chevron pointing on. No underline: the chevron says it
+   leads somewhere, and red is kept for what needs you. */
+.past-nights .link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-3) 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.link-row-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.link-row-tag {
+  flex: none;
+  margin: 0;
+  /* Rule 6: the status carries meaning, so it is a size up from the 12px label. */
+  font-size: 13px;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+/* The organizer's nights: the day and time under the name in the mono
+   label style, "SUN NOV 22 · 4:00 PM", a size up for rule 6. */
+.link-row-when {
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+
+/* A night still in the organizer's hands, a draft or an open night on another day, has its status
+   outlined; one that is over keeps the muted word. */
+.link-row-tag-outlined {
+  padding: 2px var(--space-1);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+
+/* Tonight's open night: the status filled, in the red that carries small words, with ground-coloured
+   words on it (about 6:1). With the card's border, the one red thing on the list. */
+.link-row-tag-filled {
+  padding: 3px calc(var(--space-1) + 1px);
+  border-radius: var(--radius-sm);
+  background: var(--red-text);
+  color: var(--ground);
+}
+
+.link-row .chevron {
+  transform: rotate(-45deg);
+}
+
+/* Tonight's open night, on the organizer's list: a raised card with a red border, at the top. */
+.past-nights li.link-row-card {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--red);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+/* A page's heading with its one action beside it, not under it: "Nights" and "New night". */
+.page-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.page-top .button {
+  flex: none;
+  width: auto;
+}
+
+/* The seasons, folded to one row at the foot of the organizer's list. */
+.organize-seasons > .organize-list {
+  padding-bottom: var(--space-2);
+}
+
+.past-link {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-3);
+}
+
+/* The leagues over the Season page, shown only when there are two or more: one link
+   a league, each a 48px target, the one shown underlined in red as the current page in the nav is. */
+.league-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.league-picker ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.league-picker a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 6px 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.league-picker a[aria-current="page"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+/* A league's page: what it is, kept to a reading width and its own line breaks, and who runs it,
+   one name to a line. */
+.league-description {
+  max-width: 560px;
+  white-space: pre-line;
+}
+
+.league-organizers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The league form's "About it", drawn as the other fields are. */
+.panel textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+  resize: vertical;
+}
+
+.panel textarea[aria-invalid="true"] {
+  border-color: var(--red-text);
+}
+
+/* "Your calendar" on the profile: set apart from the form by a rule, as the
+   games are. The feed's address is long and has no spaces, so it breaks anywhere, in mono so a
+   copied character can be checked against it. */
+.your-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-3);
+}
+
+.your-calendar p {
+  margin: 0;
+}
+
+.your-calendar > .label {
+}
+
+.your-calendar a.button {
+  color: var(--text);
+}
+
+.feed-address {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* The demo's sample email: a raised card, as an email reads apart from the page. */
+.sample-email {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+  overflow-wrap: anywhere;
+}
+
+.sample-email[hidden] {
+  display: none;
+}
+
+/* "Sign me up for the season", above the table: the line and its button, or the question. */
+.season-signup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+  font: var(--type-small);
+}
+
+.season-signup p {
+  margin: 0;
+}
+
+/* The way back at the top of a sub-page, above its heading: small, so the heading leads. */
+.back-link {
+  font: var(--type-small);
+}
+
+/* Rule 6: a 48px target all the same, its small words no taller for it. */
+.tonight > .back-link > a,
+.panel > .back-link > a {
+  display: inline-block;
+  margin: -14px 0;
+  padding: 14px 0;
+}
+
+/* A link on a line of its own ("Past nights", "All nights", "Back to the night", the way to the
+   privacy page) is a 44px target as well, and looks no taller than its words: padding out,
+   margin back. */
+.past-link > a,
+.tonight > p > a,
+.panel > p > a,
+.privacy > p > a {
+  display: inline-block;
+  margin: -12px 0;
+  padding: 12px 0;
+}
+
+.tonight a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* A link that does what a button does: "New night", "Change it". */
+a.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.tonight a.button {
+  color: var(--text);
+}
+
+.tonight a.button-primary {
+  color: var(--ground);
+}
+
+/* "How the night works": a new player's three lines, once, after the profile screen. */
+.how-it-works ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 20px;
+}
+
+/* The offer to put the app on the home screen: under the check-in, a raised card, so it
+   reads as an aside rather than the next thing the night asks. */
+.install-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+/* On the raised card the buttons sit on the ground colour, so they read as buttons. */
+.install-offer .button:not(.button-quiet) {
+  background: var(--ground);
+}
+
+/* Each step with a picture of what to tap beside it, as Safari draws it. */
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 20px;
+}
+
+.install-steps li > span {
+  margin-right: var(--space-2);
+}
+
+.install-mark {
+  vertical-align: middle;
+  color: var(--text);
+}
+
+/* The organizer's screens: one column for a phone held in one hand
+   while walking the room, every control a 48px target. */
+.organize-list,
+.organize-rounds,
+.organize-checkin,
+.organize-close,
+.results-board,
+.night-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.organize-night section > h2.label,
+.organize-night section > h3.label,
+.organize-list > h2.label,
+.organize-checkin > h2.label,
+.earlier > summary.label {
+  margin: 0;
+}
+
+.organize-night section p,
+.night-actions p {
+  margin: 0;
+}
+
+/* The night page's top line, "TONIGHT, 7:00 PM · OPEN": the label style, and a size up from it,
+   because the day and the status carry meaning (rule 6). */
+.organize-night > p.label {
+  font-size: 13px;
+}
+
+/* A closed night is neither live nor waiting on anyone (rule 2): its line,
+   "Closed after all 5 rounds.", keeps the box with an edge of paper, not red, as the players' does.
+   A cancelled night's, "Cancelled. Players see that it's off.", likewise. */
+.organize-night > .notice.notice-over {
+  border-left-color: var(--text-muted);
+}
+
+/* What a tap on the night page came to takes the keyboard, so a screen reader reads it:
+   the night's line once it is opened or closed, a new round's results, a table worked out
+   again. None is a control, so no ring. */
+.organize-night :is(h2, p[role="status"]):focus {
+  outline: none;
+}
+
+/* On the home screen, the one line for an organizer an admin made a player again, sent there from the
+   organizer's pages: above the night, as wide as it. */
+.notice.role-taken {
+  max-width: 400px;
+  margin: 0 0 var(--space-4);
+}
+
+.organize-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.organize-group > h2.label,
+.organize-group > h3.label {
+  margin: var(--space-2) 0 0;
+}
+
+/* The season's format: Swiss chosen, the Ladder shown and switched off until it exists. */
+.panel .format-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel .format-choice legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.panel .format-choice label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  font: var(--type-body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.panel .format-choice label:has(input:disabled) {
+  color: var(--text-muted);
+}
+
+.panel .format-choice input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--text);
+}
+
+/* The top of the night and season forms: "Cancel" with a chevron back at the left, the
+   heading a small label in the middle of the row, so the fields start near the top of the screen. */
+.form-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+}
+
+.form-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  min-height: 48px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* The chevron points back. */
+.form-cancel .chevron {
+  margin: 0 0 0 var(--space-1);
+  transform: rotate(135deg);
+}
+
+.panel .form-top h1 {
+  margin: 0;
+  font: var(--type-heading);
+  /* Rule 6: the heading says which form this is, so it is a size up from the 12px label. */
+  text-align: center;
+}
+
+/* "When" and "Games" on the night form: a rule above each group, and its name in the label
+   style in paper, apart from the muted labels of its fields. */
+.panel .field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.panel .field-group legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font: var(--type-heading);
+  color: var(--text);
+}
+
+.panel .field-group .field-row {
+  margin-top: 0;
+}
+
+/* "Make a season" in the note about a night in no season, in paper as every link is. */
+.night-form .notice a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* Save at the foot of the screen while the form scrolls under it, above the demo strip in a
+   demo build. At the end of the form it sits in its place. */
+.panel .form-foot {
+  position: sticky;
+  bottom: var(--demo-bar-height, 0px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2) 0;
+  background: var(--ground);
+}
+
+.panel .form-foot .button {
+  margin-top: 0;
+}
+
+/* A field the keyboard moves to is brought clear of that bar. The browser scrolls
+   only to a field that is off the screen, and at 320x568 "Check-in opens" stayed behind the bar, its
+   top showing above it. The page keeps the bar's height as a margin at its foot for that: its
+   48px button and the padding round it, and a gap between the field and the bar. */
+html:has(.panel .form-foot) {
+  scroll-padding-bottom: calc(var(--demo-bar-height, 0px) + 48px + 2 * var(--space-2) + var(--space-3));
+}
+
+/* Short fields side by side on the night form: the place and the season, then "When" two
+   across and "Games" three across, so Save is on the first screen of a phone. A label that needs
+   two lines at 320px pushes its own field down, so the inputs line up along the bottom. */
+.panel form .field-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.panel form .field-row + label {
+  margin-top: var(--space-2);
+}
+
+.field-row .field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.panel .field-row :is(input, select) {
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+
+/* Half of a 320px phone is short of room for "07:00 PM" or "11/14/2026" beside the mark a desktop
+   browser draws in a time or date field. The mark is kept, see-through, over the whole field, so a
+   tap or click anywhere on it still opens the picker; a phone opens its own picker whatever this says. */
+.panel .field-row input:is([type="time"], [type="date"]) {
+  position: relative;
+  padding: 0 var(--space-1);
+}
+
+.panel .field-row input:is([type="time"], [type="date"])::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The way out of a form without saving: quiet, under Save. */
+.panel form a.button-quiet {
+  margin-top: 0;
+  text-decoration: underline;
+}
+
+.blockers {
+  margin: 0;
+  padding-left: var(--space-3);
+}
+
+.results-board ol,
+.roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.game-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* What needs the organizer carries the notice's red edge. */
+.game-row.game-flagged,
+.game-row.game-claimed,
+.game-row.game-pending {
+  border-left: 2px solid var(--red);
+  padding-left: var(--space-2);
+}
+
+/* On the organizer's board a game's choices are one above the other: upholding a claim, or
+   rejecting it. Scoped to the board's rows: unscoped, this rule also undid the grid on the
+   player's card above. */
+.game-row .choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* White won, draw, black won: three to a row, in board order. */
+.game-row .choices-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.roster li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 56px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.roster .button {
+  flex: none;
+  width: auto;
+  min-width: 7.5rem;
+}
+
+/* A name on the organizer's check-in list opens the player's sheet, to change it: it reads as the
+   name it is, in the row's own type, and is a 48px target (rule 6). */
+.roster .person-name {
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The name field in the player's sheet: its label over it, and the field, as the ban's are (a 48px
+   target, 16px words so a phone does not zoom on it). */
+.rename-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rename-form > label {
+  font: var(--type-heading);
+  /* Rule 6: as the ban sheet's labels, a size up from the 12px label. */
+  color: var(--text-muted);
+}
+
+.rename-form p {
+  margin: 0;
+}
+
+.rename-form input {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.rename-form [aria-invalid="true"] {
+  border-color: var(--red-text);
+}
+
+/* The waitlist on the organizer's night page: each player's place in the line, in mono with
+   tabular figures so 1st to 10th line up (rule 4), at the body size (rule 6). */
+.waitlist .waitlist-place {
+  display: inline-block;
+  min-width: 3ch;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* "14 of 16 spaces taken · 3 waiting", under the night's description. */
+.spaces-line {
+  font-variant-numeric: tabular-nums;
+}
+
+.member-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: end;
+}
+
+.member-search label {
+  grid-column: 1 / -1;
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.member-search input {
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.member-search .button {
+  width: auto;
+}
+
+.earlier summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+/* A folded section says that it opens: a mark at the end of its row, pointing down while it is
+   shut and up once it is open. The mark is drawn, not typed, so a screen reader says "collapsed"
+   or "expanded" once and reads nothing more. A flex summary loses its own arrow in Chromium and
+   Firefox; Safari keeps its triangle unless it is told not to. */
+.earlier > summary {
+  justify-content: space-between;
+  gap: var(--space-3);
+  list-style: none;
+}
+
+.earlier > summary::-webkit-details-marker {
+  display: none;
+}
+
+.earlier > summary::after {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-1);
+  border-right: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.earlier[open] > summary::after {
+  transform: translateY(3px) rotate(-135deg);
+}
+
+/* The rows stay in board order, so the ones only the organizer can settle say so: a dispute or a
+   no-show claim carries a heavier edge and "Needs you". */
+.game-row.game-flagged,
+.game-row.game-claimed {
+  border-left-width: 4px;
+}
+
+.game-row .needs-you {
+  color: var(--red-text);
+}
+
+/* Rule 6: the board, who is White and Black, and "Needs you" carry meaning, so a size up from the 12px label. */
+.game-row .label {
+  font-size: 13px;
+}
+
+/* A result that can still change (rule 3): its score dimmed, in mono, with a dashed tag whose
+   word says why, "waiting" or "disputed", as the phones' boards list marks a waiting one. */
+.game-row .game-mark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.game-mark-score {
+  font: 500 16px/24px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.game-mark-tag {
+  padding: 0 var(--space-1);
+  border: 1px dashed var(--text-muted);
+  font: var(--type-label);
+  font-size: 13px;
+}
+
+/* What a tap just did, with "Undo": for about ten seconds it has the place of the row's own
+   button, at that button's height, so nothing on the page moves when it comes or goes. */
+.just-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 48px;
+}
+
+.just-done .button {
+  flex: none;
+  width: auto;
+}
+
+/* Each choice names who won, which may take two lines, with the score under it. A name with no
+   space in it breaks rather than push the row sideways. */
+.choices-results .button {
+  padding: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.choices-results .score {
+  display: block;
+  font: var(--type-small);
+}
+
+/* Among the choices, the result a final game stands at. */
+.game-row .choices-results .button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--ground);
+}
+
+/* What a tap came to when it did not go through, and that the screen may be out of date: fixed to
+   the bottom of the screen, so it is in view wherever the long page is scrolled, and over the page,
+   so no row moves when it comes or goes. In a demo build it sits on top of the demo strip. */
+.night-said {
+  position: fixed;
+  inset: auto 0 var(--demo-bar-height, 0px) 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 2px solid var(--red);
+  background: var(--ground-raised);
+}
+
+.night-said p {
+  margin: 0;
+}
+
+/* Rule 6: what the message is about, "ROUND 2, BOARD 9", carries meaning, so a size up from the 12px label. */
+.night-said .label {
+  font-size: 13px;
+}
+
+.night-said .button {
+  align-self: flex-end;
+  width: auto;
+}
+
+/* Room under the page's last control while a message is up, so the message never covers it. */
+.organize-night.has-said {
+  padding-bottom: 12rem;
+}
+
+/* The door code (src/door/DoorSheet.tsx): on screen, the sheet as a paper card under what it
+   is for; printed, the sheet alone on one letter page, in the Paper theme, left aligned. */
+.door-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.door-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--ground);
+  color: var(--text);
+}
+
+.door-sheet .label {
+  color: var(--text-muted);
+}
+
+.door-sheet h2 {
+  margin: 0;
+  font: var(--type-display-l);
+}
+
+.door-sheet .door-code {
+  width: 100%;
+  max-width: 328px;
+  height: auto;
+}
+
+.door-sheet .door-type {
+  color: var(--text-muted);
+}
+
+.door-sheet .door-address {
+  font: var(--type-label);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.door-sheet .door-sign-off {
+  font: var(--type-title);
+}
+
+/* The one sheet of paper for everything the app prints: this sheet, and the big screen, a night's
+   page and the season table (the print rules at the end of this file). */
+@page {
+  size: letter;
+  margin: 0.75in;
+}
+
+@media print {
+  /* Said with body in front: the demo strip's own rule comes later in this file. */
+  body .skip-link,
+  body .demo-bar,
+  body .door-intro {
+    display: none;
+  }
+
+  /* The door sheet is the sheet alone, so its page has no header. The other pages that print keep
+     the club's name at the top. */
+  body:has(.door-sheet) .header {
+    display: none;
+  }
+
+  /* White paper under the sheet, even when the print dialog prints backgrounds. */
+  html,
+  body {
+    background: none;
+  }
+
+  body:has(.door-sheet) {
+    padding: 0;
+  }
+
+  /* Said with the page in front, so the room the other printed pages leave above their first line
+     (the print rules at the end of this file) is not added to the sheet. */
+  body:has(.door-sheet) .shell,
+  .door {
+    max-width: none;
+    padding: 0;
+  }
+
+  .door-sheet {
+    gap: var(--space-3);
+    padding: 0;
+  }
+
+  .door-sheet h2 {
+    font-size: 64px;
+    line-height: 1;
+  }
+
+  .door-sheet .door-code {
+    width: 4in;
+    max-width: none;
+  }
+
+  /* One line on paper, so nobody types a hyphen the line break put there. */
+  .door-sheet .door-address {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+}
+
+/* What players said (routes/organize/Feedback.tsx): each night's answers, and the note. */
+.said-night {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.said-night > h3.label {
+  margin: 0;
+}
+
+/* Rule 6: the day the note went up, on the organizer's page, carries meaning, so a size up from the 12px label. */
+.organize-list > .club-card > p.label {
+  font-size: 13px;
+}
+
+/* How many gave each answer: three figures side by side, each over its word. */
+.said-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.said-counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.said-counts dt {
+  margin: 0;
+  /* Rule 6: the word says what the figure over it counts, so a size up from the 12px label. */
+  font-size: 13px;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.said-counts dd {
+  margin: 0;
+  font: var(--type-title);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The lines players added, and the earlier notes: the words, then a small line under them. */
+.said-comments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.said-comments li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.said-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.said-form label {
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.said-form textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+  resize: vertical;
+}
+
+.said-form textarea[aria-invalid="true"] {
+  border-color: var(--red-text);
+}
+
+/* The first-night mark on the check-in list: in words, in the paper colour, so it reads
+   above the muted marks beside it. */
+.first-night {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Who came back (routes/organize/CameBack.tsx): the season's figures, then a row a night in
+   the table's narrow columns, then the names. A night's name heads its row in body text, not as a
+   column's label. */
+.came-back .panel {
+  gap: var(--space-2);
+}
+
+.came-back-weeks tbody th {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  font: var(--type-body);
+  color: var(--text);
+  text-align: left;
+  vertical-align: top;
+}
+
+.came-back-weeks thead th.number {
+  text-align: right;
+}
+
+/* Room between the narrow columns, so two headings side by side never run together. */
+.came-back-weeks .number {
+  width: 3.5rem;
+  padding-left: var(--space-1);
+}
+
+/* Read out, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The demo strip (src/demo). Only a demo build renders it. It sits at the bottom of the screen and
+   is styled to look like tooling, not like part of the club's app. */
+.demo-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+  border-top: 2px dashed var(--red);
+  background: var(--ground-raised);
+  font: var(--type-small);
+}
+
+.demo-bar p {
+  margin: 0;
+}
+
+.demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.demo-bar label,
+.demo-row > span {
+  font: var(--type-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.demo-bar select,
+.demo-bar button {
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--ground);
+  color: var(--text);
+  font: var(--type-small);
+}
+
+/* The code in the pretend sign-in email, larger than the label around it so it can be read off. */
+.demo-code {
+  color: var(--text);
+  font-size: 16px;
+  letter-spacing: 0.2em;
+}
+
+/* A switch that is on: the opponent will report the moment the viewer does. */
+.demo-bar button[aria-pressed="true"] {
+  border-color: var(--red);
+  background: var(--text);
+  color: var(--ground);
+}
+
+/* Room for the strip, so it never covers the last thing on a page. The strip measures itself and
+   sets the real figure (DemoBar.tsx); this is what applies until it has, tall enough for the strip
+   at its usual three rows. */
+body:has(.demo-bar) {
+  padding-bottom: 190px;
+}
+
+/* The admin's people screen: a name with its role under it, and the button beside them. */
+.roster .person {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-1) 0;
+}
+
+.role-changes li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+}
+
+/* The club's roster: one member a row, 56px tall with a hairline under it, the
+   name on the left and the club rating at the right edge, in mono with figures that line up down
+   the list (rule 4). A long name wraps; the rating never does. "Hidden" is in the body's face. */
+.club-roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.club-roster li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 56px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The roster's order: "Order by", then the two orders as links on one line, each
+   a 48px target, the one showing underlined in red as the page a player is on is. */
+.roster-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.roster-order .label {
+  margin: 0;
+}
+
+.roster-order a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 6px 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.roster-order a[aria-current="true"] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+.club-roster-name {
+  min-width: 0;
+  padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
+.club-roster-rating {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.club-roster-rating.muted {
+  font-family: inherit;
+}
+
+/* Each person is a plain row: the name, the role as a tag among those who run the night,
+   and a quiet "Change role" at the right that opens the sheet. An admin's row has nothing to change. */
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.people-list li {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.person-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 56px;
+}
+
+/* The name, and the role beside it when there is room, under it when there is not. */
+.person-row .person {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) 0;
+}
+
+.person-role {
+  /* Rule 6: the role carries meaning, so it is a size up from the 12px label. */
+  font-size: 13px;
+  margin: 0;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.person-change {
+  flex: none;
+  width: auto;
+  padding: 0 0 0 var(--space-2);
+}
+
+.people-list .problem {
+  margin: 0 0 var(--space-2);
+}
+
+.people-group > p {
+  margin: var(--space-2) 0 0;
+}
+
+/* Bans: a player's row has a second quiet button, "Ban from the club", beside "Change role".
+   On a phone the two go under the name, at the right, rather than squeeze it: the name keeps ten
+   rems before the buttons may sit beside it. */
+.person-row {
+  flex-wrap: wrap;
+}
+
+.person-row .person {
+  flex-basis: 10rem;
+}
+
+.person-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-3);
+  margin-left: auto;
+}
+
+/* A banned player's row: who set it and when, the rule it named, and why, under the name. */
+.ban-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-2);
+}
+
+.ban-detail p {
+  margin: 0;
+}
+
+.ban-detail a,
+.ban-record a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* "Ban from the club" asks how long, why and which rule, in the sheet under its question. */
+.sheet-fields {
+  margin-bottom: var(--space-2);
+}
+
+.ban-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ban-form > label,
+.ban-length legend,
+.ban-record h3 {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  /* Rule 6: these carry meaning, so a size up from the 12px label. */
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.ban-form p {
+  margin: 0;
+}
+
+.ban-length {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ban-length label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  font: var(--type-body);
+  color: var(--text);
+}
+
+.ban-length input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--red);
+}
+
+.ban-form input[type="date"],
+.ban-form select,
+.ban-form textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.ban-form textarea {
+  resize: vertical;
+}
+
+.ban-form [aria-invalid="true"] {
+  border-color: var(--red-text);
+}
+
+/* What came before, for the admin deciding: an earlier ban, and what organizers flagged. */
+.ban-record ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ban-record li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* The page a suspended player sees: the heading says until when, the rest is reading. */
+.suspended ul.club-pages {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-2);
+}
+
+.suspended a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* The club's address, on a line of its own: a 48px target, as rule 6 asks. */
+.suspended .club-email {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.suspended .club-email a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+/* "Flag a concern": who it is about, then the note. */
+.flag-concern {
+  max-width: 560px;
+}
+
+.flag-concern > p {
+  margin: 0;
+}
+
+.concern-about {
+  margin: 0;
+  font: var(--type-body);
+}
+
+/* The mark at the end of a row that opens or leads somewhere: drawn, not typed, like the fold's.
+   It points down while the row is shut and up once it is open. */
+.chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-1);
+  border-right: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+  transform: translateY(-3px) rotate(45deg);
+}
+
+[aria-expanded="true"] > .chevron {
+  transform: translateY(3px) rotate(-135deg);
+}
+
+/* The menu's button (src/menu): three lines, 24px, in a 48px target at the end
+   of a phone's header. No border: it is the only thing there. The target reaches into the row's
+   padding on the right, so the lines end on the page's own 24px edge, in line with what is under
+   them. Its name, "Menu", is in the page out of sight. Gone from 900px, where the links are a row. */
+.menu-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 calc(12px - clamp(12px, 15vw - 36px, 24px)) 0 var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.menu-button .nav-dot {
+  top: 8px;
+  right: 6px;
+}
+
+@media (min-width: 900px) {
+  .menu-button {
+    display: none;
+  }
+}
+
+/* The menu itself: the sheet's own layer and look (lib/Sheet.tsx), with a row a destination. Each
+   row is the whole link, 64px tall: the name, a line under it that says what is there, and a
+   chevron. The first is the player, with their initials in the circle a laptop's header has. The
+   row for the page the player is on has its name underlined in red, as a laptop's link does. */
+.menu-sheet {
+  gap: 0;
+  padding-top: var(--space-2);
+}
+
+.menu-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.menu-row[aria-current="page"] .menu-row-name {
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 6px;
+}
+
+/* On the profile the circle is ringed in paper, as a laptop's is. */
+.menu-who[aria-current="page"] .who-circle {
+  border: 2px solid var(--text);
+}
+
+.menu-who .who-circle {
+  flex: none;
+}
+
+/* The dot beside "Meetup" while the player hasn't said they're coming: after the word, where
+   the row has room for it. Its meaning is in its label and in the line under the name. */
+.menu-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--space-1);
+  border-radius: 50%;
+  background: var(--red);
+  vertical-align: middle;
+}
+
+.menu h3.menu-label {
+  margin: var(--space-4) 0 0;
+}
+
+.menu-sheet > .button {
+  margin-top: var(--space-3);
+}
+
+/* The sheet for the app's big confirmations (lib/Sheet.tsx, rule 5): from the
+   bottom of the screen, over the page, which is dimmed behind it and out of reach. It appears and
+   goes without moving, as nothing in the app animates. As wide as a form's column on a wide screen. */
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow-wrap: anywhere;
+}
+
+.sheet-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--ground);
+  opacity: 0.8;
+}
+
+.sheet {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 448px;
+  max-height: calc(100% - var(--space-5));
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right)) calc(var(--space-4) + env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
+  border: 1px solid var(--hairline);
+  border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--ground-raised);
+}
+
+.sheet-question {
+  margin: 0;
+  font: var(--type-title);
+}
+
+/* Focused only so a screen reader reads the question first; the keyboard ring is for buttons. */
+.sheet-question:focus {
+  outline: none;
+}
+
+.sheet-says {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.sheet-says p,
+.sheet-says ul {
+  margin: 0;
+}
+
+/* "What we keep about you": a page of reading, one column, sized for a phone. */
+.privacy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 560px;
+}
+
+.privacy h1,
+.privacy p {
+  margin: 0;
+}
+
+/* Questions people ask: each question is a fold row, in sentence case like the rest of the
+   page's reading, and its answer under it when open. */
+.faq-question > summary {
+  text-transform: none;
+}
+
+.faq-question[open] > p {
+  padding-bottom: var(--space-2);
+}
+
+.privacy section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-3);
+}
+
+.privacy h2.label {
+  margin: 0;
+}
+
+.privacy ul,
+.privacy ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.privacy a,
+.panel .small a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* The pages anyone can read, at the foot of a screen: How we play, Terms of use, What we
+   keep about you. One a line, each a 48px target, in small words under the screen's own job. */
+ul.club-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club-pages a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font: var(--type-small);
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* The homepage for a visitor: the name and the promise, the next meetups as cards, then a
+   row each to how a night works and who we are. More room between groups than inside them. */
+.landing {
+  gap: var(--space-4);
+}
+
+.landing-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.landing-intro > * {
+  margin: 0;
+}
+
+/* The club's promise, the line under its name. */
+.landing-promise {
+  margin: 0;
+  font: var(--type-title);
+  text-wrap: balance;
+}
+
+.landing-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.landing-section > h2.label {
+  margin: 0;
+}
+
+.landing-section > p,
+.landing-section > ol {
+  margin: 0;
+}
+
+.landing-nights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A meetup leads with its name; when, where and what sit under it as labelled lines (.night-facts). */
+.landing-night-name {
+  margin: 0;
+  font: var(--type-title);
+}
+
+/* "11 coming · 16 spots": one line, the figures a step heavier and lined up. */
+.landing-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-count strong {
+  font-weight: 600;
+}
+
+/* A card's buttons drop back to the ground (.club-card .button); the page's one main button keeps
+   its paper fill, or its dark words would sit on dark. */
+.landing-night .button-primary {
+  background: var(--text);
+}
+
+/* In a card the labels take a narrower column, so on a 320px phone the date keeps to one line. */
+.landing-night .night-facts {
+  grid-template-columns: 4.5em minmax(0, 1fr);
+}
+
+/* The other open meetups on the Meetup screen: its last section, or under a finished
+   night's result. A rule above it, as above every section. In its head the label sits on the
+   left and the way to the past nights on the right, a 48px target like any other link. */
+.other-meetups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-3);
+}
+
+.other-meetups-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.other-meetups-head .label {
+  margin: 0;
+}
+
+.other-meetups-head a {
+  display: inline-block;
+  margin: -14px 0;
+  padding: 14px 0;
+  font: var(--type-small);
+  color: var(--text-muted);
+  text-decoration-color: var(--text-muted);
+}
+
+.other-meetups > p {
+  margin: 0;
+}
+
+/* Where the player stands on a meetup, and the one thing to do about it. On the list, the two sit
+   on one line: the state on the left, the way out on the right. */
+.meetup-yours {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.meetup-yours:has(> .meetup-standing:first-child + .button) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Set as the screen's own card sets "On the list" (.list-card-label): 13px, a size up from the label. */
+.meetup-standing {
+  font: var(--type-label);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.meetup-yours .button-quiet {
+  align-self: flex-start;
+  width: auto;
+  padding-inline: 0;
+}
+
+.meetup-yours:has(> .meetup-standing:first-child + .button) .button-quiet {
+  align-self: center;
+}
+
+/* For their first moment the cards' buttons take no tap, and look as they will (see .club-card.arriving). */
+.landing-nights.arriving .button:disabled {
+  opacity: 1;
+}
+
+/* A row that opens in place (lib/FoldRow.tsx): a link row's name and detail on the fold's
+   row, in sentence case, and the reading under it with room between its parts. */
+.fold-row > summary {
+  padding: var(--space-1) 0;
+  text-transform: none;
+}
+
+.fold-row-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.fold-row-reading > p {
+  margin: 0;
+  max-width: 34em;
+}
+
+/* More room between the two kinds of night than between a kind's heading and its steps. */
+.fold-row-reading > section + section {
+  margin-top: var(--space-2);
+}
+
+/* The homepage's two rows: a line under the last, so the pair reads as one list. */
+.fold-rows {
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* A question whose answer is a list of steps: the room an answer's paragraph has. */
+.faq-question[open] > ol {
+  margin: 0;
+  padding: 0 0 var(--space-2);
+}
+
+/* Who we are, and how a night works: reading pages, short paragraphs with room between them. */
+.landing-page > p {
+  max-width: 34em;
+}
+
+.landing-page .landing-section {
+  margin-top: var(--space-2);
+}
+
+/* A reading page colors its links as text; its one button keeps the main button's dark words. */
+.landing-page a.button-primary {
+  color: var(--ground);
+  text-decoration: none;
+}
+
+/* The steps of a night: short lines, each numbered in mono in a narrow column of its own. */
+.landing-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.landing-steps li {
+  display: grid;
+  grid-template-columns: 2.5ch minmax(0, 1fr);
+  column-gap: var(--space-2);
+  counter-increment: step;
+}
+
+.landing-steps li::before {
+  content: counter(step);
+  font: var(--type-label);
+  font-size: 13px;
+  line-height: 26px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tick that agrees to the rules and terms: the box before its words, which are a
+   sentence and not a field's label, and the whole line is the box's target. */
+.panel label.agree {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 48px;
+  font: var(--type-body);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+
+.panel label.agree input {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--red);
+}
+
+.panel label.agree a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 4px;
+}
+
+/* The big screen: one night on a TV or a projector, read from across the room. It fills the
+   window and never scrolls there. Every size is a share of --u, a hundredth of the width of the
+   largest 16:9 box that fits the window, so the picture is the same on a 720p laptop and a 4K
+   television, and a window of another shape only gains room around it. In a demo the strip takes
+   its room off the bottom: the body's padding makes way for it, and the body's height includes
+   that padding. */
+body:has(.big-screen) {
+  height: 100vh;
+  height: 100dvh;
+}
+
+body:has(.big-screen) #root {
+  height: 100%;
+}
+
+.big-screen {
+  height: 100%;
+  overflow: auto;
+  container: big-screen / size;
+}
+
+/* Top to bottom: the night's name and round, a line for the room, the lists, the way back. The
+   lists take what is left, and every row in them has a fixed height, so a full page of rows is
+   known to fit: fitRows() in src/events/big-screen.ts counts on the three sizes below. */
+.big-frame {
+  --u: min(1cqw, 1.7778cqh);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: calc(var(--u) * 1);
+  height: 100%;
+  padding: calc(var(--u) * 1.6) calc(var(--u) * 2.5) calc(var(--u) * 1.2);
+  overflow: hidden;
+  font: 400 calc(var(--u) * 1.6) / 1.3 var(--font-sans);
+}
+
+.big-frame .label {
+  margin: 0;
+  font: 500 calc(var(--u) * 1.15) / calc(var(--u) * 1.6) var(--font-mono);
+  text-transform: uppercase;
+}
+
+.big-head {
+  grid-row: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--u) * 1.6);
+  padding-bottom: calc(var(--u) * 1);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.big-mark {
+  flex: none;
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 4.9);
+}
+
+.big-night {
+  flex: 1;
+  min-width: 0;
+}
+
+.big-where {
+  flex: none;
+  text-align: right;
+}
+
+/* One line each, so the lists below always have the same room. A long name is cut short. */
+.big-head h1,
+.big-round {
+  margin: 0;
+  overflow: hidden;
+  font: 400 calc(var(--u) * 4.2) / calc(var(--u) * 4.6) var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.big-notice {
+  grid-row: 2;
+  margin: 0;
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 1.2);
+  overflow: hidden;
+  border-left: calc(var(--u) * 0.3) solid var(--red);
+  background: var(--ground-raised);
+  font-size: calc(var(--u) * 1.9);
+  line-height: calc(var(--u) * 2.4);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The night is over: nothing live or waiting, so the edge is paper (rule 2). */
+.big-notice.big-notice-over {
+  border-left-color: var(--text-muted);
+}
+
+.big-body {
+  grid-row: 3;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The round being played: its boards, and the standings beside them. */
+.big-two {
+  display: grid;
+  grid-template-columns: minmax(0, 61fr) minmax(0, 36fr);
+  gap: calc(var(--u) * 3);
+}
+
+.big-panel {
+  min-width: 0;
+}
+
+/* The three sizes a list is set in: how tall a row is, and its type. Eight rows of the first,
+   twelve of the second and sixteen of the third all come to about the same height. */
+.tier-8 {
+  --row: calc(var(--u) * 4.4);
+  --type: calc(var(--u) * 2.5);
+}
+
+.tier-12 {
+  --row: calc(var(--u) * 2.95);
+  --type: calc(var(--u) * 2);
+}
+
+.tier-16 {
+  --row: calc(var(--u) * 2.2);
+  --type: calc(var(--u) * 1.55);
+}
+
+.big-title {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+  height: calc(var(--u) * 1.8);
+}
+
+.big-pages {
+  color: var(--text);
+}
+
+.big-board,
+.big-list > li {
+  display: grid;
+  align-items: center;
+  column-gap: calc(var(--u) * 1);
+  min-width: 0;
+  height: var(--row);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--type);
+  line-height: 1.15;
+}
+
+/* The board's number takes the width of two digits at the row's size, whatever that size is. The
+   result's column holds the largest score with "waiting" beside it. */
+.big-board {
+  grid-template-columns: calc(var(--type) * 1.5) minmax(0, 1fr) minmax(0, 1fr) calc(var(--u) * 12);
+}
+
+/* The boards' headings sit where the standings' title does, so the two lists start level. */
+.big-board.big-title {
+  align-items: start;
+  height: calc(var(--u) * 1.8);
+  border-bottom: 0;
+}
+
+/* A row that is not on the page showing. Paper and a narrow screen show them all. */
+.big-board.off,
+.big-list > li.off {
+  display: none;
+}
+
+.big-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), var(--row));
+  column-gap: calc(var(--u) * 3);
+  max-width: calc(var(--columns) * var(--u) * 47);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.big-standings > li {
+  grid-template-columns: calc(var(--type) * 1.5) minmax(0, 1fr) auto;
+}
+
+.big-here > li {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.big-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A name too long for one line of its column (BigScreen.tsx measures): smaller, on two lines, so
+   it is all there. Two lines of this size fit the shortest row. Past two lines it is cut short. */
+.big-name-long {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 0.6em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Numbers are set in the sans, not the serif the phone screens use for them: its 1 reads as an l
+   from the back of the room, and a board number is what a player is looking for. */
+.big-number,
+.big-place,
+.big-result,
+.big-points {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.big-number,
+.big-result,
+.big-points {
+  font-weight: 600;
+}
+
+.big-place {
+  color: var(--text-muted);
+}
+
+.big-result,
+.big-points {
+  text-align: right;
+}
+
+.big-title .big-result {
+  font-weight: 500;
+}
+
+/* "1-0 forfeit", "Disputed", "Neither came": set as a label, so they fit where "1-0" does. */
+.big-result-long {
+  font: 500 calc(var(--u) * 1.05) / 1.15 var(--font-mono);
+  text-transform: uppercase;
+}
+
+/* A result that can still change (rule 3) is dimmed, as on the phones' boards list.
+   One reported and inside its window has the phones' dashed "waiting" beside the score, to its
+   left, so the scores still line up on the right. */
+.big-unsettled {
+  color: var(--text-muted);
+}
+
+.big-waiting {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+}
+
+.big-waiting-tag {
+  padding: 0 calc(var(--u) * 0.3);
+  border: 1px dashed var(--text-muted);
+  font: 500 calc(var(--u) * 1.05) / 1.3 var(--font-mono);
+}
+
+/* "Results waiting" beside the table's title: said quietly, the title stays the title. */
+.big-note {
+  color: var(--text-muted);
+}
+
+.big-bye {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+  height: var(--row);
+  margin: 0;
+  font-size: var(--type);
+}
+
+.big-bye .label {
+  display: inline;
+  margin-right: calc(var(--u) * 1);
+}
+
+.big-aside {
+  color: var(--text-muted);
+  font-size: 0.7em;
+}
+
+.big-empty {
+  margin: calc(var(--u) * 1) 0 0;
+  color: var(--text-muted);
+  font-size: calc(var(--u) * 2.5);
+}
+
+/* A Ladder night's quads: a grid of up to eight, each with its table, then the games of the
+   round it is on. Two rows of quads take a smaller row than one, so a quad of five with two boards
+   and the line for who sits out still fits its half of the screen. */
+.big-quads-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.big-quads-rows-1 {
+  --row: calc(var(--u) * 3.2);
+  --type: calc(var(--u) * 2.1);
+}
+
+.big-quads-rows-2 {
+  --row: calc(var(--u) * 1.85);
+  --type: calc(var(--u) * 1.35);
+}
+
+.big-quads {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: calc(var(--u) * 1.6) calc(var(--u) * 2.5);
+  min-height: 0;
+}
+
+.big-quad {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.big-quad.off {
+  display: none;
+}
+
+.big-quad-table {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.big-quad-table > li,
+.big-quad-board {
+  display: grid;
+  align-items: center;
+  column-gap: calc(var(--u) * 1);
+  min-width: 0;
+  height: var(--row);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--type);
+  line-height: 1.15;
+}
+
+.big-quad-table > li {
+  grid-template-columns: calc(var(--type) * 1.5) minmax(0, 1fr) auto auto;
+}
+
+/* The games of the round the quad is on, under its table, as the boards beside a Swiss round. */
+.big-quad-games {
+  margin-top: calc(var(--u) * 0.6);
+}
+
+.big-quad-board {
+  grid-template-columns: calc(var(--type) * 1.5) minmax(0, 1fr) minmax(0, 1fr) calc(var(--type) * 3.4);
+}
+
+/* "Up" and "Down" beside a closed quad's points: a label, so it reads as a word, not a score. */
+.big-move {
+  min-width: calc(var(--type) * 2.6);
+  font: 500 calc(var(--type) * 0.8) / 1.15 var(--font-mono);
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.big-quad-line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.8);
+  min-height: var(--row);
+  margin: 0;
+  font-size: calc(var(--type) * 0.8);
+}
+
+/* A few words in place of a night: setting up, signed out, no such night. */
+.big-message {
+  grid-row: 1 / 4;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 1.5);
+  max-width: calc(var(--u) * 70);
+  font-size: calc(var(--u) * 2.2);
+  line-height: 1.35;
+}
+
+.big-message h1 {
+  margin: 0;
+  font: 400 calc(var(--u) * 5) / calc(var(--u) * 5.4) var(--font-display);
+}
+
+.big-message p {
+  margin: 0;
+}
+
+.big-message a {
+  color: var(--text);
+  text-decoration-color: var(--red);
+  text-underline-offset: 0.2em;
+}
+
+/* The way back, full screen and print: small and quiet, so the room reads the night and not them. */
+.big-foot {
+  grid-row: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+  height: calc(var(--u) * 1.6);
+  color: var(--text-muted);
+  font: 500 calc(var(--u) * 1.05) / calc(var(--u) * 1.6) var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.big-controls {
+  display: flex;
+  gap: calc(var(--u) * 2.4);
+  transition: opacity 0.4s;
+}
+
+/* Each 44px tall on any screen, so a mouse or a TV remote's pointer finds it: the
+   words stay as small as they were, centred where they were, and the target reaches past them
+   into the space above and below the row. */
+.big-controls a,
+.big-controls button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-transform: inherit;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+
+/* The last look failed: what is up may be out of date. Said quietly, in the corner. */
+.big-stale {
+  margin: 0 0 0 auto;
+  color: var(--red-text);
+}
+
+/* With a mouse left alone, the controls fade and the pointer hides. Moving the mouse brings them
+   back, and so does the keyboard. A touch screen has no pointer to hide, so there they stay. */
+@media (hover: hover) and (pointer: fine) {
+  .big-idle {
+    cursor: none;
+  }
+
+  .big-idle .big-controls:not(:focus-within) {
+    opacity: 0;
+  }
+}
+
+/* A phone, or a window taller than it is wide: not what the big screen is for, but it should
+   still read. One column, every row, ordinary sizes, and the page scrolls. */
+@container big-screen (max-width: 760px) or (max-aspect-ratio: 1/1) {
+  .big-frame {
+    --u: clamp(7px, 2.4cqw, 12px);
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .big-head {
+    flex-wrap: wrap;
+  }
+
+  .big-where {
+    flex-basis: 100%;
+    text-align: left;
+  }
+
+  .big-head h1,
+  .big-round,
+  .big-notice,
+  .big-name {
+    white-space: normal;
+  }
+
+  .big-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .big-name-long {
+    display: block;
+    font-size: inherit;
+  }
+
+  .big-panel[class*="tier-"] {
+    --row: auto;
+    --type: calc(var(--u) * 1.7);
+  }
+
+  .big-board,
+  .big-list > li {
+    min-height: calc(var(--u) * 4.4);
+  }
+
+  .big-board.off,
+  .big-list > li.off {
+    display: grid;
+  }
+
+  .big-list {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    max-width: none;
+  }
+
+  .big-quads-panel[class*="big-quads-rows-"] {
+    --row: auto;
+    --type: calc(var(--u) * 1.7);
+    height: auto;
+  }
+
+  .big-quads {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .big-quad.off {
+    display: block;
+  }
+
+  .big-quad-table > li,
+  .big-quad-board {
+    min-height: calc(var(--u) * 4.4);
+  }
+
+  .big-pages {
+    display: none;
+  }
+
+  /* "waiting" at the phones' own size (rule 6), not a share of a narrow window. */
+  .big-waiting-tag {
+    font-size: 13px;
+  }
+
+  .big-foot {
+    flex-wrap: wrap;
+    height: auto;
+    font-size: calc(var(--u) * 1.3);
+  }
+
+  .big-controls a,
+  .big-controls button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* The organizer's history on a laptop, in a container query of its own after
+   the phone's rules for the same lists, so it wins over them at the same weight. Before the paper's
+   rules, which stay last. Nothing here applies below 900px. */
+@container shell (min-width: 900px) {
+  /* Lists that stay lists, a row a night or a person, and gain columns under a row of headings
+     (.wide-head), in the label style a size up, as a table's are. */
+  .wide-head {
+    display: grid;
+    column-gap: var(--space-3);
+    align-items: end;
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .wide-head .label {
+    margin: 0;
+    font-size: 13px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+  .wide-head .wide-head-number {
+    text-align: right;
+  }
+
+  /* A list of nights (lib/LinkRow.tsx with `wide`): Date, Night, Format, Players, Rounds, Status,
+     and the chevron. The past nights have no players' column: that list reads no counts. */
+  .night-columns {
+    --night-columns: 13rem minmax(0, 1fr) 5rem 7rem 4.5rem 7rem 16px;
+  }
+
+  .night-columns.without-players {
+    --night-columns: 13rem minmax(0, 1fr) 5rem 4.5rem 7rem 16px;
+  }
+
+  .wide-head.night-columns,
+  .night-columns .link-row {
+    display: grid;
+    grid-template-columns: var(--night-columns);
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+
+  /* The name and the day are cells of the row; the day goes first, in a column of its own. */
+  .night-columns .link-row-words {
+    display: contents;
+  }
+
+  .night-columns .link-row-day {
+    order: -1;
+  }
+
+  .link-row-number {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .night-columns .link-row-tag {
+    justify-self: start;
+  }
+
+  .night-columns .chevron {
+    justify-self: end;
+  }
+
+  /* Tonight's open night keeps its card, reaching out past the columns so its cells line up. */
+  .night-columns li.link-row-card {
+    margin-inline: calc(-1 * var(--space-3) - 1px);
+  }
+
+  /* Who came back (routes/organize/CameBack.tsx): the day has a column, so the line under the
+     night's name goes, and the figures get room. */
+  .came-back-weeks .season-line {
+    display: none;
+  }
+
+  .came-back-weeks .came-back-day {
+    width: 8rem;
+  }
+
+  .came-back-weeks .number {
+    width: 7rem;
+  }
+
+  /* Its first-timers, a row a night: Night, Who came, First-timers, How they heard. And what
+     players said (routes/organize/Feedback.tsx), a row a night: Night, Answered, Great, Fine,
+     Not great, What they added. Each night's parts sit in the row in the phone's markup. */
+  .came-back-columns,
+  .came-back-names .said-night {
+    display: grid;
+    grid-template-columns: 11rem 10rem minmax(0, 1fr) 11rem;
+    column-gap: var(--space-3);
+    align-items: start;
+  }
+
+  .said-columns,
+  .said-nights .said-night {
+    display: grid;
+    grid-template-columns: 10rem 7rem repeat(3, 6rem) minmax(0, 1fr);
+    column-gap: var(--space-3);
+    align-items: start;
+  }
+
+  .came-back-columns,
+  .said-columns {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .came-back-names .said-night,
+  .said-nights .said-night {
+    padding-bottom: var(--space-2);
+  }
+
+  .came-back-names .said-night > *,
+  .said-nights .said-night > *,
+  .said-nights .said-counts > div {
+    grid-row: 1;
+  }
+
+  .came-back-names .said-night > h3,
+  .said-nights .said-night > h3 {
+    grid-column: 1;
+  }
+
+  .came-back-names .said-night > p:not(.small),
+  .said-nights .said-night > p {
+    grid-column: 2;
+  }
+
+  .came-back-names .said-night > ul {
+    grid-column: 3;
+  }
+
+  .came-back-names .said-night > p.small {
+    grid-column: 4;
+  }
+
+  .said-nights .said-counts {
+    display: contents;
+  }
+
+  .said-nights .said-counts > div:nth-child(1) {
+    grid-column: 3;
+  }
+
+  .said-nights .said-counts > div:nth-child(2) {
+    grid-column: 4;
+  }
+
+  .said-nights .said-counts > div:nth-child(3) {
+    grid-column: 5;
+  }
+
+  /* The heading over the column says the word; a screen reader still hears it beside the figure. */
+  .said-nights .said-counts dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .said-nights .said-counts dd {
+    font: var(--type-body);
+    font-family: var(--font-mono);
+    font-weight: 500;
+    text-align: right;
+  }
+
+  .said-nights .said-night > .said-comments {
+    grid-column: 6;
+  }
+
+  /* A list in a cell starts at the row's own line, with no second rule above it. */
+  .came-back-names .said-comments li:first-child,
+  .said-nights .said-comments li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* A line a player added, and the answer it came with beside it. */
+  .said-nights .said-comments li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5.5rem;
+    gap: var(--space-3);
+    align-items: baseline;
+  }
+
+  /* A first-timer's name, and what became of them beside it. */
+  .came-back-names .said-comments li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: var(--space-3);
+    align-items: baseline;
+  }
+
+  /* People (routes/admin/People.tsx): Name, Role, Ban, and the buttons at the right. */
+  .people-columns,
+  .people-group .person-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 8rem 13rem 19rem;
+    column-gap: var(--space-3);
+    align-items: center;
+  }
+
+  .people-group .person-actions {
+    grid-column: 4;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+}
+
+/* Paper. Printing the big screen, a night's page or the season table gives black on white,
+   the width of the sheet, with no navigation and no buttons. The colours are the tokens, set to
+   ink for the length of the print, so every screen follows without rules of its own. The sheet
+   itself, its size and margins, is the one @page rule beside the door sheet's print rules above;
+   the door sheet keeps its own Paper theme, which it sets on itself. */
+@media print {
+  :root {
+    color-scheme: light;
+    --ground: #fff;
+    --ground-raised: #fff;
+    --text: #000;
+    --text-muted: #444;
+    --red: #000;
+    --red-text: #000;
+    --hairline: #999;
+    --dot: #fff;
+  }
+
+  /* The demo strip sets the body's padding itself, so this has to outrank it. */
+  body {
+    padding-bottom: 0 !important;
+  }
+
+  /* What a sheet of paper cannot use: the navigation, every button, the links onward and the way
+     back, the demo strip, how fresh the screen is, and lines that only tell a screen what to tap. */
+  .nav,
+  .button,
+  .past-link,
+  .back-link,
+  .member-search,
+  .demo-bar,
+  .updated,
+  .big-foot,
+  .screen-only {
+    display: none !important;
+  }
+
+  /* What is about the person at the screen, not the night: their own game and check-in, their own
+     place above a long table, the marks on their own row, and what the club asks or offers them
+     on the home screen. A sheet on the wall is for everybody. */
+  .your-game,
+  .tonight-you,
+  .your-place,
+  .home-cards,
+  .install-offer,
+  .standing-name > .muted,
+  .board-side > .muted,
+  .people li > .muted {
+    display: none;
+  }
+
+  /* A sheet of paper has no "Show all 27" to tap, so it has every name. One class
+     more than the rule that hides them, which comes later in the file. */
+  .people ul li[hidden] {
+    display: flex;
+  }
+
+  .board.mine {
+    margin: 0;
+    padding-right: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .standings tr.mine td:first-child {
+    padding-left: 0;
+    box-shadow: none;
+  }
+
+  .header {
+    max-width: none;
+    padding: 0 0 8pt;
+  }
+
+  .shell {
+    max-width: none;
+    padding: 12pt 0 0;
+  }
+
+  .tonight,
+  .privacy {
+    max-width: none;
+  }
+
+  .tonight a,
+  .privacy a,
+  .row-link .standing-name {
+    text-decoration: none;
+  }
+
+  .earlier summary {
+    min-height: 0;
+  }
+
+  /* Paper is dearer than a phone's scroll. Rows sit closer, what a phone puts under a name (each
+     round at a glance, a season's nights and games) goes beside it, and a round's boards run in
+     two columns. */
+  .standings td {
+    padding: 3pt 0;
+    line-height: 1.3;
+  }
+
+  .standings td.place,
+  .board-number {
+    font-size: 14pt;
+    line-height: 1.2;
+  }
+
+  .standing-name,
+  .season-line,
+  .row-link {
+    display: inline;
+  }
+
+  .row-link {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .marks {
+    display: inline-flex;
+  }
+
+  .marks,
+  .season-line {
+    margin-left: 8pt;
+  }
+
+  /* The gap between columns, here and on the big screen's lists below, is 27pt: a whole number of
+     pixels (36). A gap of 10mm made two columns and their gap a sliver wider than a letter sheet
+     with the margins above, and Chrome then lays the whole page out a pixel wider than the paper
+     and cuts that pixel off the right-hand edge, through the last figure of every result and
+     number set against it. */
+  .boards ol {
+    display: block;
+    column-gap: 27pt;
+    columns: 2;
+  }
+
+  .board {
+    padding: 3pt 0;
+  }
+
+  .board,
+  .standings tr,
+  .people li,
+  .big-board,
+  .big-list > li,
+  .big-quad {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  summary {
+    break-after: avoid;
+  }
+
+  /* The big screen on paper: the night's name and round, then every board and the whole table,
+     down the page instead of fitted to a screen. */
+  body:has(.big-screen),
+  body:has(.big-screen) #root,
+  .big-screen,
+  .big-frame {
+    height: auto;
+    overflow: visible;
+  }
+
+  .big-screen {
+    container-type: normal;
+  }
+
+  .big-frame {
+    --u: 1.6mm;
+    display: block;
+    padding: 0;
+    font-size: 11pt;
+  }
+
+  .big-frame .label {
+    font-size: 8pt;
+    line-height: 1.5;
+  }
+
+  .big-head {
+    margin-bottom: 5mm;
+    padding-bottom: 3mm;
+  }
+
+  .big-head h1,
+  .big-round {
+    font-size: 22pt;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  .big-notice,
+  .big-pages {
+    display: none;
+  }
+
+  .big-two {
+    display: block;
+  }
+
+  .big-panel {
+    margin-bottom: 6mm;
+  }
+
+  .big-panel[class*="tier-"] {
+    --row: auto;
+    --type: 11pt;
+  }
+
+  .big-title {
+    height: auto;
+    padding-bottom: 1mm;
+  }
+
+  .big-board,
+  .big-list > li {
+    min-height: 7mm;
+  }
+
+  .big-board.off,
+  .big-list > li.off {
+    display: grid;
+  }
+
+  .big-list {
+    display: block;
+    max-width: none;
+    column-gap: 27pt;
+    columns: 2;
+  }
+
+  /* Every quad, two across, each kept on one page. */
+  .big-quads-panel[class*="big-quads-rows-"] {
+    --row: auto;
+    --type: 11pt;
+    height: auto;
+  }
+
+  .big-quads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+
+  .big-quad.off {
+    display: block;
+  }
+
+  .big-quad-table > li,
+  .big-quad-board {
+    min-height: 7mm;
+  }
+
+  .big-here {
+    columns: 3;
+  }
+
+  .big-name {
+    white-space: normal;
+  }
+
+  .big-name-long {
+    display: block;
+    font-size: inherit;
+  }
+
+  .big-result-long,
+  .big-waiting-tag {
+    font-size: 7pt;
+  }
+
+  .big-bye {
+    margin-top: 2mm;
+  }
+}
+
+/* Requested byes. The player's own line about one sits under their card in
+   paper on black: it is not live until its round is paired (rule 2). */
+.bye-request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bye-request p {
+  margin: 0;
+}
+
+/* The rounds to choose from, as many across as "Round 4" fits whole: three on a phone, two on a
+   small one. */
+.bye-request .choices {
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+}
+
+.bye-request .choices .button {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+/* The organizer's list of who is sitting out, under the Rounds section's own heading. */
+.sitting-out {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.sitting-out p,
+.sitting-out h3 {
+  margin: 0;
+}
+
+/* The organizer's form for giving someone a bye: who, which round, and the button, each 48px. */
+.give-bye {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: end;
+}
+
+.give-bye label {
+  grid-column: 1 / -1;
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.give-bye select {
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.give-bye .give-bye-who {
+  grid-column: 1 / -1;
+}
+
+.give-bye .button {
+  width: auto;
+}
+
+/* The organizer's swap of two players' boards: two lists, a hint, and the buttons, each 48px. */
+.swap-boards-form {
+  display: grid;
+  gap: var(--space-1) var(--space-2);
+}
+
+.swap-boards-form label {
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.swap-boards-form select {
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.swap-boards-form p {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   The shared pieces: the icon, the row, a person's initials, chips, tiles,
+   the segmented control, the switch, the tray, the strip that sticks under the header, and what a
+   mouse and a little motion add. Each has a card in design/design-system/components.
+   --------------------------------------------------------------------------------------------------- */
+
+/* An icon (lib/Icon.tsx): 20px, in the colour of the words beside it, a little lighter than
+   Lucide draws it so it sits with Inter at 400. */
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+}
+
+/* A button inside a row or beside a heading: 40px to the eye and as wide as its words. The target
+   is still 48px (rule 6): the part past its edge is the button too. */
+.button-small {
+  position: relative;
+  width: auto;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.button-small::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* The row (lib/Row.tsx): something at the start, a name with at most one muted line under it,
+   something at the end. 56px, and the whole of it is the link or the button. No underline. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+  text-decoration: none;
+}
+
+a.row,
+button.row,
+label.row {
+  cursor: pointer;
+}
+
+.row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-title {
+  line-height: 22px;
+}
+
+.row-detail {
+  color: var(--text-muted);
+  font: var(--type-small);
+}
+
+.row > .icon {
+  color: var(--text-muted);
+}
+
+.row .chevron {
+  flex: none;
+  margin: 0 4px 0 0;
+  border-color: var(--text-muted);
+  transform: rotate(-45deg);
+}
+
+/* A figure at the end of a row: a rating, points, a rating's change. Mono, so a column of them lines up. */
+.row-figure {
+  flex: none;
+  font: 500 14px/20px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rows one after another: a rule between them. `.rows` is the list itself, with its bullets gone. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li + li > .row,
+.row + .row {
+  border-top: 1px solid var(--hairline);
+}
+
+/* Rows that belong together, on a raised card. The rows run to the card's edges, so a mouse's
+   highlight fills the card's width. */
+.row-group {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+  overflow: hidden;
+}
+
+.row-group .row {
+  width: calc(100% + 2 * var(--space-3));
+  margin: 0 calc(-1 * var(--space-3));
+  padding-right: var(--space-3);
+  padding-left: var(--space-3);
+}
+
+/* A person's initials (lib/Avatar.tsx): the header's circle, smaller, at the start of their row. */
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding-left: 0.04em;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--ground-overlay);
+  color: var(--text-muted);
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.avatar::before {
+  content: attr(data-initials);
+}
+
+.avatar-large {
+  width: 56px;
+  height: 56px;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.avatar-stack {
+  display: flex;
+  flex: none;
+  /* The circles' order is theirs alone: without this the first one, in front of its neighbours,
+     was also in front of a tray opened over the page. */
+  isolation: isolate;
+}
+
+.avatar-stack .avatar + .avatar {
+  margin-left: -10px;
+}
+
+/* Each circle is ringed in the surface it sits on, and the first is in front, so its letters are whole. */
+.avatar-stack .avatar {
+  position: relative;
+  box-shadow: 0 0 0 2px var(--ground-raised);
+}
+
+.avatar-stack .avatar:nth-child(1) {
+  z-index: 3;
+}
+
+.avatar-stack .avatar:nth-child(2) {
+  z-index: 2;
+}
+
+/* A chip (lib/Chip.tsx): a state or a short fact as a mark. 13px, as everything that carries meaning. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font: var(--type-label);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Live, or waiting on the person looking: the red dot and a red edge (rule 2). */
+.chip-live {
+  border-color: var(--red);
+  color: var(--text);
+}
+
+.chip-live::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.chip-filled {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--ground);
+}
+
+/* Tiles (lib/Tiles.tsx): a small word over a figure in the serif, two or three side by side. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.tile {
+  min-width: 0;
+  padding: 12px var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+.tile dt {
+  color: var(--text-muted);
+  font: var(--type-heading);
+}
+
+.tile dd {
+  margin: 0;
+}
+
+.tile-figure {
+  font: 400 32px/36px var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-of {
+  color: var(--text-muted);
+  font: 500 13px/16px var(--font-mono);
+}
+
+/* The segmented control (lib/Segmented.tsx): a track with the part that is on filled in paper.
+   Each part is 40px to the eye and a 48px target. */
+.segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--ground-raised);
+}
+
+.segmented button {
+  position: relative;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  font: 600 14px/20px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.segmented button[aria-selected="true"],
+.segmented button[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--ground);
+}
+
+.segmented-count {
+  font: 500 13px/16px var(--font-mono);
+  opacity: 0.8;
+}
+
+/* The switch (lib/SwitchRow.tsx): a checkbox drawn as a switch, at the end of its row. Off, it is
+   an outline with its knob at the left; on, it is filled in paper with the knob at the right. */
+input.switch {
+  position: relative;
+  flex: none;
+  width: 48px;
+  min-height: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+input.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+input.switch:checked {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+input.switch:checked::after {
+  left: 23px;
+  background: var(--ground);
+}
+
+input.switch:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Its row is the label: sentence case in the body style, whatever a form says of its labels. */
+label.switch-row,
+.panel label.switch-row {
+  color: var(--text);
+  font: var(--type-body);
+}
+
+/* The tray (lib/Tray.tsx): the sheet on the third surface, with its name and "Close" at its top,
+   away from the bottom edge a browser's own toolbar has. What it holds scrolls
+   inside it. Every sheet has the larger corners. */
+.sheet {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.sheet.tray {
+  gap: var(--space-3);
+  max-height: min(85%, calc(100% - var(--space-5)));
+  padding-top: var(--space-3);
+  border-color: var(--edge);
+  background: var(--ground-overlay);
+}
+
+.tray-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tray-names {
+  min-width: 0;
+}
+
+.tray-names p {
+  margin: 0;
+}
+
+.tray-title {
+  margin: 0;
+  font: var(--type-title);
+}
+
+.tray-title:focus {
+  outline: none;
+}
+
+.tray-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.tray .button {
+  background: var(--ground);
+}
+
+.tray .button-primary {
+  background: var(--text);
+}
+
+/* On a laptop a tray is a panel down the right of the window, the whole height of it. */
+@media (min-width: 900px) {
+  .sheet.tray {
+    inset: 0 0 0 auto;
+    width: 420px;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding-top: var(--space-4);
+    border: 0;
+    border-left: 1px solid var(--edge);
+    border-radius: 0;
+  }
+}
+
+/* A strip that sticks under the top of the screen while a long list scrolls: where things stand,
+   and the one button. The top of the screen is the page's; the bottom edge is the browser's. */
+.sticky-strip {
+  position: sticky;
+  top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+.sticky-strip p {
+  margin: 0;
+}
+
+.sticky-strip-says {
+  flex: 1;
+  min-width: 0;
+}
+
+/* What a mouse adds: a row and a button answer it. A phone never sees these. */
+@media (hover: hover) and (pointer: fine) {
+  .button:not(:disabled):hover {
+    border-color: var(--text-muted);
+  }
+
+  .button-primary:not(:disabled):hover {
+    border-color: var(--text);
+    filter: brightness(1.06);
+  }
+
+  a.row:hover,
+  button.row:hover,
+  label.row:hover,
+  a.link-row:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+
+  .segmented button:not([aria-selected="true"]):not([aria-pressed="true"]):hover {
+    color: var(--text);
+  }
+}
+
+/* A press is felt: the button dims while it is held. */
+.button:not(:disabled):active,
+a.row:active,
+button.row:active {
+  opacity: 0.8;
+}
+
+/* Motion: a sheet rises as it opens and the page dims behind it, in 200ms; a
+   colour or a switch's knob changes in 150ms. Nothing loops, and none of it under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .row,
+  .link-row,
+  .segmented button,
+  input.switch,
+  input.switch::after {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms,
+      left 150ms,
+      opacity 150ms;
+  }
+
+  .sheet {
+    transition:
+      transform 200ms ease-out,
+      opacity 200ms ease-out;
+  }
+
+  .sheet-dim {
+    transition: opacity 200ms ease-out;
+  }
+}
+
+@starting-style {
+  .sheet {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  .sheet-dim {
+    opacity: 0;
+  }
+}
+
+/* A laptop's sidebar. From 900px the header is not a row across the top but
+   a column down the left of the window, 216px wide and as tall as it: the clock and the club's
+   name, then each destination as an icon and its word, then the player's own row at the foot. The
+   page is moved over by its width. Only a signed-in player with somewhere to go has it: signed
+   out, and while a new player is choosing a name, the header is still the row across the top. On
+   a phone none of this applies, and the icons and the heading in the links are not drawn. */
+.nav .icon,
+.nav-heading {
+  display: none;
+}
+
+.menu-row-icon {
+  color: var(--text-muted);
+}
+
+@media screen and (min-width: 900px) {
+  body:has(.header .nav-row) {
+    padding-left: calc(216px + env(safe-area-inset-left));
+  }
+
+  .header:has(.nav-row) {
+    position: fixed;
+    /* Down to the demo strip, where there is one, and not over it: the strip is the full width of
+       the screen and its first controls are under the sidebar otherwise. */
+    inset: 0 auto var(--demo-bar-height, 0px) 0;
+    z-index: 1;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    width: calc(216px + env(safe-area-inset-left));
+    max-width: none;
+    margin: 0;
+    padding: var(--space-3) 12px var(--space-3) calc(12px + env(safe-area-inset-left));
+    border-right: 1px solid var(--hairline);
+    border-bottom: 0;
+    background: var(--ground);
+    overflow-y: auto;
+  }
+
+  .header:has(.nav-row) .brand {
+    flex: none;
+    flex-wrap: nowrap;
+    height: auto;
+    padding: 4px 12px 12px;
+    overflow: visible;
+  }
+
+  .header:has(.nav-row) .brand .label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .nav-row {
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .nav-row a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+  }
+
+  .nav-row .icon {
+    display: block;
+  }
+
+  /* The page the person is on: the row is raised and its words are paper. No red: red is for what
+     is live or waiting (rule 2), as the dot on Meetup is. */
+  .nav-row a[aria-current="page"] {
+    box-shadow: inset 0 0 0 1px var(--hairline);
+    background: var(--ground-raised);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .nav-heading {
+    display: block;
+    margin: var(--space-3) 12px 4px;
+    color: var(--text-muted);
+    font: var(--type-heading);
+  }
+
+  .nav-row a.nav-tonight .nav-dot {
+    position: static;
+    margin-left: auto;
+  }
+
+  /* The player's own row, at the foot: the circle and, here, the name beside it. */
+  .nav-row a.who {
+    gap: 10px;
+    margin: auto 0 0;
+    padding: 4px 8px;
+    border-radius: var(--radius-md);
+    color: var(--text);
+  }
+
+  /* The circle keeps its 40px beside a long name. */
+  .nav-row .who-circle {
+    flex: none;
+  }
+
+  .nav-row .who-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: hidden;
+    clip-path: none;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-row a:hover {
+    color: var(--text);
+  }
+}
+
+/* A person in a list of people: their initials, then the name, 48px a row with a
+   rule between rows. A name has no underline here or in any table: it is a row, not a link in a
+   sentence, and a mouse underlines it. */
+.people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 48px;
+}
+
+.people li > .avatar {
+  margin-right: var(--space-1);
+}
+
+.people li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+/* A long list in the laptop's panel shows its first five names. The rest carry
+   `hidden`, which the flex above would undo. A printed sheet has them all (see the print rules). */
+.people li[hidden] {
+  display: none;
+}
+
+/* "Show all 27", under the names: quiet, as wide as its words, on the rule that would have been
+   the next name's. */
+.people-more {
+  padding: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  font-size: 14px;
+  text-align: left;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .player-link:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--text-muted);
+    text-underline-offset: 4px;
+  }
+}
+
+/* Who's coming (routes/WhosComing.tsx). In the tray each list has its part of the segmented
+   control over it, which says its name and count, so the list's own heading is for a screen reader
+   only, and the list has no rule above it. */
+.whos-coming-tray .people {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.whos-coming-tray .people > .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* What only a laptop shows, in a block: the opposite of .phone-only. Out of the page, and out of a
+   screen reader's hearing, until the shell is 900px. */
+.laptop-only {
+  display: none;
+}
+
+/* Meetup on a laptop: the night and the player's next move keep a column at the
+   left, a little wider than a phone's, and who is coming is open in a panel beside it. The panel is
+   placed, not laid out, so the column's blocks keep their own spacing however long the lists are. */
+@container shell (min-width: 900px) {
+  .laptop-only {
+    display: block;
+  }
+
+  .tonight.meetup {
+    position: relative;
+    max-width: none;
+    min-height: 520px;
+  }
+
+  .tonight.meetup > * {
+    max-width: 480px;
+  }
+
+  .tonight.meetup > .meetup-side {
+    position: absolute;
+    top: 0;
+    left: 544px;
+    width: min(368px, 100% - 544px);
+    max-width: none;
+    max-height: calc(100dvh - 2 * var(--space-5));
+    padding: 0 var(--space-3) var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--ground-raised);
+    overflow-y: auto;
+  }
+
+  .meetup-side > div:first-child .people {
+    border-top: 0;
+  }
+}
+
+/* The player's own block on Meetup: where they stand, in a sentence, and what they
+   can do about it, on a raised card. With the one main button in it the card is waiting on the
+   player, so it has the red edge (rule 2); the way out under that button is the quiet one. The
+   list card has its own look and is left alone. */
+.tonight-you:not(.list-card):has(> p) {
+  padding: var(--space-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+}
+
+.tonight-you:not(.list-card):has(> p):has(.button-primary) {
+  border-left: 4px solid var(--red);
+}
+
+.tonight-you > p {
+  margin: 0;
+}
+
+.tonight-you:not(.list-card):has(> p) .button:not(.button-primary) {
+  background: var(--ground);
+}
+
+.tonight-you:not(.list-card) .button-primary ~ .button:not(.button-primary) {
+  min-height: 40px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The rows at the foot of Meetup that lead on, to the season and the roster: a phone's, since its
+   destinations are behind the menu's button. A laptop has its sidebar. */
+.meetup-onward .row > .icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* The organizer's night page. Its state is a chip over its name, so the line under
+   the facts that says what the state means is a quiet line, not a box. It still takes the keyboard
+   after a change, and is still what a screen reader is told. */
+.organize-night > .notice {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-small);
+}
+
+/* "5 checked in. Round 1 can be paired", with the way to the pairing as a button: a strip that
+   stays under the top of the screen while the check-in list scrolls under it. */
+.pair-ready.sticky-strip a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--text);
+  color: var(--ground);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* A button at the end of a person's row, on the organizer's lists: 40px to the eye in a 56px row,
+   which is its target. */
+.roster li > .button:not(.button-quiet) {
+  min-width: 6.5rem;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+/* What a choice means, under it: small, so the choice itself leads. */
+.organize-rounds h3.label ~ p.muted {
+  font: var(--type-small);
+}
+
+/* The night form's choices. "Kind of night" and "Sections" are radios, and
+   "Start the next round by itself" and "Accelerated pairings" are checkboxes; until now neither had
+   any style of its own, so a phone drew the browser's controls at 48px with the label under them.
+   The radios are drawn as a segmented control: the part that is chosen is filled in paper, and
+   the radio itself lies over its part, out of sight, so a tap, the keyboard and a screen reader
+   all still meet a radio. */
+.panel .choices:has(> .choice) {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--ground-raised);
+}
+
+.panel label.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font: 600 14px/18px var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+}
+
+.panel label.choice input {
+  position: absolute;
+  inset: -4px 0;
+  width: 100%;
+  height: calc(100% + 8px);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.panel label.choice:has(input:checked) {
+  background: var(--text);
+  color: var(--ground);
+}
+
+.panel label.choice:has(input:focus-visible) {
+  outline: 2px solid var(--red-text);
+  outline-offset: 2px;
+}
+
+.panel label.choice:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The checkboxes are drawn as switches, at the end of their line: the line is the label, in the
+   body style, and a tap anywhere on it flips the switch. */
+.panel label.check-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 48px;
+  color: var(--text);
+  font: var(--type-body);
+  cursor: pointer;
+}
+
+.panel label.check-line input {
+  position: relative;
+  flex: none;
+  order: 1;
+  width: 48px;
+  min-height: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.panel label.check-line input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.panel label.check-line input:checked {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.panel label.check-line input:checked::after {
+  left: 23px;
+  background: var(--ground);
+}
+
+.panel label.check-line input:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel label.choice,
+  .panel label.check-line input,
+  .panel label.check-line input::after {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      color 150ms,
+      left 150ms;
+  }
+}
+
+/* The night's own actions, under its facts: side by side where they fit, so
+   "Change it" and the way to cancel take one line, not three. A question they ask takes the row. */
+.organize-night .night-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.organize-night .night-actions > .button {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.organize-night .night-actions > :not(.button) {
+  flex-basis: 100%;
+}
+
+/* The player's numbers above a long table (routes/YourPlace.tsx): tiles, then the
+   way to their own row at the end of the line under them. Four tiles are two by two on a phone. */
+.your-place > .button {
+  align-self: flex-end;
+  width: auto;
+}
+
+.tiles:has(> .tile:nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tile-figure {
+  white-space: nowrap;
+}
+
+/* The league picker's and the roster order's choices are chips: the one showing
+   is filled in paper. Each is 36px to the eye in a 48px line, which is its target. The season
+   sign-up is a card, in the small style, so the table under it leads. */
+.season-signup .button {
+  background: var(--ground);
+}
+
+.season-signup .button-primary {
+  background: var(--text);
+}
+
+/* A field for finding one row in a long list: a search icon inside its left edge,
+   and what is typed narrows the list under it. 16px text, so a phone does not zoom. */
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-field > .icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-3) 0 44px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text);
+  font: var(--type-body);
+}
+
+.search-field input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+/* A person's row on the roster: their initials, then the name, with the rating at the end. */
+.club-roster li > .avatar {
+  margin-right: calc(var(--space-1) - var(--space-3));
+}
+
+.club-roster-name {
+  flex: 1;
+}
+
+/* What follows a tile's figure sits under it, small, so tiles side by side line up. */
+.tile-of {
+  display: block;
+}
+
+/* The pages anyone can read, at the foot of a screen, are one line of small links that
+   wraps, where they were a link a line, five lines under the profile. Each is
+   still a 48px target: the line is that tall. */
+ul.club-pages {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+/* The profile's yes-or-no settings are drawn as switches at the end of their lines, as the
+   night form's are: the checkbox is still the control. */
+.panel label.switch {
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.panel label.switch input {
+  position: relative;
+  order: 1;
+  width: 48px;
+  min-height: 0;
+  height: 28px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.panel label.switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.panel label.switch input:checked {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.panel label.switch input:checked::after {
+  left: 23px;
+  background: var(--ground);
+}
+
+/* A setting's one line of help sits close under it. */
+.panel label.switch + p.small {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel label.switch input,
+  .panel label.switch input::after {
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      left 150ms;
+  }
+}
+
+/* People: a person is one line on a phone. Their initials, the name, and at the
+   end the two things an admin can do, each one word to the eye ("Role", "Ban") with the whole of
+   it for a screen reader. They were "Change role" and "Ban from the club" on a second line under
+   every name, thirty-six times down the page. */
+.person-row .person {
+  flex-basis: 5rem;
+}
+
+.person-act {
+  display: inline-block;
+}
+
+.person-act::first-letter {
+  text-transform: uppercase;
+}
+
+.person-change {
+  min-height: 48px;
+  padding: 0 0 0 var(--space-3);
+}
+
+/* The profile's calendar section, folded behind a row: open, it has its own
+   heading, so the rule above that heading goes. */
+.profile-fold > .your-calendar {
+  padding-top: var(--space-2);
+  border-top: 0;
+}
+
+.person-row .person > .avatar {
+  align-self: center;
+  margin-right: var(--space-1);
+}
+
+/* On a laptop. A screen that is one column, a list or a form, has a wider one than
+   a phone's 400px: 560px, so a row of names or a form's fields are not a strip at the edge of a
+   wide window. The screens that go wide and Meetup lay themselves out. */
+@container shell (min-width: 900px) {
+  .tonight:not(.wide, .meetup),
+  .panel:not(.wide) {
+    max-width: 560px;
+  }
+
+  /* A past night's tiebreak headings are words, some of them long, in columns the
+     width of a figure. In the mono capitals of a table head "Cumulative" was wider than its column
+     and broke in the middle of the word, over its neighbour. Here they are in the small style,
+     which is narrower, and they break only between words. */
+  .wide .night-table .night-round {
+    width: 2.9rem;
+  }
+
+  .wide .night-table .night-tiebreak {
+    width: 4.75rem;
+  }
+
+  .wide .night-table th.night-tiebreak {
+    font: var(--type-small);
+    letter-spacing: 0;
+    text-transform: none;
+    overflow-wrap: normal;
+  }
+}
+
+/* "On this page" (lib/OnThisPage.tsx): a long page's sections as links, behind one fold. Each link
+   is a 44px line, the whole of it the target, with no underline until a mouse is over it. */
+.on-this-page:empty {
+  display: none;
+}
+
+.on-this-page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.on-this-page li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.on-this-page a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* A section that a link on the page jumps to stops a little under the top of the screen. */
+.privacy h2[id],
+.privacy section[id] {
+  scroll-margin-top: var(--space-4);
+}
+
+/* "How was the meetup?" as a slim strip (asked for as: "let's try shrinking and
+   moving it"). The question and "Skip" share a line, the three answers are 40px to the eye and
+   still one tap each, and the line about who sees the answers is under them. It was a card with a
+   serif heading and four 48px rows. Only the asking card: the thanks and the one-line form after
+   an answer are as they were. */
+.club-card:has(> .card-question) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: 12px var(--space-3);
+}
+
+.club-card > .card-question {
+  grid-column: 1;
+  margin: 0;
+  font: var(--type-body);
+  font-weight: 600;
+}
+
+.club-card > .card-question ~ .button-quiet {
+  grid-row: 1;
+  grid-column: 2;
+  width: auto;
+  min-height: 40px;
+  padding: 0;
+}
+
+.club-card > .card-question ~ .choices,
+.club-card > .card-question ~ p {
+  grid-column: 1 / -1;
+}
+
+.club-card > .card-question ~ .choices .button {
+  position: relative;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.club-card > .card-question ~ .choices .button::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* The player's games on their own page (routes/YourGames.tsx). The page's heading
+   says "Your games", so the list's own heading is for a screen reader and for the keyboard, which
+   lands on it when a page of games is turned. */
+.games-page .game-history > .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.games-page .game-history {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* On a phone the way to the player's games is the foot of the rating's card: a row across it, with
+   a chevron, since the games are a page away there. On a laptop, where the games
+   are beside the rating, it is the small link it was. */
+@container shell (max-width: 899.98px) {
+  .your-rating > p:has(> a[href="/me/games"]) {
+    margin: var(--space-2) calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+    border-top: 1px solid var(--hairline);
+  }
+
+  .your-rating > p > a[href="/me/games"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 52px;
+    padding: 0 var(--space-3);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .your-rating > p > a[href="/me/games"]::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border-top: 2px solid var(--text-muted);
+    border-right: 2px solid var(--text-muted);
+    transform: rotate(45deg);
+  }
+}
+
+/* Help behind a tap: a line that opens to the paragraph or two that explain a
+   rule, for someone who wants them. Small and muted, a 48px target, with a chevron that turns. */
+.more-help > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  color: var(--text-muted);
+  font: var(--type-small);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.more-help > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-help > p {
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font: var(--type-small);
+}
+
+/* The organizer's night on a laptop, before round 1: the check-in list is beside
+   the night and its pairing, not above it, so "Pair round 1" and the list are on screen together.
+   Placed, as Meetup's panel is. Once a round is paired the list is folded with the rest. */
+@container shell (min-width: 900px) {
+  .tonight.organize-night:has(> .organize-checkin) {
+    position: relative;
+    max-width: none;
+    min-height: 640px;
+  }
+
+  .tonight.organize-night:has(> .organize-checkin) > * {
+    max-width: 480px;
+  }
+
+  .tonight.organize-night > .organize-checkin {
+    position: absolute;
+    top: 0;
+    left: 544px;
+    width: min(368px, 100% - 544px);
+    max-width: none;
+    padding: var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+    background: var(--ground-raised);
+  }
+
+  /* With the list beside it, the strip that leads down to the pairing has nothing to lead past. */
+  .tonight.organize-night:has(> .organize-checkin) > .pair-ready {
+    display: none;
+  }
+}
+
+/* A meetup's card, on the front door and under Meetup's own night: its facts run
+   on where they fit, the date, the time and the venue on a line, so a card is two lines of facts
+   where it was three or four. */
+.landing-night .night-facts {
+  gap: 4px var(--space-3);
+}
+
+.landing-night .night-fact-line {
+  flex-basis: auto;
+}
+
+/* The menu on the smallest phones (found by the sign-in browser test at 320 by 568). An icon and
+   its gap take 36px of a row, and at 320px wide that put each row's second line on two lines, so
+   an admin's seven rows no longer fitted the screen and the last was out of reach without
+   scrolling. Below 360px the rows have no icon, and are the 64px they were. */
+@media (max-width: 359.98px) {
+  .menu-row-icon {
+    display: none;
+  }
+}

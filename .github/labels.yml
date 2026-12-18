@@ -1,0 +1,57 @@
+# Source of truth for GitHub labels. Synced by .github/workflows/labels.yml.
+# Every issue gets one area, one kind and one priority.
+
+# area: which part of the repo
+- name: "area:web"
+  color: "CC441D"
+  description: "apps/web, the React app"
+- name: "area:rules"
+  color: "CC441D"
+  description: "packages/rules, pairings, standings, ratings logic"
+- name: "area:database"
+  color: "CC441D"
+  description: "supabase/: schema, RLS, triggers, edge functions"
+- name: "area:ci"
+  color: "CC441D"
+  description: "GitHub Actions, deploys, repo settings"
+- name: "area:docs"
+  color: "CC441D"
+  description: "docs/, CONTRIBUTING"
+- name: "area:design"
+  color: "CC441D"
+  description: "design/, tokens, marks, visual language"
+
+# kind: what sort of work
+- name: "kind:feature"
+  color: "1D76CC"
+  description: "Something the club can do that it could not before"
+- name: "kind:bug"
+  color: "B60205"
+  description: "Something is wrong"
+- name: "kind:decision"
+  color: "5319E7"
+  description: "A choice to make"
+- name: "kind:chore"
+  color: "6E6A60"
+  description: "Setup, tooling, cleanup, upgrades"
+
+# priority
+- name: "priority:p1"
+  color: "141210"
+  description: "Blocks the milestone"
+- name: "priority:p2"
+  color: "3A342C"
+  description: "Should ship with the milestone"
+- name: "priority:p3"
+  color: "C9B896"
+  description: "Nice to have"
+
+# contributor on-ramp
+- name: "good-first-issue"
+  color: "0E8A16"
+  description: "Small, well-scoped, a good way in"
+
+# opened by a workflow, not by hand
+- name: "ci-failure"
+  color: "B60205"
+  description: "An unattended workflow run failed; opened by report-failure.yml"

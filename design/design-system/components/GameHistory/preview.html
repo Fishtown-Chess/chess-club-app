@@ -1,0 +1,104 @@
+<!-- @dsCard group="Night" height=1700 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><style>body{padding:0}.shell.phone,.shell.laptop{padding-top:24px;padding-bottom:24px;margin:0}.shell.phone{width:390px}.shell.laptop{width:960px}</style></head>
+<body>
+<!-- On a phone: the shell is 390px wide, so its content is under 900px. The games are listed by night, and the table with the same games is display: none. -->
+<main class="shell phone">
+<div class="panel">
+<section class="game-history" aria-labelledby="gh-title">
+<h2 class="label" id="gh-title">Your games</h2>
+<div class="history-filters" role="group" aria-label="Narrow your games">
+<label for="gh-season">Season</label>
+<select id="gh-season"><option>All seasons</option><option>Season 1</option><option>Warm-up season</option></select>
+<div class="history-days">
+<div><label for="gh-from">From</label><input id="gh-from" type="date"></div>
+<div><label for="gh-to">To</label><input id="gh-to" type="date"></div>
+</div>
+</div>
+<p class="muted">Games 21 to 40 of 137.</p>
+<div class="history-list">
+<section class="history-night" aria-label="Swiss night 3">
+<h3 class="label"><a href="#">Swiss night 3</a> <span class="history-when">Thursday, November 5 · Season 1</span></h3>
+<ol>
+<li><span class="muted">Round 5</span><span>Iris Bellamy</span><span>Lost</span><span class="rating-change">−6</span></li>
+<li><span class="muted">Round 4</span><span class="history-bye">Bye</span></li>
+<li><span class="muted">Round 3</span><span>June Achterberg</span><span>Drew</span><span class="rating-change">+3</span></li>
+<li><span class="muted">Round 2</span><span>Former player 3</span><span class="history-unrated">Won by forfeit</span></li>
+<li><span class="muted">Round 1</span><span>Malik Osgood</span><span>Won</span><span class="rating-change">+14</span></li>
+</ol>
+</section>
+<section class="history-night" aria-label="Swiss night 2">
+<h3 class="label"><a href="#">Swiss night 2</a> <span class="history-when">Thursday, October 29 · Season 1</span></h3>
+<ol>
+<li><span class="muted">Round 2</span><span>Celia Varga</span><span>Won</span><span class="rating-change">+11</span></li>
+<li><span class="muted">Round 1</span><span>Hugo Lindahl</span><span>Lost</span><span class="rating-change">−9</span></li>
+</ol>
+</section>
+</div>
+<table class="history-table" aria-labelledby="gh-title"><thead><tr><th scope="col" class="history-date">Date</th><th scope="col" class="history-night-name">Meetup</th><th scope="col" class="number history-round"><span aria-hidden="true">Rd</span><span class="visually-hidden">Round</span></th><th scope="col">Opponent</th><th scope="col" class="history-colour">Colour</th><th scope="col" class="history-result">Result</th><th scope="col" class="number history-change"><span aria-hidden="true">Change</span><span class="visually-hidden">Rating change</span></th></tr></thead>
+<tbody><tr><td class="history-date" rowspan="5">Nov 5</td><th scope="rowgroup" class="history-night-name" rowspan="5"><a href="#">Swiss night 3</a><span class="history-season">Season 1</span></th><td class="number history-round">5</td><td class="history-opponent">Iris Bellamy</td><td class="history-colour">Black</td><td class="history-result">Lost</td><td class="number history-change">−6</td></tr>
+<tr><td class="number history-round">4</td><td class="history-opponent"></td><td class="history-colour"></td><td class="history-result">Bye</td><td class="number history-change"></td></tr>
+<tr><td class="number history-round">3</td><td class="history-opponent">June Achterberg</td><td class="history-colour">White</td><td class="history-result">Drew</td><td class="number history-change">+3</td></tr>
+<tr><td class="number history-round">2</td><td class="history-opponent">Former player 3</td><td class="history-colour">Black</td><td class="history-result">Won by forfeit</td><td class="number history-change"></td></tr>
+<tr><td class="number history-round">1</td><td class="history-opponent">Malik Osgood</td><td class="history-colour">White</td><td class="history-result">Won</td><td class="number history-change">+14</td></tr></tbody>
+<tbody><tr><td class="history-date" rowspan="2">Oct 29</td><th scope="rowgroup" class="history-night-name" rowspan="2"><a href="#">Swiss night 2</a><span class="history-season">Season 1</span></th><td class="number history-round">2</td><td class="history-opponent">Celia Varga</td><td class="history-colour">White</td><td class="history-result">Won</td><td class="number history-change">+11</td></tr>
+<tr><td class="number history-round">1</td><td class="history-opponent">Hugo Lindahl</td><td class="history-colour">Black</td><td class="history-result">Lost</td><td class="number history-change">−9</td></tr></tbody>
+</table>
+<p class="small muted">Byes, forfeits and unrated games don't move your rating.</p>
+<nav class="history-pages" aria-label="More of your games">
+<a class="button" href="#">Newer games</a>
+<a class="button" href="#">Older games</a>
+<p class="small muted"><a href="#">Newest</a><span>Page 2 of 7</span><a href="#">Oldest</a></p>
+</nav>
+</section>
+</div>
+</main>
+<!-- On a laptop: the profile in a shell 960px wide, whose content is 912px. Two panes: the name, the rating card and the season row in the 400px column on the left (the form and the foot of the page follow them there, left out here), and the games on the right as a table, the filters in one row over it. -->
+<main class="shell laptop">
+<section class="panel profile wide">
+<h1>Ellie Park</h1>
+<section class="your-rating" aria-labelledby="gh-yr-title">
+<h2 class="label" id="gh-yr-title">Club rating</h2>
+<p class="rating-line"><span class="rating-number">1010</span></p>
+<svg class="rating-trend" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Rating over your last 8 games, from 940 to 1010.">
+<polyline points="0,100 14.29,71.43 28.57,85.71 42.86,57.14 57.14,64.29 71.43,42.86 85.71,28.57 100,0" />
+<line class="rating-trend-end" x1="0" y1="100" x2="0" y2="100" />
+<line class="rating-trend-end" x1="100" y1="0" x2="100" y2="0" />
+</svg>
+<p class="muted">From 8 rated games.</p>
+<p><a href="#">Your games</a></p>
+</section>
+<a class="season-row" href="#"><span class="season-row-name">Season 1</span> <span class="season-line"><span>3 meetups</span> · <span aria-hidden="true">6W 3D 3L</span><span class="visually-hidden">6 won, 3 drawn, 3 lost</span></span><span class="chevron" aria-hidden="true"></span></a>
+<section class="game-history" aria-labelledby="gh-title-wide">
+<h2 class="label" id="gh-title-wide">Your games</h2>
+<div class="history-filters" role="group" aria-label="Narrow your games">
+<label for="gh-season-wide">Season</label>
+<select id="gh-season-wide"><option>Season 1</option><option>All seasons</option><option>Warm-up season</option></select>
+<div class="history-days">
+<div><label for="gh-from-wide">From</label><input id="gh-from-wide" type="date"></div>
+<div><label for="gh-to-wide">To</label><input id="gh-to-wide" type="date"></div>
+</div>
+<button type="button" class="button button-quiet">Show all games</button>
+</div>
+<p class="muted">Games 21 to 40 of 137.</p>
+<table class="history-table" aria-labelledby="gh-title-wide"><thead><tr><th scope="col" class="history-date">Date</th><th scope="col" class="history-night-name">Meetup</th><th scope="col" class="number history-round"><span aria-hidden="true">Rd</span><span class="visually-hidden">Round</span></th><th scope="col">Opponent</th><th scope="col" class="history-colour">Colour</th><th scope="col" class="history-result">Result</th><th scope="col" class="number history-change"><span aria-hidden="true">Change</span><span class="visually-hidden">Rating change</span></th></tr></thead>
+<tbody><tr><td class="history-date" rowspan="5">Nov 5</td><th scope="rowgroup" class="history-night-name" rowspan="5"><a href="#">Swiss night 3</a><span class="history-season">Season 1</span></th><td class="number history-round">5</td><td class="history-opponent">Iris Bellamy</td><td class="history-colour">Black</td><td class="history-result">Lost</td><td class="number history-change">−6</td></tr>
+<tr><td class="number history-round">4</td><td class="history-opponent"></td><td class="history-colour"></td><td class="history-result">Bye</td><td class="number history-change"></td></tr>
+<tr><td class="number history-round">3</td><td class="history-opponent">June Achterberg</td><td class="history-colour">White</td><td class="history-result">Drew</td><td class="number history-change">+3</td></tr>
+<tr><td class="number history-round">2</td><td class="history-opponent">Former player 3</td><td class="history-colour">Black</td><td class="history-result">Won by forfeit</td><td class="number history-change"></td></tr>
+<tr><td class="number history-round">1</td><td class="history-opponent">Malik Osgood</td><td class="history-colour">White</td><td class="history-result">Won</td><td class="number history-change">+14</td></tr></tbody>
+<tbody><tr><td class="history-date" rowspan="2">Oct 29</td><th scope="rowgroup" class="history-night-name" rowspan="2"><a href="#">Swiss night 2</a><span class="history-season">Season 1</span></th><td class="number history-round">2</td><td class="history-opponent">Celia Varga</td><td class="history-colour">White</td><td class="history-result">Won</td><td class="number history-change">+11</td></tr>
+<tr><td class="number history-round">1</td><td class="history-opponent">Hugo Lindahl</td><td class="history-colour">Black</td><td class="history-result">Lost</td><td class="number history-change">−9</td></tr></tbody>
+</table>
+<p class="small muted">Byes, forfeits and unrated games don't move your rating.</p>
+<nav class="history-pages" aria-label="More of your games">
+<a class="button" href="#">Newer games</a>
+<a class="button" href="#">Older games</a>
+<p class="small muted"><a href="#">Newest</a><span>Page 2 of 7</span><a href="#">Oldest</a></p>
+</nav>
+</section>
+</section>
+</main>
+</body>
+</html>

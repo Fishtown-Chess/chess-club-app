@@ -1,0 +1,29 @@
+name: Decision
+description: A choice we need to make.
+title: "[Decision] "
+labels: ["kind:decision"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What is forcing a choice now.
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options
+      description: Two or more, each with the main trade-off in a line.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: Which option and why. It is fine to leave this blank and discuss.
+  - type: input
+    id: deadline
+    attributes:
+      label: Needed by
+      description: The issue or milestone that is waiting on this.

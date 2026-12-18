@@ -1,0 +1,54 @@
+name: Bug
+description: Something is wrong.
+title: "[Bug] "
+labels: ["kind:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as a player
+        2. Open ...
+        3. Tap ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - web
+        - rules
+        - database
+        - ci
+        - docs
+        - design
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Production, a preview URL, or local. Device and browser if it is the web app.
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - Blocks a club night (p1)
+        - Wrong result, rating or permission (p1)
+        - Annoying but there is a workaround (p2)
+        - Cosmetic (p3)

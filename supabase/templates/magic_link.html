@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The sign-in email for a player who already has an account.
+     Locally config.toml points at this file. The Deploy workflow sends it, and the subject in
+     config.toml, to the hosted project (scripts/sign-in-emails.mjs), where it shows in the
+     dashboard under Authentication, Emails, Magic Link.
+     {{ .Token }} is the six-digit code and {{ .ConfirmationURL }} the link. Either one signs in,
+     once, until the code expires.
+     The look is the calendar emails' (packages/rules/src/calendar-email.ts): the
+     app's Night colours, tables and inline styles, no image. The two templates differ only in this
+     comment; change them together.
+     A club that wants its name or its own look here puts a file of the same name in
+     club/theme/emails, and the Deploy workflow sends that one instead. A local stack still reads
+     this one. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>Your sign-in code</title>
+</head>
+<body style="margin:0;padding:0;background-color:#141210;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#141210" style="background-color:#141210;"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:520px;"><tr><td align="left" style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:16px;line-height:24px;color:#F2D4A6;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="32" height="3" bgcolor="#CC441D" style="font-size:0;line-height:0;background-color:#CC441D;">&nbsp;</td></tr></table>
+<p style="margin:12px 0 32px;font-family:'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;font-size:12px;line-height:16px;letter-spacing:0.08em;text-transform:uppercase;color:#C9B896;">Chess Club</p>
+<p style="margin:0 0 4px;font-family:'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;font-size:12px;line-height:16px;letter-spacing:0.08em;text-transform:uppercase;color:#C9B896;">Sign in</p>
+<h1 style="margin:0 0 24px;font-family:'Instrument Serif', Georgia, 'Times New Roman', serif;font-size:36px;line-height:40px;font-weight:400;color:#F2D4A6;">Your sign-in code</h1>
+<p style="margin:0 0 12px;">Type this code on the sign-in screen, in the browser where you asked for it:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;border:1px solid #3A342C;border-radius:12px;background-color:#1F1C19;border-collapse:separate;"><tr><td align="center" style="padding:20px 16px;font-family:'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;font-size:32px;line-height:40px;font-weight:600;letter-spacing:6px;color:#F2D4A6;">{{ .Token }}</td></tr></table>
+<p style="margin:0 0 24px;">Or <a href="{{ .ConfirmationURL }}" style="color:#F2D4A6;text-decoration:underline;">sign in with this link</a> on this device. If your mail app opens it in its own browser, you will be signed in there, so the code is the surer way.</p>
+<p style="margin:0 0 24px;">The code and the link work once, for 15 minutes. If you didn't ask to sign in, ignore this email and nothing happens.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td style="padding:16px 0 0;border-top:1px solid #3A342C;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:13px;line-height:20px;color:#C9B896;">
+<p style="margin:0;">See you at the board.</p>
+</td></tr></table>
+</td></tr></table>
+</td></tr></table>
+</body>
+</html>

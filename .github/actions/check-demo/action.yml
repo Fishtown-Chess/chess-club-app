@@ -1,0 +1,37 @@
+# Fails unless apps/web/dist is a demo build that is safe to publish.
+# Used by the PR preview and by the demo of main.
+#
+# Two checks, because the first alone is not enough: a build made with the flag AND real settings
+# also contains the demo code, and would run against the real project.
+#   1. The demo code is there (the build was made with VITE_DEMO).
+#   2. The real project's address is nowhere in the files about to be published. Source maps are
+#      skipped: they hold the source as written, which can mention example addresses.
+# The real address is read here only to look for it, never by the build.
+name: Check the build is a demo
+description: Fails unless apps/web/dist holds the demo and not the real project's address.
+
+inputs:
+  real-project-url:
+    description: The real project's address (the SUPABASE_URL secret). Empty skips the second check.
+    default: ""
+  publishing-as:
+    description: What the build is about to be published as, for the error message ("a preview", "a demo").
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check the build is a demo
+      # What a workflow's run step gets when it names no shell: no pipefail, so `ls | grep -q`
+      # cannot fail on a closed pipe.
+      shell: bash -e {0}
+      env:
+        REAL_PROJECT_URL: ${{ inputs.real-project-url }}
+        AS: ${{ inputs.publishing-as }}
+      run: |
+        ls apps/web/dist/assets | grep -q '^demo-' || { echo "::error::This build has no demo in it; not publishing it as $AS."; exit 1; }
+        url="$(printf %s "$REAL_PROJECT_URL" | tr -d '[:space:]')"
+        if [ -n "$url" ] && grep -rqF --exclude="*.map" -- "$url" apps/web/dist; then
+          echo "::error::This build contains the real project's address; not publishing it as $AS."
+          exit 1
+        fi

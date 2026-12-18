@@ -1,0 +1,27 @@
+{
+  "name": "@fscc/rules",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The rules of play for a chess club's nights: Swiss pairing, quads, ranking, ladder movement, season points and the club rating (Glicko-2). Pure TypeScript; the only runtime dependency is the Swiss pairing engine.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "golden": "node scripts/golden.mjs",
+    "rating-cases": "node scripts/rating-cases.mjs"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@echecs/swiss": "5.0.0",
+    "@echecs/tournament": "3.3.0"
+  }
+}

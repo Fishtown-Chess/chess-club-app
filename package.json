@@ -1,0 +1,34 @@
+{
+  "name": "chess-club-app",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The app that runs a chess club's weekly night.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @fscc/web dev",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "node --test \"scripts/*.test.mjs\" && pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "check": "pnpm lint && pnpm docs:check && pnpm typecheck && pnpm test && pnpm build",
+    "docs:check": "node scripts/check-docs.mjs",
+    "db:test": "supabase test db",
+    "db:types": "supabase gen types typescript > apps/web/src/lib/database.types.ts",
+    "fn:check": "cd supabase/functions && deno task check",
+    "fn:test": "cd supabase/functions && deno task test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

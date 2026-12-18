@@ -1,0 +1,175 @@
+/**
+ * @fscc/rules: the rules of play, as pure functions.
+ *
+ * No React, no Supabase, no DOM. Runs in a Supabase Edge Function (Deno) and
+ * in the browser. Every export is deterministic and unit tested.
+ */
+export type { EventFormat } from "./types.ts";
+
+export {
+  DEFAULT_SWISS_ROUNDS,
+  isAccelerated,
+  MAX_SWISS_ROUNDS,
+  MAX_TIME_CONTROL_MINUTES,
+  MAX_TIME_CONTROL_INCREMENT,
+  RATED_MINUTES_MIN,
+  RATED_MINUTES_MAX,
+  timeControlFit,
+} from "./swiss/settings.ts";
+
+export { timeOddsFor } from "./time-odds.ts";
+
+export { pairCasualNight, seatLateArrivals } from "./casual.ts";
+
+export {
+  endOfNightCard,
+  whoIsComing,
+  type EndOfNightCard,
+  type NextNightPlace,
+  type Opponent,
+} from "./end-of-night.ts";
+
+export {
+  FUNCTION_ERROR_CODES,
+  pairingRefusedMessage,
+  type CasualNightAnswer,
+  type CloseLadderNightAnswer,
+  type FunctionErrorCode,
+  type LadderNightStatus,
+  type LadderPositionView,
+  type LadderQuadView,
+  type LadderResultView,
+  type NextRoundAfterWrite,
+  type NightPairingStatus,
+  type NightSectionStatus,
+  type PeopleAnswer,
+  type ReportResultAnswer,
+  type SaveNightAnswer,
+  type SeatQuadsAnswer,
+  type SendEmailsAnswer,
+  type SettleResultAnswer,
+  type SignUpAnswer,
+  type UnseatQuadsAnswer,
+  type NightStatusAnswer,
+} from "./functions.ts";
+
+export { perGamePointsFor, type PerGamePoints } from "./season.ts";
+
+export {
+  ladderBoards,
+  ladderSeatingReadiness,
+  seatLadderNight,
+  type LadderBoard,
+  type LadderSeating,
+  type LadderSeatingBlocker,
+} from "./ladder/seating.ts";
+
+export {
+  closeLadderNight,
+  ladderClosingReadiness,
+  ladderQuadTables,
+  type ClosedLadderNight,
+  type LadderClosingBlocker,
+  type LadderGameStatus,
+  type LadderNightGame,
+  type LadderNightResult,
+  type LadderPosition,
+  type LadderQuadSeats,
+  type LadderQuadTable,
+} from "./ladder/closing.ts";
+
+export {
+  ACCELERATED_ROUNDS,
+  isPlayedResult,
+  pairSwissRound,
+  swissPoints,
+  SwissPairingError,
+  type SwissPlayer,
+  type SwissResult,
+  type SwissRound,
+} from "./swiss/pairing.ts";
+
+export { pairNightRound, roundRobinStatus, type RoundPairing, type RoundRobinStatus } from "./swiss/round-robin.ts";
+
+export {
+  DEFAULT_SPLIT_RATING,
+  nightSections,
+  pairSection,
+  pairSectionedRound,
+  placeInSections,
+  sectionedNightResults,
+  sectionFor,
+  splitRating,
+  SPLIT_RATING_MAX,
+  SPLIT_RATING_MIN,
+  type NightSection,
+  type SectionNightResult,
+  type SectionPairings,
+} from "./swiss/sections.ts";
+
+export { byeRefusal, byeRoundsOpen, type ByeRefusal, type ByeRequest } from "./swiss/byes.ts";
+
+export {
+  closingReadiness,
+  pairingReadiness,
+  plannedRounds,
+  unfinishedGames,
+  type ClosingBlocker,
+  type ClosingInput,
+  type NightGameStatus,
+  type NightLifecycle,
+  type PairingBlocker,
+  type ReportStatus,
+  type UnfinishedGames,
+} from "./swiss/readiness.ts";
+
+export { swissNightResults, swissStandings, type SwissNightResult, type SwissRoundOutcome } from "./swiss/standings.ts";
+
+export {
+  isProvisional,
+  rateGame,
+  shownRating,
+  DEFAULT_INITIAL_RATING,
+  INITIAL_DEVIATION,
+  INITIAL_VOLATILITY,
+  SEEDED_DEVIATION,
+  type ClubRating,
+} from "./glicko2.ts";
+
+export { clubDomain, type Club } from "./club.ts";
+
+export {
+  FEED_REFRESH,
+  calendarDetails,
+  calendarFeed,
+  calendarPlace,
+  clockTime,
+  describeNight,
+  timeControlText,
+  escapeText,
+  foldLine,
+  googleCalendarUrl,
+  icsFileName,
+  longDay,
+  nightEnds,
+  nightIcs,
+  nightLink,
+  swissNightMinutes,
+  utcStamp,
+  type CalendarNight,
+} from "./calendar.ts";
+
+export {
+  cancelledEmail,
+  escapeHtml,
+  movedEmail,
+  movedInEmail,
+  nightWhen,
+  seasonEmail,
+  signupEmail,
+  type CalendarEmail,
+  type EmailLinks,
+  type NightEmailLinks,
+  type SeasonEmailLinks,
+  type SignupPlace,
+} from "./calendar-email.ts";

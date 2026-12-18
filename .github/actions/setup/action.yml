@@ -1,0 +1,62 @@
+# The tools a job needs, after actions/checkout (which stays in each job, because this file is
+# only there once the repository is checked out):
+#   - pnpm, at the version in the "packageManager" field of package.json,
+#   - Node, at the version in .nvmrc,
+#   - the workspace's packages (pnpm install --frozen-lockfile), with pnpm's store cached,
+#   - and, when asked, the Supabase CLI.
+#
+# The Supabase CLI version lives here and nowhere else. It is pinned so a CLI release cannot fail
+# a database PR, and because "latest" asks GitHub which release is newest, a lookup that is
+# rate-limited and failed a deploy. The pgTAP job, the type generator, the
+# backup, the deploy and the Playwright job all use it, so they always agree; the generator's output
+# can change between versions. Bump it on purpose, and run `pnpm db:types` with the new version.
+name: Set up the tools
+description: pnpm, Node from .nvmrc and the workspace's packages, and optionally the Supabase CLI.
+
+inputs:
+  node:
+    description: Set up pnpm and Node. "false" for a job that needs only the Supabase CLI.
+    default: "true"
+  install:
+    description: Run `pnpm install --frozen-lockfile`, with pnpm's store cached. Needs node.
+    default: "true"
+  supabase-cli:
+    description: Install the Supabase CLI.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      if: inputs.node == 'true'
+      # Version comes from the "packageManager" field in package.json.
+
+    - uses: actions/setup-node@v7
+      if: inputs.node == 'true'
+      with:
+        node-version-file: .nvmrc
+        # The store is cached only when something is installed into it.
+        cache: ${{ inputs.install == 'true' && 'pnpm' || '' }}
+
+    - name: Install
+      if: inputs.node == 'true' && inputs.install == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+      if: inputs.supabase-cli == 'true'
+      with:
+        version: 3.1.0
+
+    # The local stack listens on 54320 to 54329 (supabase/config.toml). Linux hands out 32768 to
+    # 60999 for outgoing connections, so one the runner happens to make from 54322, an image pull
+    # for instance, leaves `supabase start` unable to take that port: "address already in use"
+    # failed the Edge functions job once before any test ran. A reserved port is never
+    # handed out, and a program that asks for it by number still gets it. A runner that refuses
+    # the setting is no worse off than before, so that only warns.
+    - name: Keep the local stack's ports free
+      if: inputs.supabase-cli == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329 \
+          || echo "::warning::Could not reserve ports 54320 to 54329 for the local Supabase stack."

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How the Ladder works
+    url: https://github.com/Fishtown-Chess/chess-club-app/blob/main/docs/the-ladder.md
+    about: Read this before proposing a rules change.

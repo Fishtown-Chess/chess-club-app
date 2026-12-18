@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+# the demo built beside the real app: pnpm --filter @fscc/web exec vite build --outDir dist-demo
+dist-demo/
+# generated from design/design-system/tokens.json by apps/web/scripts/tokens.ts
+apps/web/src/tokens.css
+coverage/
+*.tsbuildinfo
+
+# local env files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# supabase local state
+supabase/.branches/
+supabase/.temp/
+
+# editors and OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# playwright
+test-results/
+playwright-report/
+
+# Claude Code's working copies of other branches
+.claude/worktrees/

@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "useDefineForClassFields": true,
+    // packages/rules names its .ts files in imports so Deno can load it as written.
+    "allowImportingTsExtensions": true,
+    // A club's own files. "@club/wording/rules" is club/wording/rules.ts at the top of the repository
+    // when the club wrote one, and the core's default beside it in src/club-defaults when it did not.
+    // Vite reads this line too (resolve.tsconfigPaths in vite.config.ts), so the two always agree.
+    // "@wording" is the shape of each piece, by the same name from a default and from a club's copy of it.
+    "paths": {
+      "@club/*": ["../../club/*", "./src/club-defaults/*"],
+      "@wording": ["./src/wording/types.ts"]
+    }
+  },
+  // club: so the club's files are typechecked and linted with the app they are built into.
+  "include": ["src", "../../club"]
+}

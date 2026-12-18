@@ -1,0 +1,371 @@
+erDiagram
+    %% ---------- People ----------
+    auth_users {
+        uuid id PK
+        text email "never exposed to API roles"
+    }
+    profiles {
+        uuid id PK "= auth.users.id for an account; checked by trigger, no FK"
+        text display_name
+        int external_rating "nullable"
+        rating_source external_rating_source "uscf | chesscom_rapid | lichess_rapid | other"
+        timestamptz confirmed_at "nullable; the player's own first save"
+        timestamptz removed_at "set on a placeholder: Former player N"
+        boolean rating_hidden
+        boolean outside_rating_given "generated: external_rating is not null"
+        int terms_version "nullable"
+        timestamptz terms_agreed_at "nullable"
+        boolean calendar_emails "the player's alone"
+    }
+    calendar_tokens {
+        uuid user_id PK, FK
+        text feed_token "the calendar feed; rotated by the player"
+        text link_token "unsubscribe and a night's .ics in emails"
+        timestamptz feed_rotated_at
+    }
+    email_outbox {
+        bigint id PK
+        uuid user_id FK
+        calendar_email_kind kind "signup | season | moved | cancelled"
+        uuid event_id FK "nullable"
+        uuid season_id FK "nullable"
+        jsonb payload "moved: where it was"
+        timestamptz next_attempt_at
+        smallint attempts
+        timestamptz sent_at "nullable"
+        timestamptz failed_at "nullable"
+        timestamptz skipped_at "nullable"
+        text error "nullable"
+    }
+    roles {
+        uuid user_id PK, FK
+        app_role role "player | organizer | admin"
+        uuid granted_by FK "the admin who made the change"
+    }
+
+    %% ---------- Nights ----------
+    leagues {
+        uuid id PK
+        text name "unique, told apart by name_key()"
+        text slug "unique; /leagues/<slug>"
+        text place "nullable"
+        text description "nullable"
+        uuid created_by FK "nullable"
+    }
+    league_organizers {
+        uuid league_id PK, FK
+        uuid user_id PK, FK "an organizer or admin; for contact, not permission"
+        uuid added_by FK "nullable"
+    }
+    seasons {
+        uuid id PK
+        uuid league_id FK
+        text name
+        date starts_on
+        date ends_on
+        event_format format "swiss (default) | ladder"
+        text scoring_rule "default per_game"
+    }
+    events {
+        uuid id PK
+        uuid season_id FK "nullable"
+        uuid league_id FK "nullable; the season's when it has one"
+        text name
+        event_format format "from the season; swiss if none"
+        smallint time_control_minutes "default 10"
+        smallint time_control_increment "seconds; default 0"
+        event_status status "draft | open | closed | cancelled"
+        timestamptz starts_at
+        timestamptz checkin_opens_at
+        timestamptz checkin_closes_at
+        interval result_confirm_window
+        text location "nullable"
+        jsonb settings "rounds, for a Swiss night"
+        int spaces "nullable; 1 to 500"
+        int calendar_sequence "the database's"
+        uuid created_by FK
+    }
+    season_signups {
+        uuid season_id PK, FK
+        uuid user_id PK, FK
+        timestamptz created_at "the order a new night's spaces go in"
+    }
+    event_signups {
+        uuid event_id PK, FK
+        uuid user_id PK, FK
+        timestamptz created_at
+        signup_place place "in | waiting"
+        timestamptz moved_in_at "nullable; off the waitlist"
+    }
+    event_declines {
+        uuid event_id PK, FK
+        uuid user_id PK, FK
+        timestamptz said_at "can't make it"
+    }
+    event_checkins {
+        uuid event_id PK, FK
+        uuid user_id PK, FK
+        timestamptz checked_in_at
+    }
+    bye_requests {
+        uuid event_id PK, FK
+        uuid user_id PK, FK
+        int round PK
+        timestamptz created_at
+    }
+    event_sections {
+        uuid id PK
+        uuid event_id FK
+        smallint number "unique per event"
+        text label "Quad 1"
+    }
+    event_section_members {
+        uuid section_id PK, FK
+        uuid user_id PK, FK
+        uuid event_id FK "one section per player per event"
+        smallint seat "order in the quad, Ladder nights"
+        boolean won_armageddon
+    }
+
+    %% ---------- Play ----------
+    rounds {
+        uuid id PK
+        uuid event_id FK
+        smallint number "unique per event"
+        round_status status "pending | in_progress | complete"
+        round_pairing pairing "swiss | round_robin"
+        timestamptz started_at "nullable"
+        timestamptz completed_at "nullable"
+    }
+    games {
+        uuid id PK
+        uuid round_id FK
+        smallint board "unique per round"
+        uuid section_id FK "nullable"
+        game_kind kind "regular | tiebreak | casual"
+        boolean rated "= kind is regular"
+        uuid white_id FK
+        uuid black_id FK "null = bye"
+        game_result result "1-0 | 0-1 | 1/2-1/2 | +/- | -/+ | -/-"
+        result_status result_status "pending | submitted | flagged | final"
+        timestamptz result_submitted_at
+        timestamptz finalized_at
+        uuid finalized_by FK
+    }
+    result_submissions {
+        uuid id PK
+        uuid game_id FK "one live per game: first one stands"
+        uuid submitted_by FK
+        game_result result "played results only"
+        timestamptz superseded_at "set when the game is reopened"
+    }
+    result_confirmations {
+        uuid id PK
+        uuid game_id FK "one live per game"
+        uuid confirmed_by FK
+        timestamptz superseded_at
+    }
+    result_flags {
+        uuid id PK
+        uuid game_id FK "one live per game"
+        uuid flagged_by FK
+        text reason
+        timestamptz superseded_at
+    }
+    no_show_claims {
+        uuid id PK
+        uuid game_id FK "one pending per game"
+        uuid claimed_by FK
+        uuid absent_user_id FK
+        text note "nullable"
+        claim_status status "pending | confirmed | rejected"
+        uuid resolved_by FK
+        timestamptz resolved_at
+    }
+
+    %% ---------- Derived (trigger / service role only) ----------
+    ratings {
+        uuid user_id PK, FK
+        int rating "rating_exact, rounded: what players see"
+        float8 rating_exact "what Glicko-2 carries from game to game"
+        float8 deviation "how unsure the rating is; provisional above 110"
+        float8 volatility
+        int initial_rating "frozen at first rated game"
+        float8 initial_deviation "frozen with initial_rating"
+        int games_played
+        timestamptz established_at
+        timestamptz last_rated_at "nullable; start of the event of the last rated game"
+    }
+    rating_history {
+        bigint id PK
+        uuid user_id FK
+        uuid game_id FK
+        int rating_before
+        int rating_after
+        float8 deviation_before "after any idle weeks"
+        float8 deviation_after
+        float8 rating_exact_after "with the next two, the whole rating after the game: a replay starts from it"
+        float8 volatility_after
+        int games_played_after "1 on a player's first rated game"
+    }
+    ladder_positions {
+        uuid season_id PK, FK
+        uuid user_id PK, FK
+        smallint quad "the quad the rank is in on a full ladder"
+        smallint rank
+        smallint missed_weeks
+        uuid as_of_event_id FK
+    }
+    season_standings {
+        uuid season_id PK, FK
+        uuid user_id PK, FK
+        numeric points
+        int nights_played
+        int quad_wins "Ladder only"
+        int wins
+        int draws
+        int losses
+        int byes
+        int forfeit_wins
+        int forfeit_losses
+    }
+    event_results {
+        uuid event_id PK, FK
+        uuid user_id PK, FK
+        smallint section "nullable"
+        smallint place "shared when level on every tiebreak"
+        int games_played
+        numeric game_points
+        numeric season_points
+        int wins
+        int draws
+        int losses
+        int byes
+        int forfeit_wins
+        int forfeit_losses
+    }
+
+    %% ---------- What players say, and the club's note ----------
+    night_feedback {
+        uuid id PK "no API role can read it"
+        uuid event_id FK
+        night_feedback_choice choice "great | fine | not_great"
+        text comment "nullable; one line, 200 characters at most"
+    }
+    night_feedback_done {
+        uuid event_id PK, FK
+        uuid user_id PK, FK "answered or skipped; not which"
+    }
+    club_notes {
+        uuid id PK
+        text body "plain text, 500 characters at most"
+        uuid created_by FK "nullable"
+        timestamptz created_at
+        timestamptz taken_down_at "null on the one current note"
+    }
+    club_note_dismissals {
+        uuid note_id PK, FK
+        uuid user_id PK, FK
+    }
+
+    %% ---------- How they heard ----------
+    how_they_heard {
+        uuid user_id PK, FK
+        heard_source source "instagram | reddit | friend | walked_by | other"
+        timestamptz answered_at
+    }
+
+    %% ---------- Bans and concerns ----------
+    player_bans {
+        uuid id PK
+        uuid player_id FK "a player: never an organizer, an admin or a placeholder"
+        uuid banned_by FK "the admin; nullable once their account goes"
+        text reason "1 to 300 characters, admins only"
+        text rule "nullable; an anchor id on /rules"
+        timestamptz starts_at
+        timestamptz ends_at "nullable: until lifted"
+        timestamptz lifted_at "nullable"
+        uuid lifted_by FK "nullable"
+    }
+    player_concerns {
+        uuid id PK
+        uuid player_id FK
+        uuid raised_by FK "the organizer or admin; nullable once their account goes"
+        text note "1 to 500 characters, admins only"
+        timestamptz raised_at
+    }
+
+    %% ---------- Audit ----------
+    audit_log {
+        bigint id PK
+        uuid actor_id
+        app_role actor_role
+        text table_name
+        text row_id
+        text action "INSERT | UPDATE | DELETE"
+        jsonb old_value
+        jsonb new_value
+        timestamptz created_at
+    }
+
+    %% ---------- Relationships ----------
+    auth_users |o--|| profiles : "extends; a placeholder has no account"
+    auth_users ||--|| roles : "has one"
+    auth_users ||--o{ roles : "granted"
+    profiles ||--|| ratings : "has one"
+
+    leagues ||--o{ seasons : "has"
+    leagues ||--o{ events : "has, with or without a season"
+    leagues ||--o{ league_organizers : "run by"
+    profiles ||--o{ league_organizers : "runs"
+    seasons ||--o{ events : "groups"
+    events ||--o{ event_signups : "has"
+    events ||--o{ event_checkins : "has"
+    profiles ||--o{ event_signups : "signs up"
+    profiles ||--o{ event_checkins : "checks in"
+    events ||--o{ event_declines : "can't make it"
+    profiles ||--o{ event_declines : "says"
+    seasons ||--o{ season_signups : "has"
+    profiles ||--o{ season_signups : "signs up for a season"
+    profiles ||--|| calendar_tokens : "has one"
+    profiles ||--o{ email_outbox : "is emailed"
+    events ||--o{ email_outbox : "about"
+    seasons ||--o{ email_outbox : "about"
+    event_checkins ||--o{ bye_requests : "asks to sit a round out"
+    events ||--o{ event_sections : "quads / sections"
+    event_sections ||--o{ event_section_members : "seats"
+    profiles ||--o{ event_section_members : "sits in"
+    event_sections ||--o{ games : "boards"
+
+    events ||--o{ night_feedback : "answers, with no player on them"
+    events ||--o{ night_feedback_done : "who has answered or skipped"
+    profiles ||--o{ night_feedback_done : "has had their turn"
+    auth_users ||--o{ club_notes : "posted"
+    club_notes ||--o{ club_note_dismissals : "closed by"
+    profiles ||--o{ club_note_dismissals : "closes"
+    profiles ||--o| how_they_heard : "heard about the club"
+    profiles ||--o{ player_bans : "banned"
+    profiles ||--o{ player_concerns : "flagged"
+
+    events ||--o{ rounds : "has"
+    rounds ||--o{ games : "has"
+    profiles ||--o{ games : "plays white"
+    profiles ||--o{ games : "plays black"
+
+    games ||--o| result_submissions : "first submission"
+    games ||--o| result_confirmations : "opponent's confirmation"
+    games ||--o| result_flags : "opponent's flag"
+    games ||--o{ no_show_claims : "claims"
+    profiles ||--o{ result_submissions : "submits"
+    profiles ||--o{ result_confirmations : "confirms"
+    profiles ||--o{ result_flags : "flags"
+    profiles ||--o{ no_show_claims : "claims / is absent in"
+
+    games ||--o{ rating_history : "final game writes 2 rows"
+    profiles ||--o{ rating_history : "rating moves"
+    seasons ||--o{ ladder_positions : "per player"
+    seasons ||--o{ season_standings : "per player"
+    events ||--o{ event_results : "per player per night"
+    profiles ||--o{ event_results : ""
+    profiles ||--o{ ladder_positions : "sits in quad"
+    profiles ||--o{ season_standings : "earns points"

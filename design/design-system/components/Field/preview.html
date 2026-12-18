@@ -1,0 +1,33 @@
+<!-- @dsCard group="Forms" height=1000 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><style>body{padding:24px}</style></head>
+<body>
+<div class="panel">
+<div class="form-top"><a class="form-cancel" href="#"><span class="chevron" aria-hidden="true"></span>Cancel<span class="visually-hidden">, back to Organize</span></a><h1>New meetup</h1></div>
+
+<form onsubmit="return false" novalidate>
+<label for="f-name">Name at the board</label>
+<input id="f-name" value="Ellie Park">
+<div class="field-row outside-rating">
+<div class="field"><label for="f-rating">Outside rating</label><input id="f-rating" inputmode="numeric" value="40" aria-invalid="true" aria-describedby="f-rating-problem"></div>
+<div class="field"><label for="f-source">Where it's from</label><select id="f-source"><option>Pick one</option><option>Chess.com rapid</option><option>Lichess rapid</option><option>USCF</option><option>Somewhere else</option></select></div>
+</div>
+<p class="problem" role="alert" id="f-rating-problem">A rating is a whole number from 100 to 3000. Leave it blank if you don't have one.</p>
+<p class="small muted rating-help"><span>Only used to start your club rating.</span> <button type="button" aria-expanded="false">How ratings work</button></p>
+<label for="f-code">Code from the email</label>
+<input id="f-code" class="code" inputmode="numeric" value="482913">
+<fieldset class="field-group">
+<legend>When</legend>
+<div class="field-row">
+<div class="field"><label for="f-from">Check-in opens</label><input id="f-from" type="time" value="" aria-invalid="true" aria-describedby="f-from-problem"></div>
+<div class="field"><label for="f-to"><span class="visually-hidden">Check-in</span> closes</label><input id="f-to" type="time" value="19:00"></div>
+</div>
+<p class="problem" role="alert" id="f-from-problem">Pick when check-in opens.</p>
+</fieldset>
+<div class="form-foot"><button type="submit" class="button button-primary">Save as draft</button></div>
+</form>
+<p class="small muted">Signed in as <span class="address">ellie@example.com</span>. Other players can't see your email.</p>
+</div>
+</body>
+</html>
