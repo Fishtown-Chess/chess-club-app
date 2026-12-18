@@ -3952,6 +3952,64 @@ body:has(.demo-bar) {
   text-underline-offset: 4px;
 }
 
+/* The blog's list of posts is a list of link rows on a reading page: flush with the column,
+   not set in as a page's bulleted list is, and each row's own padding is the room between them. */
+.privacy ul.past-nights {
+  gap: 0;
+  padding-left: 0;
+}
+
+/* A blog post: the day under the title in the label style, then the post's
+   words, which come as HTML made from its Markdown. One column of reading like the pages above,
+   with the room between paragraphs that they have, and a little more above a section's heading. */
+.post > .label {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.post-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.post-words > * {
+  margin: 0;
+}
+
+.post-words h2 {
+  margin-top: var(--space-3);
+  font: var(--type-title);
+}
+
+.post-words h3 {
+  font: var(--type-heading);
+}
+
+.post-words li > p {
+  margin: 0;
+}
+
+/* A quote is set in from a hairline, in the muted colour: no red, which is for what needs you. */
+.post-words blockquote {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--hairline);
+  color: var(--text-muted);
+}
+
+/* A picture never runs wider than the column, on any phone. */
+.post-words img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+/* An address or a long word with nowhere to break still fits a 320px phone. */
+.post-words {
+  overflow-wrap: anywhere;
+}
+
 /* The pages anyone can read, at the foot of a screen: How we play, Terms of use, What we
    keep about you. One a line, each a 48px target, in small words under the screen's own job. */
 ul.club-pages {
@@ -6745,9 +6803,21 @@ ul.club-pages {
 /* The menu on the smallest phones (found by the sign-in browser test at 320 by 568). An icon and
    its gap take 36px of a row, and at 320px wide that put each row's second line on two lines, so
    an admin's seven rows no longer fitted the screen and the last was out of reach without
-   scrolling. Below 360px the rows have no icon, and are the 64px they were. */
+   scrolling. Below 360px the rows have no icon, and are the 64px they were.
+   The blog's row, for a club that has posts, made an admin's rows eight, and the last was off the
+   screen again, so below 360px a row also has half the room above and below its words, 56px in all
+   and still past rule 6's 48, and the heading over an admin's rows sits closer to the rows above it. */
 @media (max-width: 359.98px) {
   .menu-row-icon {
     display: none;
+  }
+
+  .menu-row {
+    min-height: 56px;
+    padding: var(--space-1) 0;
+  }
+
+  .menu h3.menu-label {
+    margin-top: var(--space-3);
   }
 }

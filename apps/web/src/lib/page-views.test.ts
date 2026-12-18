@@ -18,6 +18,9 @@ describe("page views", () => {
     expect(pathForCounting("/organize/nights/new")).toBe("/organize/nights/new");
     expect(pathForCounting("/organize/nights/7c2e1f3a-9b1d-4c5e-8f60-1a2b3c4d5e6f/edit")).toBe("/organize/nights/:id/edit");
     expect(pathForCounting("/organize/seasons/7c2e1f3a-9b1d-4c5e-8f60-1a2b3c4d5e6f")).toBe("/organize/seasons/:id");
+    // A post's address names the post, not a person, so it is counted as it is.
+    expect(pathForCounting("/blog")).toBe("/blog");
+    expect(pathForCounting("/blog/our-first-meetup")).toBe("/blog/our-first-meetup");
     // A link's secret never leaves the browser.
     expect(pathForCounting("/unsubscribe?token=abc123")).toBe("/unsubscribe");
     expect(pathForCounting("/sign-in#access_token=xyz")).toBe("/sign-in");

@@ -2,6 +2,7 @@
 // every destination is a row of a sheet from the bottom of the screen. This is which rows a person
 // has, what each says and which one is the page they are on, with no React.
 import { canOrganize, isAdmin, type Role } from "../auth/roles";
+import { BLOG_DETAIL, BLOG_NAME, BLOG_PATH } from "../blog/blog";
 import type { IconName } from "../lib/Icon";
 import { ROSTER_PATH } from "../roster/roster";
 
@@ -44,12 +45,12 @@ export const onProfile = (pathname: string) => under(pathname, PROFILE_PATH);
 export const NOT_SAID = "You haven't said if you're coming";
 
 /**
- * The rows for this person, on this page. Every player has Meetup, Season, Roster and Past nights;
+ * The rows for this person, on this page. Every player has Meetup, Season, Roster, Past meetups and Blog;
  * an organizer has Organize under "Running the club", and an admin People and roles as well, which
  * is the admin's one tool. `notOnList` is the header's dot: the Meetup row carries it and
  * says why.
  */
-export function menuRows({ roles, pathname, notOnList }: { roles: readonly Role[]; pathname: string; notOnList: boolean }): MenuRows {
+export function menuRows({ roles, pathname, notOnList, hasBlog = false }: { roles: readonly Role[]; pathname: string; notOnList: boolean; hasBlog?: boolean }): MenuRows {
   const mine: MenuRow[] = [
     {
       to: "/",
@@ -63,6 +64,8 @@ export function menuRows({ roles, pathname, notOnList }: { roles: readonly Role[
     { to: ROSTER_PATH, name: "Roster", icon: "roster", detail: "Everyone in the club", current: under(pathname, ROSTER_PATH) },
     { to: "/nights", name: "Past meetups", icon: "history", detail: "Final tables and pairings", current: under(pathname, "/nights") },
   ];
+  // The club's posts, when it has written any: for every role, and last, after the player's own pages.
+  if (hasBlog) mine.push({ to: BLOG_PATH, name: BLOG_NAME, icon: "blog", detail: BLOG_DETAIL, current: under(pathname, BLOG_PATH) });
   const running: MenuRow[] = [];
   if (canOrganize(roles)) running.push({ to: "/organize", name: "Organize", icon: "organize", detail: "Meetups, seasons and the door code", current: under(pathname, "/organize") });
   if (isAdmin(roles)) running.push({ to: "/admin/people", name: "People and roles", icon: "people", detail: "Organizers, bans and concerns", current: under(pathname, "/admin") });

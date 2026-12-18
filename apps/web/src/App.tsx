@@ -6,6 +6,7 @@ import { useAuth, type SessionSource, type SignInMethods } from "./auth/auth";
 import type { ReturnError } from "./auth/return-error";
 import { canOrganize, isAdmin } from "./auth/roles";
 import { isSuspended, type BanStore } from "./bans/bans";
+import { BLOG_NAME, BLOG_PATH, type BlogStore } from "./blog/blog";
 import { UNSUBSCRIBE_PATH, type CalendarStore } from "./calendar/calendar";
 import type { LeagueStore } from "./leagues/leagues";
 import type { CameBackStore } from "./came-back/came-back";
@@ -28,6 +29,7 @@ import { needsProfile, type ProfileStore } from "./profile/profile";
 import { ROSTER_PATH, type RosterStore } from "./roster/roster";
 import { RequireMember, RequireName, RequireRole, RequireSession, RequireSignedOut } from "./routes/guards";
 import { About } from "./routes/About";
+import { Blog, BlogPost } from "./routes/Blog";
 import { Home } from "./routes/Home";
 import { HowItWorks } from "./routes/HowItWorks";
 import { Landing } from "./routes/Landing";
@@ -95,7 +97,7 @@ function Who({ name }: { name: string }) {
 }
 
 // Sign out is not here: it is at the foot of the profile, which the circle opens.
-function Header({ notOnList }: { notOnList: boolean }) {
+function Header({ notOnList, hasBlog }: { notOnList: boolean; hasBlog: boolean }) {
   const { state } = useAuth();
   const { pathname } = useLocation();
   const session = state.status === "signed-in" ? state.session : null;
@@ -149,6 +151,13 @@ function Header({ notOnList }: { notOnList: boolean }) {
             <Icon name="history" />
             Past meetups
           </NavLink>
+          {/* The club's posts, when it has written any: for every role, and last of the player's own links. */}
+          {hasBlog && (
+            <NavLink to={BLOG_PATH}>
+              <Icon name="blog" />
+              {BLOG_NAME}
+            </NavLink>
+          )}
           {canOrganize(session.roles) && (
             <>
               {/* The menu's heading over the same links (menu/menu.ts). For the eye: the links say what they are. */}
@@ -173,11 +182,13 @@ function Header({ notOnList }: { notOnList: boolean }) {
         </nav>
       )}
       {/* On a phone the same destinations are behind one button, in a sheet. */}
-      {session && !settingUp && <Menu name={name} roles={session.roles} notOnList={notOnList} />}
+      {session && !settingUp && <Menu name={name} roles={session.roles} notOnList={notOnList} hasBlog={hasBlog} />}
       {/* Signed out, the way in is where a signed-in player's links are. Signing up is the
           same steps as signing in, so one link says both. Not on the sign-in screen itself. */}
       {state.status === "signed-out" && pathname !== "/sign-in" && (
         <nav aria-label="Main" className="nav">
+          {/* The blog is a visitor's to read, so its link is here too when the club has one. */}
+          {hasBlog && <NavLink to={BLOG_PATH}>{BLOG_NAME}</NavLink>}
           <NavLink to="/sign-in">Sign in / Sign up</NavLink>
         </nav>
       )}
@@ -187,7 +198,7 @@ function Header({ notOnList }: { notOnList: boolean }) {
 
 // Every screen is shown inside this. usePage gives each one its title in the browser and, after a
 // link is followed, puts the keyboard and a screen reader on its heading: no screen does that itself.
-function Layout({ events }: { events: EventStore | null }) {
+function Layout({ events, hasBlog }: { events: EventStore | null; hasBlog: boolean }) {
   const main = useRef<HTMLElement>(null);
   const skipToPage = usePage(main);
   // On paper there is nothing to tap, so what a page folds away is printed open.
@@ -213,7 +224,7 @@ function Layout({ events }: { events: EventStore | null }) {
       <a className="skip-link" href="#main" onClick={skipToPage}>
         Skip to the main content
       </a>
-      <Header notOnList={asking} />
+      <Header notOnList={asking} hasBlog={hasBlog} />
       {strip && <NotOnListStrip night={night} ask={ask} />}
       <main className="shell" id="main" ref={main} tabIndex={-1}>
         <RecheckList.Provider value={recheck}>
@@ -267,6 +278,8 @@ interface BackendProps {
   leagues?: LeagueStore | null;
   /** Everyone in the club, by name. Left out in a build with no backend. */
   roster?: RosterStore | null;
+  /** The blog's posts, or null for a club that has written none: then no link leads to a blog and it has no page. */
+  blog?: BlogStore | null;
 }
 
 function AppRoutes({
@@ -283,10 +296,11 @@ function AppRoutes({
   calendar = null,
   leagues = null,
   roster = null,
+  blog = null,
 }: BackendProps) {
   return (
     <Routes>
-      <Route element={<Layout events={events} />}>
+      <Route element={<Layout events={events} hasBlog={blog !== null} />}>
         {/* Readable signed in or out: it is the privacy link on Google's consent screen. */}
         <Route path="privacy" element={<Privacy />} />
         {/* How we play, and the terms of use: readable signed in or out, like the privacy page. */}
@@ -296,6 +310,9 @@ function AppRoutes({
         <Route path={HOW_PATH.slice(1)} element={<HowItWorks />} />
         <Route path={ABOUT_PATH.slice(1)} element={<About />} />
         {/* Questions people ask: for a first-timer, so readable before they have an account. */}
+        {/* The blog: the club's posts, readable signed in or out. A club with no posts has no such page. */}
+        {blog && <Route path={BLOG_PATH.slice(1)} element={<Blog blog={blog} />} />}
+        {blog && <Route path={`${BLOG_PATH.slice(1)}/:slug`} element={<BlogPost blog={blog} />} />}
         <Route path={FAQ_PATH.slice(1)} element={<Faq />} />
         {/* Where a calendar email's "Stop calendar emails" lands: signed in or out, the link's secret says whose. */}
         <Route path={UNSUBSCRIBE_PATH.slice(1)} element={<Unsubscribe calendar={calendar} />} />
@@ -304,7 +321,7 @@ function AppRoutes({
         </Route>
         {/* Signed out, "/" is the club's homepage, with the next nights on it; but a sign-in
             link that came back with an error goes to sign in, which says what went wrong. */}
-        <Route element={<RequireSession profiles={profiles} front={returnError ? null : <Landing events={events} />} />}>
+        <Route element={<RequireSession profiles={profiles} front={returnError ? null : <Landing events={events} blog={blog} />} />}>
           <Route path="me" element={<Me profiles={profiles} calendar={calendar} />} />
           <Route element={<RequireName />}>
             <Route index element={<Home events={events} feedback={feedback} leagues={leagues} />} />

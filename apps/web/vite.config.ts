@@ -2,12 +2,15 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import { blogPosts } from "./scripts/posts.ts";
 import { clubTheme } from "./scripts/theme.ts";
 
 // Builds to static files in apps/web/dist, which is what Cloudflare Pages serves.
 export default defineConfig({
   plugins: [
     react(),
+    // A blog post's Markdown file, in club/posts, becomes a module holding the post.
+    blogPosts(),
     // The design tokens as CSS, the page's title and status bar colour, and the mark and icons:
     // a club's own from club/theme when the checkout has one, the core's plain ones when not.
     clubTheme(fileURLToPath(new URL("./src/tokens.css", import.meta.url))),
