@@ -1,0 +1,41 @@
+# Tells a repository that follows this one that main has moved, so it can pull at once instead
+# of asking on a schedule. A club that keeps its own files in a private clone of this repository
+# has a workflow there that merges this repository's main; this starts that workflow.
+#
+# It does nothing unless the repository variable FOLLOWER_REPO is set, so a copy with no follower
+# is not troubled by it. With it set:
+#   - FOLLOWER_REPO (variable): the follower, as owner/name.
+#   - FOLLOWER_WORKFLOW (variable, optional): the file name of the workflow to start there.
+#     Defaults to pull-core.yml. It must have a `workflow_dispatch` trigger.
+#   - FOLLOWER_TOKEN (secret): a fine-grained personal access token limited to the follower
+#     repository, with the one permission "Actions: read and write". It can start workflows there
+#     and can neither read nor change its code.
+#
+# It runs only on a push to main, never on a pull request, so a fork's pull request cannot reach
+# the token. A failure here changes nothing: the follower can still pull by hand.
+name: Tell a follower
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  tell:
+    name: Start the follower's pull
+    if: vars.FOLLOWER_REPO != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the workflow
+        env:
+          GH_TOKEN: ${{ secrets.FOLLOWER_TOKEN }}
+          FOLLOWER_REPO: ${{ vars.FOLLOWER_REPO }}
+          FOLLOWER_WORKFLOW: ${{ vars.FOLLOWER_WORKFLOW || 'pull-core.yml' }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::FOLLOWER_REPO is set but the secret FOLLOWER_TOKEN is not."
+            exit 1
+          fi
+          gh api -X POST "repos/$FOLLOWER_REPO/actions/workflows/$FOLLOWER_WORKFLOW/dispatches" -f ref=main

@@ -136,6 +136,7 @@ The optional pieces each have their steps in the runbook, in the order that lock
 | `backup.yml` | Every Monday and before every deploy: an encrypted dump, restored once on the runner to prove it opens |
 | `keepalive.yml` | A daily request, so a free Supabase project isn't paused for being idle |
 | `preview.yml` | A demo build of every pull request on Cloudflare Pages. It never talks to your real project |
+| `tell-follower.yml` | Nothing, unless you keep your club's files in a second repository that pulls from this one: then it starts that repository's pull on every merge. The file's header says what to set |
 
 A failed deploy, backup or keepalive opens an issue in your repository. The jobs an admin does by hand, such as removing a player who asks or restoring a backup, are in [the runbook](runbook.md).
 
