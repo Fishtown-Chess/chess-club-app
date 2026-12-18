@@ -94,6 +94,25 @@ export interface PeopleAnswer {
   changed: boolean;
 }
 
+/**
+ * What `leagues` answers for a season: the season, and whether it was written.
+ * `changed` is false when the database gave the caller no such season to change.
+ */
+export interface SeasonAnswer {
+  seasonId: string;
+  changed: boolean;
+}
+
+/**
+ * What `leagues` answers for a league: the league as saved, with the slug the
+ * database gave it. `changed` is false and `league` null when the database gave the caller no such
+ * league to change, and then nothing was written, its list of organizers included.
+ */
+export interface LeagueAnswer {
+  changed: boolean;
+  league: { id: string; name: string; slug: string; place: string | null; description: string | null } | null;
+}
+
 /** What `send-emails` answers: how one send went. `noKey` when there is no Resend key, and everything stays queued. */
 export interface SendEmailsAnswer {
   sent: number;
