@@ -997,6 +997,9 @@ isOneToOne: false
 "day_in_words":
 { Args: { "p_day": string }; Returns: string
                            },
+"delete_draft_as":
+{ Args: { "p_actor": string,"p_event": string }; Returns: Json
+                           },
 "email_is_queued":
 { Args: { "o": Omit<Database["public"]['Tables']["email_outbox"]['Row'], Database["public"]['Tables']["email_outbox"]['ComputedFields']> }; Returns: boolean
                            },
@@ -1288,6 +1291,12 @@ isOneToOne: false
                            },
 "runs_night":
 { Args: { "p_event": string }; Returns: boolean
+                           },
+"save_league_as":
+{ Args: { "p_actor": string,"p_description": string,"p_league": string,"p_name": string,"p_organizers": (string)[],"p_place": string }; Returns: Json
+                           },
+"save_season_as":
+{ Args: { "p_actor": string,"p_ends_on": string,"p_format": Database["public"]['Enums']["event_format"],"p_league": string,"p_name": string,"p_season": string,"p_starts_on": string }; Returns: Json
                            },
 "season_takes_signups":
 { Args: { "p_season": string }; Returns: boolean

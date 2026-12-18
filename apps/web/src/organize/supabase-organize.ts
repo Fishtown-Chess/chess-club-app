@@ -14,7 +14,7 @@ import { NameTakenError } from "../profile/profile";
 import { NIGHT_COLUMNS, settingsObject, toNight, type NightRow } from "../events/night-row";
 import { PairedOnError, StaleError, type Member, type NightFields, type OrganizerNight, type OrganizerStore, type SeasonFields } from "./organize";
 import { latestSettled, type SettledAuditRow } from "./settled";
-import type { CasualNightAnswer, SaveNightAnswer, SettleResultAnswer } from "@fscc/rules";
+import type { CasualNightAnswer, SaveNightAnswer, SeasonAnswer, SettleResultAnswer } from "@fscc/rules";
 import { sendEmailsDue } from "../functions/emails-due";
 import { DatabaseRefusal, writeThrough } from "../functions/write-through";
 
@@ -85,6 +85,18 @@ const settle = (client: Client, body: Record<string, unknown>) => writeThrough<S
 
 /** save-night, as the organizer: it sends the calendar emails the write queued. */
 const saveNight = (client: Client, body: Record<string, unknown>) => writeThrough<SaveNightAnswer>(client, "save-night", body);
+/** The leagues function, for a season: written as the organizer, who the database then judges. */
+const saveSeason = (client: Client, body: Record<string, unknown>) => writeThrough<SeasonAnswer>(client, "leagues", { action: "season", ...body });
+
+/** A season's form as the leagues function reads it. The league and the format are left out when the form had none. */
+const seasonBody = (fields: SeasonFields) => ({
+  name: fields.name,
+  ...(fields.leagueId ? { leagueId: fields.leagueId } : {}),
+  startsOn: fields.startsOn,
+  endsOn: fields.endsOn,
+  ...(fields.format ? { format: fields.format } : {}),
+});
+
 /** Game ids a request filters on at once, to keep its address short: 30 boards and 5 rounds is 150. */
 const IDS_AT_ONCE = 50;
 
@@ -147,8 +159,9 @@ export function supabaseOrganize(client: Client): OrganizerStore {
     },
 
     async deleteDraft(id) {
-      // The policy lets organizers delete drafts only; the filter makes a night opened meanwhile a refusal.
-      stillAsSeen(await client.from("events").delete().eq("id", id).eq("status", "draft").select("id"));
+      // Through save-night. The database deletes a draft only, so a night
+      // opened meanwhile is left, and that is said as the screen being out of date.
+      stillAsSeenThrough(await saveNight(client, { eventId: id, deleteDraft: true }));
     },
 
     async setNightStatus(id, status) {
@@ -159,38 +172,18 @@ export function supabaseOrganize(client: Client): OrganizerStore {
     },
 
     async createSeason(fields) {
-      const inserted = await client
-        .from("seasons")
-        .insert({
-          name: fields.name,
-          ...leagueOf(fields),
-          starts_on: fields.startsOn,
-          ends_on: fields.endsOn,
-          ...(fields.format ? { format: fields.format } : {}),
-        })
-        .select("id")
-        .single();
-      if (inserted.error) throw inserted.error;
-      return inserted.data.id;
+      // Through the leagues function. A league or a format left out is the database's to choose:
+      // the only league, and Swiss.
+      const made = await saveSeason(client, seasonBody(fields));
+      return made.seasonId;
     },
 
     async updateSeason(id, fields: SeasonFields) {
-      // An update the policies do not allow is no error to PostgREST: it just changes no rows. A season
-      // has no state to race on, so that is the policies saying no, most likely to an organizer an
-      // admin has made a player again: said as a guarded write is, so the form asks about the role.
-      stillAsSeen(
-        await client
-          .from("seasons")
-          .update({
-            name: fields.name,
-            ...leagueOf(fields),
-            starts_on: fields.startsOn,
-            ends_on: fields.endsOn,
-            ...(fields.format ? { format: fields.format } : {}),
-          })
-          .eq("id", id)
-          .select("id"),
-      );
+      // A change the policies do not allow changes no row, which the function answers as nothing
+      // changed. A season has no state to race on, so that is the policies saying no, most likely to
+      // an organizer an admin has made a player again: said as a guarded write is, so the form asks
+      // about the role.
+      stillAsSeenThrough(await saveSeason(client, { seasonId: id, ...seasonBody(fields) }));
     },
 
     async findMembers(query) {
