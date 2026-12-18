@@ -178,7 +178,16 @@ test("the header is one short row on a phone and a sidebar on a laptop, even for
   menu = await openMenu(page);
   await expect(who).toHaveAttribute("aria-current", "page");
   await expect(who.locator(".who-circle")).toHaveCSS("border-top-width", "2px");
-  await expect(who.locator(".who-circle")).toHaveCSS("border-top-color", "rgb(242, 212, 166)");
+  // The ring is the text colour, whatever the club's theme makes that.
+  const ring = await who.locator(".who-circle").evaluate((circle) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--text)";
+    circle.appendChild(probe);
+    const text = getComputedStyle(probe).color;
+    probe.remove();
+    return { border: getComputedStyle(circle).borderTopColor, text };
+  });
+  expect(ring.border).toBe(ring.text);
   await expect(row("Meetup")).not.toHaveAttribute("aria-current", "page");
   // The admin's one tool is a row of its own: no Admin page in between.
   await row("People and roles").click();
