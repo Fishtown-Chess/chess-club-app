@@ -1052,7 +1052,7 @@ test("everyone's rating moved after each game, as their profile shows", async ()
     // By days: today, on the club's clock, is the night's day, so it has them; yesterday does not.
     await list.getByRole("button", { name: "Show all games" }).click();
     await seeTheNight();
-    // Exact: the night's own region is labelled with its name, whose random stamp can contain "to".
+    // Exact: the night's own region is labelled with its name, whose stamp, made from the clock, can contain "to".
     await list.getByLabel("From", { exact: true }).fill(today);
     await list.getByLabel("To", { exact: true }).fill(today);
     await expect(page).toHaveURL(new RegExp(`[?&]from=${today}&to=${today}$`));
