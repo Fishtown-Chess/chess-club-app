@@ -2627,6 +2627,24 @@ describe("the demo's social meetup that keeps finding games", () => {
     await expect(on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: null })).rejects.toMatchObject({ code: "FSK03" });
   });
 
+  it("keeps every game of the evening once the meetup closes, as the database reads it", async () => {
+    const on = await started(2);
+    const start = await on.load();
+    // A game ends, and its board goes to the two who were next in line.
+    on.demo.aGameEnds();
+    const after = await on.load();
+    const evening = new Set([...start.rounds[0]!.boards, ...after.rounds[0]!.boards].map((board) => board.gameId));
+    expect(evening.size).toBe(3);
+    on.demo.signInAs("organizer");
+    await on.organize!.closeCasualNight!(DEMO_NIGHT_ID);
+    const boards = (await on.load()).rounds[0]!.boards;
+    expect(new Set(boards.map((board) => board.gameId))).toEqual(evening);
+    // By board, then in the order made, each with when it was made.
+    const order = boards.map((board) => [board.board, board.pairedAt] as const);
+    expect(order).toEqual([...order].sort(([a, at], [b, bt]) => a - b || at!.localeCompare(bt!)));
+    expect(boards.every((board) => typeof board.pairedAt === "string")).toBe(true);
+  });
+
   it("keeps the room across a reload of the tab", async () => {
     const on = await started(12);
     const mine = gameOf(await on.load(), ME)!;

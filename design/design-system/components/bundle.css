@@ -1009,6 +1009,17 @@ p[tabindex="-1"]:focus {
   border-bottom: 1px solid var(--hairline);
 }
 
+/* A long list of who played whom shows its first ten games. The rest carry
+   `hidden`, which the grid above would undo. A printed sheet has them all (see the print rules). */
+.board[hidden] {
+  display: none;
+}
+
+/* "Show all 64 games": the last row's rule is already above it. */
+.boards .people-more {
+  border-top: 0;
+}
+
 .board-number {
   font: var(--type-title);
   color: var(--text-muted);
@@ -4382,6 +4393,11 @@ body:has(.big-screen) #root {
   grid-template-columns: calc(var(--type) * 1.5) minmax(0, 1fr) minmax(0, 1fr) calc(var(--u) * 12);
 }
 
+/* A social meetup's first games have no result. */
+.big-board.big-board-social {
+  grid-template-columns: calc(var(--type) * 1.5) minmax(0, 1fr) minmax(0, 1fr);
+}
+
 /* The boards' headings sit where the standings' title does, so the two lists start level. */
 .big-board.big-title {
   align-items: start;
@@ -4606,6 +4622,103 @@ body:has(.big-screen) #root {
   font-size: calc(var(--type) * 0.8);
 }
 
+/* A social meetup's boards: the organizer's map, read from across the room, with
+   the names of who plays and who waits. One page, whatever the count: fitTiles() in
+   src/events/big-screen.ts sets the grid. Colours as on the organizer's map, so only a wait of five
+   minutes or more is red. */
+.big-room {
+  height: 100%;
+}
+
+/* The type follows the columns, which are never fewer than the rows, so two names and the room
+   for one of them to take two lines fit every tile up to five rows of five.
+   shortcut: past 25 boards the names get small and a long one is cut short; a second page if the
+   club ever puts out more. */
+.big-tiles {
+  --type: min(calc(var(--u) * 2.8), calc(var(--u) * 7.5 / var(--columns)));
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: calc(var(--u) * 1);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.big-tile {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--type) * 0.5);
+  min-width: 0;
+  min-height: 0;
+  padding: calc(var(--u) * 0.6) calc(var(--type) * 0.6);
+  overflow: hidden;
+  border: calc(var(--u) * 0.2) solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--ground-raised);
+  color: var(--text-muted);
+  font-size: var(--type);
+  line-height: 1.3;
+}
+
+/* Two digits about the height of the two lines beside them, in the sans, as the boards list sets
+   them. The width of two, so the names in a column of tiles start level. */
+.big-tile-board {
+  flex: none;
+  min-width: calc(var(--type) * 2.7);
+  font-size: calc(var(--type) * 2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.big-tile-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* "wants a game", "waiting 6 min", "Sit down": set as the boards list's "waiting" is. */
+.big-tile-sub {
+  font: 500 calc(var(--type) * 0.8) / 1.3 var(--font-mono);
+}
+
+.big-tile-waiting,
+.big-tile-long,
+.big-tile-in-use {
+  background: var(--ground);
+  color: var(--text);
+}
+
+.big-tile-waiting {
+  border-color: var(--edge);
+}
+
+.big-tile-waiting .big-tile-sub {
+  color: var(--text-muted);
+}
+
+.big-tile-long {
+  border-color: var(--red);
+}
+
+.big-tile-long .big-tile-sub {
+  color: var(--red-text);
+}
+
+.big-tile-free {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--ground);
+}
+
+.big-tile-in-use {
+  border-style: dashed;
+  border-color: var(--edge);
+  color: var(--text-muted);
+}
+
 /* A few words in place of a night: setting up, signed out, no such night. */
 .big-message {
   grid-row: 1 / 4;
@@ -4768,6 +4881,21 @@ body:has(.big-screen) #root {
 
   .big-quad-table > li,
   .big-quad-board {
+    min-height: calc(var(--u) * 4.4);
+  }
+
+  .big-room {
+    height: auto;
+  }
+
+  .big-tiles {
+    --type: calc(var(--u) * 1.7);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    height: auto;
+  }
+
+  .big-tile {
     min-height: calc(var(--u) * 4.4);
   }
 
@@ -5063,10 +5191,14 @@ body:has(.big-screen) #root {
     display: none;
   }
 
-  /* A sheet of paper has no "Show all 27" to tap, so it has every name. One class
-     more than the rule that hides them, which comes later in the file. */
+  /* A sheet of paper has no "Show all 27" to tap, so it has every name, and every
+     game of who played whom. One class more than the rule that hides them. */
   .people ul li[hidden] {
     display: flex;
+  }
+
+  .boards li.board[hidden] {
+    display: grid;
   }
 
   .board.mine {

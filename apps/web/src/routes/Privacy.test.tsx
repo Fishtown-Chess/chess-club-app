@@ -140,6 +140,30 @@ describe("what we keep about you", () => {
     );
   });
 
+  // The tables casual_waits, casual_boards_in_use and casual_taps.
+  it("says what a social meetup that finds games keeps, who sees it, and what leaving does", () => {
+    show("signed-out");
+    expect(screen.getByText(/^Your games: who you played/)).toHaveTextContent(
+      "On a social meetup, only who you played, at which board and when: no result.",
+    );
+    const kept = screen.getByText(/^At a social meetup where the app finds games: each time you looked for one/);
+    expect(kept).toHaveTextContent("the board you waited at, and when and why the wait ended.");
+    expect(kept).toHaveTextContent("A board you marked in use, until the meetup closes.");
+    expect(kept).toHaveTextContent("yours or an organizer's, with who made it, when and what it changed.");
+    // Kept after the close, to count no-shows and organizers' taps.
+    expect(kept).toHaveTextContent("A tap is kept so it can be taken back, and after the meetup closes to count the no-shows and the organizers' taps.");
+    // Read as check-ins are, past meetups' too: the policy has no end to it.
+    const seen = screen.getByText(/^At a social meetup where the app finds games, each wait/);
+    expect(seen).toHaveTextContent(
+      "each wait, with its board and when and why it ended, is seen by players who have been to a meetup, as who checked in is, past meetups' too.",
+    );
+    expect(seen).toHaveTextContent("So is a board marked in use, and who marked it, until the meetup closes.");
+    expect(seen).toHaveTextContent("The big screen in the room shows who is waiting, by name. Nobody can read the taps in the app.");
+    const leaving = screen.getByText(/^Your waits and your taps at a social meetup go with your account/);
+    expect(leaving).toHaveTextContent("A tap someone else made that moved you forgets what it changed");
+    expect(leaving).toHaveTextContent("A board you marked in use stays marked, without your name, until the meetup closes.");
+  });
+
   it("gives how long the services keep their own logs", () => {
     show("signed-out");
     const line = screen.getByText(/The services that run the app keep their own short-lived logs/);

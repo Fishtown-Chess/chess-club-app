@@ -1,6 +1,6 @@
 // The organizer's map at a social meetup that keeps finding games.
 import type { Attendee, Board, BoardPlayer, Night, Tonight } from "../../events/events";
-import { canSitWith, doneOf, needsYou, needWords, notInAGame, placeOf, tapLine, tilesOf, tileWords } from "./room-map";
+import { canSitWith, doneOf, needsYou, needWords, notInAGame, placeOf, screenLines, tapLine, tilesOf, tileWords } from "./room-map";
 
 const NOW = new Date("2027-01-17T22:00:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -102,6 +102,20 @@ describe("tileWords", () => {
     });
     const game2 = { board: 2, kind: "playing", gameId: "game-2", white: { userId: "u-kofi", name: "Kofi Mensah" }, black: { userId: "u-lena", name: "Lena Wolf" } } as const;
     expect(tileWords({ ...game2, minutes: null }).line).toBe("Kofi Mensah and Lena Wolf, playing.");
+  });
+});
+
+describe("screenLines", () => {
+  // The big screen's two lines under each board's number, from across the room.
+  it("names who plays and who waits, says a wait of 5 minutes or more in words, and asks people to sit at a free board", () => {
+    expect(tilesOf(room(), NOW).map(screenLines)).toEqual([
+      ["Pia Lund", "wants a game"],
+      ["Kofi Mensah", "Lena Wolf"],
+      ["Maya Lin", "waiting 6 min"],
+      ["In use", ""],
+      ["Jo Barnes", "Gus Fenn"],
+      ["Free", "Sit down"],
+    ]);
   });
 });
 

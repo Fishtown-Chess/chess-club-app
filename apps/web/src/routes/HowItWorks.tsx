@@ -14,13 +14,15 @@ const COMPETITIVE_STEPS = [
   "Go home with season points, a club rating that moved one way or the other, and possibly bragging rights with friends and family.",
 ];
 
-/** A casual night: one game set to start, then whoever's free. */
+/** A casual night: one game set to start, then whoever's free, or whoever the app finds. */
 const CASUAL_STEPS = [
   "Sign up here.",
   "Show up and check in on your phone.",
   "Your first game is set for you, just so everyone starts somewhere. Call it home base.",
   "After that, play whoever's free, at whichever board opens up.",
+  "Nobody free? Tap Find me a game. The app sends you to someone who's waiting, or gives you a board to wait at, or a place in line for the next one free.",
   "Ideally the winner stays at the board. Then again, a rematch is always motivating.",
+  "Heading home? Tap I'm leaving, so the app stops finding you games.",
   "Nothing is rated. Your rating gets the night off.",
 ];
 

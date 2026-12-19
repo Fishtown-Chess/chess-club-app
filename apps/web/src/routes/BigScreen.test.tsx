@@ -760,6 +760,71 @@ describe("the big screen's controls", () => {
   });
 });
 
+describe("a social meetup that keeps finding games on the big screen", () => {
+  const social: Night = { ...night, name: "Social Sunday", format: "casual", rounds: null, boards: 5 };
+  const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+  /** Ana and Ben play at 1, Cal and Dee at 2, Eve has waited six minutes at 3, 4 is in use without the app, and 5 is free. */
+  const roomOn: Tonight = {
+    night: social,
+    attendees: everyone.map((who) => here(who)),
+    rounds: [{ number: 1, pairing: "casual", boards: [board(1, ana, ben, { pairedAt: ago(20) }), board(2, cal, dee, { pairedAt: ago(3) })] }],
+    final: null,
+    looking: [{ userId: eve.userId, board: 3, since: ago(6) }],
+    inUse: [4],
+  };
+
+  it("shows the map of the boards, with who plays and who waits, and how to get a game", async () => {
+    show(showing(roomOn));
+    await settle();
+    expect(screen.getByRole("heading", { name: "Social Sunday" })).toBeInTheDocument();
+    expect(screen.getByText("Want a game? Sit at a free board, or tap Find me a game on your phone.")).toHaveAttribute("role", "status");
+    expect(screen.getByText("2 games on")).toBeInTheDocument();
+    expect(screen.getByText("1 waiting")).toBeInTheDocument();
+    const tiles = listed("Boards");
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      "Board 1Ana SilvaBen Okafor",
+      "Board 2Cal ReyesDee Marsh",
+      "Board 3Eve Quinnwaiting 6 min",
+      "Board 4In use",
+      "Board 5FreeSit down",
+    ]);
+    // Five minutes and more is red on the map, and says so in words.
+    expect(tiles[2]).toHaveClass("big-tile-long");
+    expect(tiles.map((tile) => tile.className.replace("big-tile ", ""))).toEqual(["big-tile-playing", "big-tile-playing", "big-tile-long", "big-tile-in-use", "big-tile-free"]);
+    // Nothing a league meetup's screen says.
+    expect(document.body).not.toHaveTextContent(/Standings|Round 1|result/);
+  });
+
+  it("says a shorter wait is someone who wants a game", async () => {
+    show(showing({ ...roomOn, looking: [{ userId: eve.userId, board: 3, since: ago(2) }] }));
+    await settle();
+    expect(listed("Boards")[2]).toHaveTextContent("Board 3Eve Quinnwants a game");
+    expect(listed("Boards")[2]).toHaveClass("big-tile-waiting");
+  });
+
+  it("lists the first games of one with no board count, with no round, result or table", async () => {
+    show(showing({ night: { ...social, boards: null }, attendees: roomOn.attendees, rounds: roomOn.rounds, final: null }));
+    await settle();
+    expect(screen.getByText("After your first game, play whoever's free, at whichever board opens up.")).toHaveAttribute("role", "status");
+    expect(screen.getByText("Under way")).toBeInTheDocument();
+    const first = screen.getByRole("table", { name: "Where everyone starts" });
+    expect(within(first).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual(["1Ana SilvaBen Okafor", "2Cal ReyesDee Marsh"]);
+    expect(within(first).queryByRole("columnheader", { name: "Result" })).toBeNull();
+    // Three columns, so the names keep the room a result would have had.
+    for (const row of within(first).getAllByRole("row")) expect(row).toHaveClass("big-board-social");
+    expect(document.body).not.toHaveTextContent(/Standings|Round 1|result|finished|Still playing/i);
+  });
+
+  it("says it is over once it closes, and shows no table", async () => {
+    show(showing({ ...roomOn, night: { ...social, status: "closed" }, final: [] }));
+    await settle();
+    expect(screen.getByText("This meetup is over. Who played whom is on the meetup's page in the app.")).toHaveAttribute("role", "status");
+    expect(screen.getByText("Over")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Boards" })).toBeNull();
+    expect(document.body).not.toHaveTextContent(/Final table|players/);
+  });
+});
+
 describe("the big screen on a Ladder night", () => {
   const ladderNight: Night = { ...night, name: "Ladder night 2", format: "ladder", rounds: null };
   const fay = player("Fay Lund", 900);

@@ -1,6 +1,6 @@
 // What a night looks like in tables: a round's boards, and the night's standings. The
 // Tonight screen shows them while the night is played, and the past night's page once it is over.
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   formatPoints,
   isRequestedBye,
@@ -27,6 +27,7 @@ import {
 } from "../events/events";
 import { closedQuads, nightNameOf, quadBoards, QUAD_MOVE_WORDS, yourQuadFinish, type ClosedQuad } from "../ladder/ladder";
 import { PlayerLink } from "../lib/PlayerLink";
+import { WORTH_HIDING } from "./TonightParts";
 import { changedLines } from "./your-game";
 import { HowThisTableWorks, YourPlace } from "./YourPlace";
 
@@ -37,7 +38,9 @@ import { HowThisTableWorks, YourPlace } from "./YourPlace";
  * own board the tag is red, the only red word on the list. A dispute from before reports were final at once is
  * labelled "Disputed" in place of the score, so it has no tag.
  */
-function ResultCell({ board }: { board: Board }) {
+function ResultCell({ board, played }: { board: Board; played: boolean }) {
+  // A casual night's game has no result: once the night is over the row says only that the two played.
+  if (played) return <span className="board-result">played</span>;
   const note = board.status === "flagged" ? null : resultNote(board);
   const settled = board.black !== null && board.status === "final" && note === null;
   return (
@@ -135,6 +138,12 @@ function Side({ player, colour, me }: { player: BoardPlayer; colour: "White" | "
  *
  * `over`: an earlier round, or a closed night's. Nothing on it is live or waiting on the player, so
  * their board keeps its marking with an edge of paper, not red (rule 2).
+ *
+ * `played`: a closed casual night's list of who played whom. Each row reads "Ann played Ben".
+ *
+ * `first`: a long list shows that many games, and every game of the player's own, with a quiet
+ * "Show all 64 games" under them, as the lists of names do. The rest are in the
+ * page all along, hidden.
  */
 export function Boards({
   round,
@@ -142,6 +151,8 @@ export function Boards({
   me,
   title,
   over = false,
+  played = false,
+  first,
   timeOddsOf,
 }: {
   round: Round;
@@ -150,27 +161,36 @@ export function Boards({
   me: string;
   title: string;
   over?: boolean;
+  played?: boolean;
+  /** How many games a long list shows until it is asked for the rest. Left out: every game. */
+  first?: number;
   /**
    * The night, on the organizer's list alone: a board the app suggests time odds for is marked
    * "Time odds?" until it has a result. The players' list has no mark; their cards say it.
    */
   timeOddsOf?: Pick<Night, "format" | "timeControl">;
 }) {
+  const [all, setAll] = useState(false);
+  const id = useId();
   const waiting = round.boards.some((board) => resultNote(board) !== null);
+  const isMine = (board: Board) => board.white.userId === me || board.black?.userId === me;
+  const folds = (board: Board, at: number) => first !== undefined && at >= first && !isMine(board);
+  const long = round.boards.filter(folds).length >= WORTH_HIDING;
   return (
     <section className="boards" aria-label={title}>
-      <ol>
-        {round.boards.map((board) => {
-          const mine = board.white.userId === me || board.black?.userId === me;
+      <ol id={id}>
+        {round.boards.map((board, at) => {
+          const mine = isMine(board);
           return (
             // The spaces between the parts are for anything that reads the row as text; a grid
-            // lays out none of them.
-            <li key={board.board} className={mine ? (over ? "board mine over" : "board mine") : "board"}>
+            // lays out none of them. Keyed by the game: at a meetup that kept finding games a
+            // board has one game after another.
+            <li key={board.gameId} hidden={long && !all && folds(board, at)} className={mine ? (over ? "board mine over" : "board mine") : "board"}>
               <span className="board-number">
                 <span className="visually-hidden">Board </span>
                 {board.board}
               </span>{" "}
-              <Side player={board.white} colour="White" me={me} /> <ResultCell board={board} />{" "}
+              <Side player={board.white} colour="White" me={me} /> <ResultCell board={board} played={played} />{" "}
               {/* For the odd-room bye, "Bye" in the middle says it on the screen; Black's side is left empty. */}
               {board.black ? (
                 <Side player={board.black} colour="Black" me={me} />
@@ -194,6 +214,11 @@ export function Boards({
           );
         })}
       </ol>
+      {long && (
+        <button type="button" className="button button-quiet people-more" aria-expanded={all} aria-controls={id} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${round.boards.length} games`}
+        </button>
+      )}
       {waiting && (
         <p className="small muted board-key">
           <span className="board-key-final">1-0</span> final · <span className="board-key-dimmed">½-½</span> dimmed, still
@@ -684,7 +709,7 @@ const CLOSED_QUAD_KEY =
  * A closed night: that it is over, how the player did, the final table as the database has
  * it, and every round's pairings, folded away. `wide` on a past night's page: on a laptop the
  * table has a column per round and per tiebreak, and the pairings are open, three across. A Ladder
- * night is shown quad by quad instead.
+ * night is shown quad by quad instead, and a casual night as who played whom.
  */
 export function ClosedNight({
   tonight,
@@ -698,9 +723,32 @@ export function ClosedNight({
   /** What the home screen puts under the result and above the tables: the meetups coming up. */
   next?: ReactNode;
 }) {
+  if (tonight.night.format === "casual") return <ClosedCasualNight tonight={tonight} me={me} next={next} />;
   const quads = tonight.night.format === "ladder" ? closedQuads(tonight) : [];
   if (quads.length > 0) return <ClosedLadderNight tonight={tonight} quads={quads} me={me} next={next} />;
   return <ClosedSwissNight tonight={tonight} me={me} wide={wide} next={next} />;
+}
+
+/**
+ * A closed casual night: who played whom, and nothing else. It had no rounds to
+ * name, no results and no table, so nothing here is a league night's. One list, in the phone's column
+ * on a laptop too.
+ */
+function ClosedCasualNight({ tonight, me, next }: { tonight: Tonight; me: string; next: ReactNode }) {
+  const one = tonight.rounds[0];
+  // At a meetup that kept finding games the one round holds every game of the evening, by board:
+  // the list is in the order they were played. Games made together keep board order.
+  const round = one && { ...one, boards: [...one.boards].sort((a, b) => Date.parse(a.pairedAt ?? "") - Date.parse(b.pairedAt ?? "")) };
+  return (
+    <>
+      <p className="notice notice-over" role="status">
+        {round ? "This meetup is over. Here is who played whom." : "This meetup is over."}
+      </p>
+      {next}
+      {round && <h2 className="label">Who played whom</h2>}
+      {round && <Boards round={round} rounds={tonight.rounds} me={me} title="Who played whom" over played first={10} />}
+    </>
+  );
 }
 
 /** A closed night of one table: a Swiss night's. */

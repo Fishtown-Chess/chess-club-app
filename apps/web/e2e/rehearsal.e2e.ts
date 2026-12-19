@@ -5,6 +5,7 @@ import { agreeToTheRulesAndTerms, closeWhosComing, expectDestination, expectSign
 import { requestedByesNight } from "./requested-byes";
 import { sectionsNight } from "./sections-night";
 import { readCard, smallRoomNight } from "./small-room";
+import { socialMeetup } from "./social-meetup";
 
 // A whole Swiss night, played out automatically against the local stack: the rehearsal on
 // real phones, done first by machine, so the bugs between the screens turn up before the night.
@@ -1171,7 +1172,18 @@ sectionsNight(() => ({
   startsAt: clubStart(),
 }));
 
-// After those three, a fourth and shorter night on the same evening, with the first night's people,
+// A social meetup that keeps finding games. Its steps are in social-meetup.ts and
+// run after the sections night's, with the same organizer and four players.
+socialMeetup(() => ({
+  organizer,
+  players: players.slice(0, 4),
+  season: SEASON,
+  stamp: STAMP,
+  today: clubToday(),
+  startsAt: clubStart(),
+}));
+
+// After those four, a fifth and shorter night on the same evening, with the first night's people,
 // for what the organizer's page does when the night moves on under it. It is here,
 // after the other nights have closed, because the home screen shows one night: a file of its own,
 // run beside this one, would take the home screen from the rehearsal's players or lose it to them.

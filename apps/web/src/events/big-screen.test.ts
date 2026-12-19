@@ -4,6 +4,7 @@ import {
   sittingOutLater,
   fitQuads,
   fitRows,
+  fitTiles,
   gamesOf,
   hereBySection,
   pageAt,
@@ -221,6 +222,75 @@ describe("what the big screen says", () => {
         expect(screenNotice(each, screenPhase(each), now).length).toBeLessThanOrEqual(101);
       }
     }
+  });
+});
+
+describe("a social meetup on the big screen", () => {
+  const social: Night = { ...night, name: "Social Sunday", format: "casual", rounds: null, boards: 5 };
+  const games: Round = { number: 1, boards: [board(1, ana, ben), board(2, cal, dee)] };
+  const room = (more: Partial<Tonight> = {}) => tonight([games], { night: social, looking: [], inUse: [], ...more });
+  const say = (shown: Tonight) => {
+    const phase = screenPhase(shown);
+    return { round: screenRound(shown, phase), detail: screenDetail(shown, phase), notice: screenNotice(shown, phase, DURING) };
+  };
+
+  it("is the map of its boards once it has started and while it is open", () => {
+    expect(screenPhase(room())).toEqual({ kind: "room", round: games });
+    expect(screenPhase(tonight([], { night: social }))).toEqual({ kind: "before-round-1" });
+    expect(screenPhase(room({ night: { ...social, status: "closed" } }))).toEqual({ kind: "closed" });
+    // One with no board count pairs once at the start, as before: the old path, to be removed.
+    expect(screenPhase(tonight([games], { night: { ...social, boards: null } }))).toEqual({ kind: "playing", round: games });
+  });
+
+  it("counts the games on and who is waiting, and tells the room how to get a game", () => {
+    const eveWaits = { userId: eve.userId, board: 3, since: "2026-11-20T00:20:00Z" };
+    expect(say(room({ looking: [eveWaits] }))).toEqual({
+      round: "2 games on",
+      detail: "1 waiting",
+      notice: "Want a game? Sit at a free board, or tap Find me a game on your phone.",
+    });
+    expect(say(room({ rounds: [{ number: 1, boards: [board(1, ana, ben)] }] }))).toMatchObject({ round: "1 game on", detail: null });
+  });
+
+  it("names no round before the start and no table after the close", () => {
+    expect(say(tonight([], { night: social }))).toMatchObject({
+      round: "Before the start",
+      notice: "Check-in has closed. Not on the list? Find an organizer. Games show up here when the meetup starts.",
+    });
+    for (const boards of [5, null]) {
+      expect(say(room({ night: { ...social, boards, status: "closed" }, final: [] }))).toEqual({
+        round: "Over",
+        detail: null,
+        notice: "This meetup is over. Who played whom is on the meetup's page in the app.",
+      });
+    }
+  });
+
+  it("names no round, no boards finished and no result to report while one with no board count runs", () => {
+    expect(say(tonight([games], { night: { ...social, boards: null } }))).toEqual({
+      round: "Under way",
+      detail: null,
+      notice: "After your first game, play whoever's free, at whichever board opens up.",
+    });
+  });
+
+  it("keeps its lines short enough for one line of the screen", () => {
+    const old = tonight([games], { night: { ...social, boards: null } });
+    for (const shown of [room(), old, tonight([], { night: social }), room({ night: { ...social, status: "closed" } })]) {
+      for (const now of [at("2026-11-19T22:00:00Z"), at("2026-11-19T23:30:00Z"), DURING]) {
+        expect(screenNotice(shown, screenPhase(shown), now).length).toBeLessThanOrEqual(101);
+      }
+    }
+  });
+});
+
+describe("fitTiles", () => {
+  it("sets the boards in a grid as many across as down, or one more across", () => {
+    expect(fitTiles(25)).toEqual({ columns: 5, rows: 5 });
+    expect(fitTiles(26)).toEqual({ columns: 6, rows: 5 });
+    expect(fitTiles(12)).toEqual({ columns: 4, rows: 3 });
+    expect(fitTiles(1)).toEqual({ columns: 1, rows: 1 });
+    expect(fitTiles(0)).toEqual({ columns: 1, rows: 1 });
   });
 });
 

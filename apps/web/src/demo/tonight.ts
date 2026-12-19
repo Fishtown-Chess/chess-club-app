@@ -152,13 +152,16 @@ export function demoTonight(store: DemoStore) {
   /** Its room once it has started and while it is open; null for any other night. */
   const roomNow = (): CasualRoom | null => (findsGamesNow() && store.state.rounds.length > 0 && !store.state.closedResults ? store.state.room : null);
 
+  /** The room's games as the one round the screens read: by board, then in the order made, as the store reads them. */
+  const roomRound = (games: CasualRoom["games"]): DemoRound => ({
+    number: 1,
+    pairing: "casual",
+    boards: [...games].sort((a, b) => a.board - b.board).map((game) => ({ ...casualBoard({ board: game.board, white: game.white, black: game.black }), roomGame: game.id })),
+  });
+
   /** Keeps the room, and the games that are on as the one round the screens and the organizer's page read. */
   function setRoom(room: CasualRoom) {
-    const boards = room.games
-      .filter((game) => game.endedAt === null)
-      .sort((a, b) => a.board - b.board)
-      .map((game) => ({ ...casualBoard({ board: game.board, white: game.white, black: game.black }), roomGame: game.id }));
-    store.change({ room, rounds: [{ number: 1, pairing: "casual", boards }] }, false);
+    store.change({ room, rounds: [roomRound(room.games.filter((game) => game.endedAt === null))] }, false);
   }
 
   /** Applies one of the room rule's moves. False when the meetup has no room, or the move changed nothing. */
@@ -272,10 +275,15 @@ export function demoTonight(store: DemoStore) {
     return true;
   }
 
-  /** Closing ends every game and every wait (rule 10). The boards as they stood stay on the closed night's page. */
+  /**
+   * Closing ends every game and every wait (rule 10). Every game of the evening stays, for who played
+   * whom, as the database reads a closed meetup.
+   */
   function closeRoomNow() {
     const room = roomNow();
-    if (room) store.change({ room: closeRoom(room, new Date().toISOString()) }, false);
+    if (!room) return;
+    const closed = closeRoom(room, new Date().toISOString());
+    store.change({ room: closed, rounds: [roomRound(closed.games)] }, false);
   }
 
   /**

@@ -7,7 +7,7 @@
 // whichever phone it is made on: the database stamps it (`profiles.confirmed_at`) and never again.
 // A second phone signs in to a profile that is already saved, so it goes straight to the home
 // screen, and an account that existed before this never sees it at all.
-import { clubDate, timeControlText, type Night } from "../events/events";
+import { clubDate, findsGames, timeControlText, type Night } from "../events/events";
 
 /** Where the profile screen sends a new account after its first save. */
 export const FIRST_RUN_PATH = "/welcome";
@@ -66,17 +66,23 @@ export function howItWorks(night: Night | null, now: Date, paired = 0): readonly
   const when = tonight ? "Today" : "The next meetup";
   let length: string;
   if (ahead === null) length = "A club meetup is a few rounds, one game each round.";
+  else if (findsGames(ahead)) length = `${when} is a social meetup: a board to start, then play whoever's free, or let the app find you someone.`;
   else if (ahead.format === "casual") length = `${when} is a casual meetup: one board to start, then play whoever's free.`;
   else if (ahead.format === "ladder") length = `${when} is a Ladder meetup, ${clock(ahead.timeControl)}.`;
   else if (ahead.rounds === null) length = `${when} is a few rounds, ${clock(ahead.timeControl)}.`;
   else length = `${when} is ${plural(ahead.rounds, "round", "rounds")}, ${clock(ahead.timeControl)}.`;
   // With no game left tonight, checking in is for the next night.
   const noneLeft = ahead !== null && ahead.rounds !== null && paired >= ahead.rounds;
-  const lines = [
-    `${length} ${ahead === null ? whichRounds(0, null) : whichRounds(paired, ahead.rounds)}`,
-    `${noneLeft ? "Next time, check in" : "Check in"} when you're here. Each round, the Meetup screen shows your board number and who you're playing.`,
-    "After your game, one of you reports the result in the app.",
-  ];
+  // A casual night has no rounds and no results, and whoever checks in after the
+  // start still gets a board: its lines say that, paired or not.
+  const lines =
+    ahead?.format === "casual"
+      ? [length, "Check in when you're here. The Meetup screen shows your first board and who you're playing.", "Nothing is rated, and there's nothing to report."]
+      : [
+          `${length} ${ahead === null ? whichRounds(0, null) : whichRounds(paired, ahead.rounds)}`,
+          `${noneLeft ? "Next time, check in" : "Check in"} when you're here. Each round, the Meetup screen shows your board number and who you're playing.`,
+          "After your game, one of you reports the result in the app.",
+        ];
   if (ahead?.spaces == null) return lines;
   const spaces = plural(ahead.spaces, "space", "spaces");
   return [...lines, `${when} has ${spaces}. Once they're taken, you can join the waitlist, and the first in line gets a space when someone can't make it.`];

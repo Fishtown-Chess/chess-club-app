@@ -155,7 +155,15 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
             <li>Any round of a meetup you asked to sit out with a bye, but not why.</li>
             <li>
               Your games: who you played, the result, and what you reported about each one, such as a result, a
-              dispute or an opponent who didn&apos;t show. On a casual meetup, only who you started against: no result.
+              dispute or an opponent who didn&apos;t show. On a social meetup, only who you played, at which board and
+              when: no result.
+            </li>
+            <li>
+              At a social meetup where the app finds games: each time you looked for one, the board you waited at, and
+              when and why the wait ended. A board you marked in use, until the meetup closes. And each tap there that
+              changed who plays or waits where, yours or an organizer&apos;s, with who made it, when and what it
+              changed. A tap is kept so it can be taken back, and after the meetup closes to count the no-shows and
+              the organizers&apos; taps.
             </li>
             <li>Your club rating, how it moved after each game, and your place and points at each meetup and in the season.</li>
             <li>Whether you chose to hide your rating from other players.</li>
@@ -223,6 +231,12 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
           <li>
             Who is on a meetup&apos;s waitlist, and in what order, is seen by players who have been to a meetup, as who
             is coming is. So is who signed up for a whole season.
+          </li>
+          <li>
+            At a social meetup where the app finds games, each wait, with its board and when and why it ended, is
+            seen by players who have been to a meetup, as who checked in is, past meetups&apos; too. So is a board
+            marked in use, and who marked it, until the meetup closes. The big screen in the room shows who is
+            waiting, by name. Nobody can read the taps in the app.
           </li>
           <li>
             Your calendar&apos;s address, on your profile, shows the meetups you have a space on, from about three
@@ -388,6 +402,11 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
           <p>
             Notes other players wrote about a game you played stay as they were written. If one names you, tell us what
             it said and an admin will delete the words.
+          </p>
+          <p>
+            Your waits and your taps at a social meetup go with your account. A tap someone else made that moved you
+            forgets what it changed, and keeps only who made it and when. A board you marked in use stays marked,
+            without your name, until the meetup closes.
           </p>
           {/* Supabase's Auth logs last a day on the Free plan. If the project moves to
               Pro, "a day" becomes "a week". Resend keeps sent emails for 30 days on its plans. */}

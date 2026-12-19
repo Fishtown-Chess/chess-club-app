@@ -221,6 +221,9 @@ export function supabaseEvents(client: Client): EventStore {
     // A social meetup that keeps finding games: while it is open the screens need
     // the games that are on and who is looking, not every game of the evening.
     const room = findsGames(night);
+    // Who played whom lists a closed social meetup's games in the order they were made,
+    // so each game's own time is read even when its board count was cleared on the day.
+    const made = room || (night.format === "casual" && !open);
     // A Ladder night's quads and who sits in each, which every member may read.
     const ladder = night.format === "ladder";
     const [sections, members] = await Promise.all([
@@ -324,7 +327,7 @@ export function supabaseEvents(client: Client): EventStore {
       // come back by themselves, is asked on its own, for them alone.
       const away = casualOpen && viewer !== null && !checkins.data.some((row) => row.user_id === viewer);
       const [rows, ended] = await Promise.all([
-        !room
+        !made
           ? casualOpen
             ? client.from("games").select(GAME_COLUMNS).in("round_id", ids).is("finalized_at", null)
             : client.from("games").select(GAME_COLUMNS).in("round_id", ids)
@@ -522,8 +525,9 @@ export function supabaseEvents(client: Client): EventStore {
           status: game.result_status,
           ...(game.section_id && sectionNumber.has(game.section_id) ? { section: sectionNumber.get(game.section_id)! } : {}),
           // When its round was paired: a player's no-show claim opens five minutes on.
-          // At a meetup that keeps finding games, when the game itself was made.
-          ...(room && game.created_at ? { pairedAt: game.created_at } : pairedAtOf.get(roundId) ? { pairedAt: pairedAtOf.get(roundId)! } : {}),
+          // At a meetup that keeps finding games, when the game itself was made, as at
+          // any closed social meetup.
+          ...(made && game.created_at ? { pairedAt: game.created_at } : pairedAtOf.get(roundId) ? { pairedAt: pairedAtOf.get(roundId)! } : {}),
           ...(room && open ? { heldBy: heldBy.get(game.id) ?? null } : {}),
           ...(game.result_submitted_at ? { reportedAt: game.result_submitted_at } : {}),
           reportedBy: reporterOf.get(game.id) ?? null,
