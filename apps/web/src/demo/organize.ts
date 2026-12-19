@@ -1,5 +1,5 @@
 // What an organizer does under /organize, by the same rules as the policies.
-import type { Night } from "../events/events";
+import { RoomTapRefusedError, type Night } from "../events/events";
 import type { Season } from "../events/season";
 import { NameTakenError, sameName } from "../profile/profile";
 import { StaleError, type Member, type NightCounts, type OrganizerNight, type OrganizerStore, type SeenGame } from "../organize/organize";
@@ -36,6 +36,7 @@ function madeNight(id: string, fields: Parameters<OrganizerStore["createNight"]>
     timeControl: { minutes: fields.minutes, increment: fields.increment },
     spaces: fields.spaces,
     spacesGraceMinutes: fields.spacesGraceMinutes,
+    ...(fields.format === "casual" ? { boards: fields.boards } : {}),
     seasonId: fields.format === "casual" ? null : fields.seasonId,
     leagueId,
   };
@@ -181,6 +182,9 @@ export function demoOrganize(
               autoRounds: fields.autoRounds,
               // Accelerated pairings, which the demo pairs its night with.
               accelerated: fields.accelerated,
+              // shortcut: the demo takes a board count only before the start, as its bar does; the database
+              // takes one at any time and settles the room. Upgrade if the demo is to show that.
+              ...(store.state.rounds.length === 0 ? { boards: fields.format === "casual" ? fields.boards : null } : {}),
               // Rating sections, fixed once round 1 is paired, as the database holds them.
               ...demoSplit(store.state.rounds.length === 0 ? (fields.format === "swiss" ? (fields.splitRating ?? null) : null) : (store.state.nightEdits.splitRating ?? null)),
             },
@@ -330,6 +334,27 @@ export function demoOrganize(
       tonight.closeRoomNow();
       // No table: closed with no results, as close_casual_night() writes none.
       store.change({ closedResults: [] }, false);
+      store.nightChanged();
+    },
+    // An organizer's taps at a meetup that keeps finding games, with the same rules code.
+    async roomTap(eventId, tap) {
+      await pause(delayMs);
+      staffOnly();
+      if (eventId !== DEMO_NIGHT_ID) throw new StaleError();
+      const made = tonight.organizerTap(store.viewerId() ?? "", tap, new Date());
+      store.nightChanged();
+      return made;
+    },
+    async takeBackRoomTap(eventId, tapId) {
+      await pause(delayMs);
+      staffOnly();
+      if (eventId !== DEMO_NIGHT_ID) throw new StaleError();
+      try {
+        tonight.takeBackTap(store.viewerId() ?? "", tapId, new Date());
+      } catch (error) {
+        // Too late, or the room moved on: as the database refuses it (FSK03, FSK05).
+        throw error instanceof RoomTapRefusedError && error.code !== "42501" ? new StaleError() : error;
+      }
       store.nightChanged();
     },
     // "Hold": the next round waits for the organizer.

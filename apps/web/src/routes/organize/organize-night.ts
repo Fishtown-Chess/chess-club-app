@@ -4,6 +4,7 @@ import type { NightSectionStatus } from "@fscc/rules";
 import {
   byeRefusedNote,
   ByeRefusedError,
+  findsGames,
   nightInSection,
   pairsBySection,
   resultNote,
@@ -273,6 +274,9 @@ export function phaseOf(night: OrganizerNight, details: Tonight, canClose: boole
   // is a round in play, and the last round is settled once every section has played it.
   const latest = latestRounds(details);
   if (latest.length === 0) return "before-round-1";
+  // A meetup that keeps finding games has no round to wait between: its games come
+  // and go all evening, and the page must not move, or stop taking taps, each time none is on.
+  if (findsGames(details.night)) return "round-in-play";
   const over = latest.every(({ round }) => roundIsOver(round) && round.boards.every((board) => !board.noShowClaim));
   if (!over) return "round-in-play";
   const reached = Math.min(...latest.map(({ round }) => round.number));

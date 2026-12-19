@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { AuthContext, type AuthValue, type Session } from "../../auth/auth";
 import { CheckInKeptError, type Attendee, type Board, type BoardPlayer, type EventStore, type Round, type Tonight } from "../../events/events";
 import { FunctionError, type ClubFunctions, type NightStatus, type RoundRobinStatus } from "../../functions/functions";
-import { PairedOnError, StaleError, type Member, type OrganizerNight, type OrganizerStore } from "../../organize/organize";
+import { PairedOnError, StaleError, type Member, type OrganizerNight, type OrganizerStore, type OrganizerTap } from "../../organize/organize";
 import type { Settled } from "../../organize/settled";
 import type { LeagueStore } from "../../leagues/leagues";
 import { OrganizeNightRoute } from "./OrganizeNight";
@@ -2792,6 +2792,260 @@ describe("a casual night", () => {
     expect(sheet).toHaveTextContent("Close Casual Thursday?");
     click("Close the meetup", sheet);
     await waitFor(() => expect(made.organize.closeCasualNight).toHaveBeenCalledWith("e2"));
+  });
+
+  it("says nothing about a result when a player is marked as left: a casual game takes none", async () => {
+    const made = withCasual(paired);
+    made.events.undoCheckIn.mockImplementationOnce(() => {
+      made.events.loadNight.mockResolvedValue({
+        ...paired,
+        attendees: paired.attendees.map((person) => (person.userId === "u-priya" ? { ...person, checkedIn: false, leftAfterRound: 1 } : person)),
+      });
+      return Promise.resolve();
+    });
+    await show(made);
+    click("Mark as left: Priya Raman");
+    expect(await screen.findByText("Priya Raman marked as left.")).toHaveAttribute("role", "status");
+    await screen.findByRole("heading", { name: "Left · 1" });
+    expect(screen.queryByText(/had a result/)).toBeNull();
+    expect(screen.queryByText(/still has no result/)).toBeNull();
+  });
+});
+
+describe("a social meetup that keeps finding games: the organizer's map", () => {
+  const roomNight: OrganizerNight = { ...night("open"), name: "Social Sunday", format: "casual", rounds: null, seasonId: null, boards: 6 };
+  const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+  /** Two games on, Ana waiting at board 3 for 6 minutes, board 4 in use without the app, 5 and 6 free; Kim, Sam and Wes in no game. */
+  const room: Tonight = {
+    night: roomNight,
+    attendees: [ellie, priya, marcus, dee, wes, ana, sam, kim].map((who) => attendee(who, true)),
+    rounds: [{ number: 1, boards: [board(1, priya, marcus, { pairedAt: ago(34) }), board(2, dee, ellie, { pairedAt: ago(0) })] }],
+    final: null,
+    looking: [{ userId: "u-ana", board: 3, since: ago(6) }],
+    inUse: [4],
+  };
+  const withRoom = (details: Tonight = room, row: OrganizerNight = roomNight) => {
+    const made = fakes({ nights: [row], details, nightStatus: status({ format: "casual", canPair: false, nextRound: null }) });
+    const organize = {
+      ...made.organize,
+      pairCasualNight: vi.fn(() => Promise.resolve()),
+      closeCasualNight: vi.fn(() => Promise.resolve()),
+      roomTap: vi.fn<(eventId: string, tap: OrganizerTap) => Promise<string | null>>(() => Promise.resolve("t1")),
+      takeBackRoomTap: vi.fn<(eventId: string, tapId: string) => Promise<void>>(() => Promise.resolve()),
+    };
+    return { ...made, organize };
+  };
+  const theRoom = () => screen.findByRole("region", { name: "Casual night" });
+
+  it("shows the boards as a map in place of where everyone starts, and who has waited", async () => {
+    await show(withRoom());
+    const casual = await theRoom();
+    expect(casual).toHaveTextContent("Waited 6 min");
+    expect(casual).toHaveTextContent("Ana Silva, board 3");
+    // Said to a screen reader as it changes, and the button says who it is for.
+    expect(within(casual).getByText("Waited 6 min").closest("[role='status']")).not.toBeNull();
+    expect(within(casual).getByRole("button", { name: "Seat someone" })).toHaveAccessibleDescription("Ana Silva, board 3");
+    const boards = within(casual).getByRole("list", { name: "Boards · 2 free" });
+    expect(within(boards).getAllByRole("button").map((tile) => tile.getAttribute("aria-label"))).toEqual([
+      "Board 1, Priya Raman and Marcus Bell playing",
+      "Board 2, Dee Okafor and Ellie Park playing",
+      "Board 3, Ana Silva waiting for 6 minutes",
+      "Board 4, in use without the app",
+      "Board 5, free",
+      "Board 6, free",
+    ]);
+    expect(casual).toHaveTextContent("A board with minutes has someone waiting. Tap any board to say what you see there.");
+    expect(within(casual).getByRole("button", { name: "Not in a game · 3" })).toBeEnabled();
+    expect(casual).not.toHaveTextContent("Where everyone starts");
+    expect(casual).not.toHaveTextContent("Without a board:");
+  });
+
+  it("stays calm while nobody has waited 5 minutes or is without a board, and names who has no board first", async () => {
+    await show(withRoom({ ...room, looking: [{ userId: "u-ana", board: 3, since: ago(4) }] }));
+    const calm = await theRoom();
+    expect(calm).toHaveTextContent("Nothing needs you.");
+    expect(calm).toHaveTextContent("Nobody has waited 5 minutes or is without a board.");
+    expect(within(calm).queryByRole("button", { name: "Seat someone" })).toBeNull();
+    cleanup();
+    const inLine = [{ userId: "u-kim", board: null, since: ago(4) }, { userId: "u-sam", board: null, since: ago(2) }];
+    await show(withRoom({ ...room, looking: [...inLine, ...room.looking!] }));
+    const full = await theRoom();
+    expect(full).toHaveTextContent("No board · 4 min");
+    expect(full).toHaveTextContent("Kim Ito and 1 more");
+    expect(full).toHaveTextContent("End a finished game and the board is theirs.");
+    expect(within(full).queryByRole("button", { name: "Seat someone" })).toBeNull();
+  });
+
+  it("seats someone with the one who has waited, says so where the tap was, and Undo takes it back", async () => {
+    const made = withRoom();
+    await show(made);
+    click("Seat someone", await theRoom());
+    const tray = await screen.findByRole("dialog", { name: "Board 3" });
+    expect(tray).toHaveTextContent("Ana Silva has waited 6 minutes for a game.");
+    expect(tray).toHaveTextContent("Seat someone with Ana Silva");
+    expect(within(tray).getAllByRole("button").map((button) => button.textContent)).toEqual(["Close", "Kim Ito", "Sam Lee", "Walk-in Wes", "Ana Silva isn't waiting any more"]);
+    click("Sam Lee", tray);
+    await waitFor(() => expect(made.organize.roomTap).toHaveBeenCalledWith("e2", { kind: "seat", board: 3, playerId: "u-sam", withId: "u-ana" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const said = await screen.findByText("Sam Lee plays Ana Silva at board 3.");
+    expect(said).toHaveAttribute("role", "status");
+    clock = new Date(NOW.getTime() + 3_000);
+    const undo = within(said.closest<HTMLElement>(".just-done")!).getByRole("button", { name: "Undo" });
+    await waitFor(() => expect(undo).toBeEnabled(), { timeout: 3_000 });
+    fireEvent.click(undo);
+    await waitFor(() => expect(made.organize.takeBackRoomTap).toHaveBeenCalledWith("e2", "t1"));
+  });
+
+  it("finds a game for someone not in a game, and says where the app put them once it has looked again", async () => {
+    const made = withRoom();
+    made.organize.roomTap.mockImplementationOnce(() => {
+      made.events.loadNight.mockResolvedValue({ ...room, looking: [...room.looking!, { userId: "u-kim", board: 5, since: ago(0) }] });
+      return Promise.resolve("t2");
+    });
+    await show(made);
+    click("Not in a game · 3", await theRoom());
+    const tray = await screen.findByRole("dialog", { name: "Not in a game" });
+    expect(tray).toHaveTextContent("Checked in, not playing and not waiting.");
+    expect(tray).toHaveTextContent("Find a game for");
+    click("Kim Ito", tray);
+    await waitFor(() => expect(made.organize.roomTap).toHaveBeenCalledWith("e2", { kind: "find_for", playerId: "u-kim" }));
+    expect(await screen.findByText("Kim Ito waits at board 5.")).toHaveAttribute("role", "status");
+  });
+
+  it("offers the one tap that fits each board, and sends it", async () => {
+    const made = withRoom();
+    await show(made);
+    const casual = await theRoom();
+    const taps: [tile: string, line: string, button: string, tap: OrganizerTap][] = [
+      ["Board 1, Priya Raman and Marcus Bell playing", "Priya Raman and Marcus Bell, playing for 34 minutes.", "Their game is over", { kind: "end", gameId: "g1" }],
+      ["Board 4, in use without the app", "In use without the app. Nobody is sent here.", "It's free again", { kind: "free", board: 4 }],
+      ["Board 5, free", "Free, as far as the app knows.", "Someone is playing here", { kind: "mark", board: 5 }],
+      ["Board 3, Ana Silva waiting for 6 minutes", "Ana Silva has waited 6 minutes for a game.", "Ana Silva isn't waiting any more", { kind: "drop", playerId: "u-ana" }],
+    ];
+    for (const [tile, line, button, tap] of taps) {
+      await waitFor(() => expect(within(casual).getByRole("button", { name: tile })).toBeEnabled());
+      click(tile, casual);
+      const tray = await screen.findByRole("dialog");
+      expect(tray).toHaveTextContent(line);
+      click(button, tray);
+      await waitFor(() => expect(made.organize.roomTap).toHaveBeenLastCalledWith("e2", tap));
+    }
+    expect(made.organize.roomTap).toHaveBeenCalledTimes(4);
+  });
+
+  it("says where a tap left the room only once the page has looked after it, not from a look already on its way", async () => {
+    const made = withRoom();
+    let answer: (tapId: string) => void = () => undefined;
+    made.organize.roomTap.mockImplementationOnce(() => new Promise<string>((resolve) => (answer = resolve)));
+    await show(made);
+    click("Board 1, Priya Raman and Marcus Bell playing", await theRoom());
+    click("Their game is over", await screen.findByRole("dialog"));
+    await waitFor(() => expect(made.organize.roomTap).toHaveBeenCalled());
+    // A look lands while the tap is on its way: it read the room before the tap.
+    const looked = made.events.loadNight.mock.calls.length;
+    made.events.loadNight.mockResolvedValue({ ...room });
+    fireEvent.click(screen.getByRole("button", { name: "Look again", hidden: true }));
+    await waitFor(() => expect(made.events.loadNight.mock.calls.length).toBeGreaterThan(looked));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Look again", hidden: true })).toBeEnabled());
+    // The tap answers while the page's own look after it is still on its way.
+    let after: (details: Tonight) => void = () => undefined;
+    made.events.loadNight.mockImplementationOnce(() => new Promise<Tonight>((resolve) => (after = resolve)));
+    answer("t1");
+    expect(await screen.findByText("Board 1's game is over.")).toHaveAttribute("role", "status");
+    after({ ...room, rounds: [{ number: 1, boards: room.rounds[0]!.boards.filter((game) => game.board !== 1) }] });
+    expect(await screen.findByText("Board 1 is free.")).toHaveAttribute("role", "status");
+  });
+
+  it("takes a tap made just after the last game ends: the page does not move under the organizer when none is on", async () => {
+    const made = withRoom();
+    await show(made);
+    await theRoom();
+    // The two games end on the players' phones, and the page looks again.
+    made.events.loadNight.mockResolvedValue({ ...room, rounds: [{ number: 1, boards: [] }] });
+    fireEvent.click(screen.getByRole("button", { name: "Look again", hidden: true }));
+    await waitFor(async () => expect(within(await theRoom()).getByRole("list", { name: "Boards · 4 free" })).toBeInTheDocument());
+    click("Board 5, free", await theRoom());
+    click("Someone is playing here", await screen.findByRole("dialog"));
+    await waitFor(() => expect(made.organize.roomTap).toHaveBeenCalledWith("e2", { kind: "mark", board: 5 }));
+  });
+
+  it("says the room changed on another phone when a tap changed nothing, and shows it as it stands", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const made = withRoom();
+    made.organize.roomTap.mockResolvedValueOnce(null);
+    await show(made);
+    click("Board 5, free", await theRoom());
+    const looked = made.events.loadNight.mock.calls.length;
+    click("Someone is playing here", await screen.findByRole("dialog"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That changed on another phone before this got there");
+    await waitFor(() => expect(made.events.loadNight.mock.calls.length).toBeGreaterThan(looked));
+    expect(screen.queryByText("Board 5 is marked in use.")).toBeNull();
+  });
+
+  it("asks before marking a player in a game as left, since Undo can't bring the game back, and says the app stops finding them games", async () => {
+    const made = withRoom();
+    // The database ends her game: the store reads only the games on now.
+    made.events.undoCheckIn.mockImplementationOnce(() => {
+      made.events.loadNight.mockResolvedValue({
+        ...room,
+        attendees: room.attendees.map((person) => (person.userId === "u-priya" ? { ...person, checkedIn: false, leftAfterRound: 1 } : person)),
+        rounds: [{ number: 1, boards: room.rounds[0]!.boards.filter((game) => game.board !== 1) }],
+      });
+      return Promise.resolve();
+    });
+    await show(made);
+    click("Mark as left: Priya Raman");
+    let tray = await screen.findByRole("dialog", { name: "Mark as left" });
+    expect(tray).toHaveTextContent("Priya Raman plays Marcus Bell at board 1.");
+    expect(tray).toHaveTextContent("Their game is over once they are marked as left, even if they come back.");
+    click("Close", tray);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(made.events.undoCheckIn).not.toHaveBeenCalled();
+    click("Mark as left: Priya Raman");
+    tray = await screen.findByRole("dialog", { name: "Mark as left" });
+    click("Mark Priya Raman as left", tray);
+    await waitFor(() => expect(made.events.undoCheckIn).toHaveBeenCalledWith("e2", "u-priya"));
+    expect(await screen.findByText("Priya Raman marked as left. Board 1's game is over.")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("region", { name: /^Here/ })).toHaveTextContent(
+      "\"Mark as left\" for anyone who has gone: the app stops finding them games, and any game they're in ends. Players can say so from their own phones too.",
+    );
+  });
+
+  it("marks someone in no game as left without asking: checking them in again is all Undo needs", async () => {
+    const made = withRoom();
+    await show(made);
+    click("Mark as left: Kim Ito");
+    await waitFor(() => expect(made.events.undoCheckIn).toHaveBeenCalledWith("e2", "u-kim"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says where a late arrival went, once the page has looked again", async () => {
+    const coming = { ...room, attendees: [...room.attendees, attendee(lee, false)] };
+    const made = withRoom(coming);
+    made.events.checkIn.mockImplementationOnce(() => {
+      made.events.loadNight.mockResolvedValue({
+        ...room,
+        attendees: [...room.attendees, attendee(lee, true)],
+        looking: [...room.looking!, { userId: "u-lee", board: 5, since: ago(0) }],
+      });
+      return Promise.resolve();
+    });
+    await show(made);
+    click("Check in", screen.getByRole("region", { name: /^Here/ }));
+    expect(await screen.findByText("Lee Chen checked in, and waits at board 5.")).toHaveAttribute("role", "status");
+  });
+
+  it("says before the start that the app keeps finding games after the first", async () => {
+    const later = { ...roomNight, startsAt: new Date(NOW.getTime() + 60 * 60_000).toISOString() };
+    await show(withRoom({ ...room, night: later, rounds: [], looking: [], inUse: [] }, later));
+    const casual = await theRoom();
+    expect(casual).toHaveTextContent("8 checked in.");
+    expect(casual).toHaveTextContent(
+      "everyone checked in gets a board by club rating, by itself, or a place in line for the next one free. After that the app keeps finding games: players ask on their phones, and you can ask for anyone from the map.",
+    );
+    expect(casual).not.toHaveTextContent("With an odd number");
+    expect(within(casual).queryByRole("list", { name: /^Boards/ })).toBeNull();
   });
 });
 

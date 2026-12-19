@@ -20,6 +20,21 @@ import { DatabaseRefusal, writeThrough } from "../functions/write-through";
 
 type Client = SupabaseClient<Database>;
 
+/**
+ * The room is not where the organizer's screen saw it: the meetup stopped finding
+ * games (FSK03), the player left (FSK04), the tap is too late to take back (FSK05), or it no longer
+ * fits the board (FSK07). The page says so and shows the room as it stands.
+ */
+const ROOM_MOVED = new Set(["FSK03", "FSK04", "FSK05", "FSK06", "FSK07"]);
+
+async function roomMoved<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    throw error instanceof DatabaseRefusal && ROOM_MOVED.has(error.code) ? new StaleError() : error;
+  }
+}
+
 /** A night's columns, with the season the organizer put it in. */
 const ORGANIZER_NIGHT_COLUMNS = `${NIGHT_COLUMNS}, season_id` as const;
 
@@ -45,6 +60,7 @@ const nightRow = (fields: NightFields) => ({
   time_control_increment: fields.increment,
   spaces: fields.spaces,
   spaces_grace_minutes: fields.spacesGraceMinutes,
+  boards: fields.boards,
   auto_rounds: fields.autoRounds,
 });
 
@@ -269,6 +285,19 @@ export function supabaseOrganize(client: Client): OrganizerStore {
 
     async closeCasualNight(eventId) {
       await writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: "close" });
+    },
+
+    // An organizer's taps at a meetup that keeps finding games, through the same
+    // function. The database holds the rule, and refuses a tap the room has moved past.
+    async roomTap(eventId, tap) {
+      const { kind, ...about } = tap;
+      const answer = await roomMoved(writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: kind, ...about }));
+      return answer.tap ?? null;
+    },
+
+    async takeBackRoomTap(eventId, tapId) {
+      // Taken back already answers changed: false, which is what was asked.
+      await roomMoved(writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: "undo", tapId }));
     },
 
     // "Hold": the triggers clear or set the due time to match.

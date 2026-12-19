@@ -332,6 +332,7 @@ describe("the night form", () => {
       increment: 0,
       spaces: null,
       spacesGraceMinutes: 5,
+      boards: null,
     });
   });
 
@@ -953,6 +954,29 @@ describe("the night form's kind of night and its rounds", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     expect(await screen.findByText("/organize/nights/e9")).toBeInTheDocument();
     expect(organize.createNight).toHaveBeenCalledWith(expect.objectContaining({ name: "Casual Thursday", format: "casual", seasonId: null }));
+  });
+
+  it("asks a social meetup how many boards are in the room, and saves the count", async () => {
+    const organize = organizerStore();
+    show("/organize/nights/new", organize);
+    await screen.findByLabelText("Name");
+    type("Name", "Social Sunday");
+    // A Swiss night has no board count.
+    expect(screen.queryByLabelText("Boards in the room")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Casual" }));
+    expect(field("Boards in the room")).toHaveValue("");
+    expect(field("Boards in the room")).toHaveAccessibleDescription(
+      "With a number, the app keeps finding games after the first one. Blank, everyone is paired once at the start.",
+    );
+    type("Boards in the room", "0");
+    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+    expect(screen.getByText("Boards are a whole number from 1 to 99, or blank to pair once at the start.")).toBeInTheDocument();
+    expect(field("Boards in the room")).toHaveAttribute("aria-invalid", "true");
+    expect(organize.createNight).not.toHaveBeenCalled();
+    type("Boards in the room", "25");
+    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+    expect(await screen.findByText("/organize/nights/e9")).toBeInTheDocument();
+    expect(organize.createNight).toHaveBeenCalledWith(expect.objectContaining({ format: "casual", boards: 25 }));
   });
 
   it("saves a Swiss night set to start each round by hand", async () => {

@@ -66,6 +66,8 @@ interface Answers {
   event_section_members?: unknown;
   /** Who is looking for a game, and whose wait a game ended. */
   casual_waits?: unknown;
+  /** The boards marked in use without the app, which those who see members read. */
+  casual_boards_in_use?: unknown;
   /** What the player's taps at a meetup that finds games answer. */
   find_me_a_game?: unknown;
   stop_looking?: unknown;
@@ -1606,6 +1608,23 @@ describe("supabaseEvents, a social meetup that keeps finding games", () => {
     expect(tonight?.looking?.map((wait) => wait.userId)).toEqual(["u5", "u6"]);
   });
 
+  it("reads the boards marked in use without the app, lowest first", async () => {
+    const fake = fakeClient({ ...room, casual_boards_in_use: { data: [{ board: 9 }, { board: 3 }], error: null } });
+    const tonight = await supabaseEvents(fake.client).loadTonight(NOW);
+    expect(tonight?.inUse).toEqual([3, 9]);
+    expect(fake.calls).toContainEqual({ table: "casual_boards_in_use", columns: "board", eq: ["event_id", "e1"] });
+  });
+
+  it("reads none where no board is marked, or the viewer may not read them", async () => {
+    const tonight = await supabaseEvents(fakeClient(room).client).loadTonight(NOW);
+    expect(tonight?.inUse).toEqual([]);
+  });
+
+  it("fails when it cannot read the boards in use", async () => {
+    const fake = fakeClient({ ...room, casual_boards_in_use: { data: null, error: { message: "marks offline" } } });
+    await expect(supabaseEvents(fake.client).loadTonight(NOW)).rejects.toEqual({ message: "marks offline" });
+  });
+
   it("asks for no reports, claims, disputes or rating moves: a social game has none", async () => {
     const fake = fakeClient(room);
     await supabaseEvents(fake.client).loadTonight(NOW);
@@ -1637,8 +1656,10 @@ describe("supabaseEvents, a social meetup that keeps finding games", () => {
     ]);
     expect(tonight?.rounds[0]?.boards[0]).not.toHaveProperty("heldBy");
     expect(tonight).not.toHaveProperty("looking");
+    expect(tonight).not.toHaveProperty("inUse");
     expect(fake.calls).toContainEqual({ table: "games", columns: `${GAMES}, created_at, finalized_at`, in: ["round_id", ["r1"]] });
     expect(fake.calls.map((call) => (call as { table?: string }).table)).not.toContain("casual_waits");
+    expect(fake.calls.map((call) => (call as { table?: string }).table)).not.toContain("casual_boards_in_use");
   });
 
   it("reads a social meetup with no board count as it always has, without the games a board count cleared on the day ended", async () => {
@@ -1650,7 +1671,9 @@ describe("supabaseEvents, a social meetup that keeps finding games", () => {
     expect(tonight?.rounds[0]?.boards[0]).not.toHaveProperty("heldBy");
     // Only a meetup that had a board count has games that ended: they are not on the boards.
     expect(fake.calls).toContainEqual({ table: "games", columns: GAMES, in: ["round_id", ["r1"]], is: ["finalized_at", null] });
+    expect(tonight).not.toHaveProperty("inUse");
     expect(fake.calls.map((call) => (call as { table?: string }).table)).not.toContain("casual_waits");
+    expect(fake.calls.map((call) => (call as { table?: string }).table)).not.toContain("casual_boards_in_use");
   });
 
   it("tells a player who left after a game that ended that they left, so they can come back by themselves", async () => {
