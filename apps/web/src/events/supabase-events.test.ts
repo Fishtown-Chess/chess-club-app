@@ -1,6 +1,6 @@
 import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
-import { CheckInKeptError, ClaimTooSoonError, GameChangedError } from "./events";
+import { CheckInKeptError, ClaimTooSoonError, GameChangedError, RoomTapRefusedError } from "./events";
 import { SeasonOverError, SuspendedError } from "./season";
 import { NightFullError } from "./spaces";
 import { supabaseEvents } from "./supabase-events";
@@ -31,6 +31,8 @@ interface Answers {
   profiles?: unknown;
   rounds?: unknown;
   games?: unknown;
+  /** The viewer's own games that have ended, asked on their own at an open social meetup. */
+  games_ended?: unknown;
   ratings?: unknown;
   result_submissions?: unknown;
   no_show_claims?: unknown;
@@ -62,6 +64,13 @@ interface Answers {
   /** A Ladder night's quads and who sits in each. */
   event_sections?: unknown;
   event_section_members?: unknown;
+  /** Who is looking for a game, and whose wait a game ended. */
+  casual_waits?: unknown;
+  /** What the player's taps at a meetup that finds games answer. */
+  find_me_a_game?: unknown;
+  stop_looking?: unknown;
+  say_what_i_see?: unknown;
+  take_back_my_tap?: unknown;
 }
 
 /** A stand-in for the Supabase client: just the calls supabase-events.ts makes, recorded. */
@@ -100,6 +109,11 @@ function fakeClient(answers: Answers = {}) {
             call.maybeSingle = true;
             return byEq();
           },
+          // Narrowed once more in PostgREST's own words: who is looking, and whose wait a game ended.
+          or: (filter: string) => {
+            call.or = filter;
+            return byEq();
+          },
           // Narrowed once more, to one row: a player's check-in, read after a delete removed nothing.
           eq: (column2: string, value2: string) => ({
             maybeSingle: () => {
@@ -123,6 +137,13 @@ function fakeClient(answers: Answers = {}) {
             call.is = [c, v];
             return answer(table);
           },
+          not: (c: string, operator: string, v: unknown) => ({
+            or: (filter: string) => {
+              call.not = [c, operator, v];
+              call.or = filter;
+              return answer(`${table}_ended`);
+            },
+          }),
           eq: (c: string, v: unknown) => {
             call.eq = [c, v];
             return answer(table);
@@ -191,7 +212,7 @@ describe("supabaseEvents.loadTonight", () => {
     expect(fake.calls[0]).toEqual({
       table: "events",
       columns:
-        "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, result_confirm_window",
+        "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, boards, result_confirm_window",
       or: 'status.eq.open,and(status.eq.cancelled,starts_at.gt."2026-11-19T23:30:00.000Z"),and(status.eq.closed,starts_at.gt."2026-11-19T17:30:00.000Z")',
       order: ["starts_at", { ascending: true }],
       limit: 20,
@@ -1188,7 +1209,7 @@ describe("supabaseEvents, a closed night and the nights before", () => {
       {
         table: "events",
         columns:
-          "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, result_confirm_window",
+          "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, boards, result_confirm_window",
         eq: ["status", "closed"],
         order: ["starts_at", { ascending: false }],
         limit: 100,
@@ -1512,5 +1533,181 @@ describe("the homepage's next nights", () => {
     const error = { message: "permission denied", code: "42501" };
     const fake = fakeClient({ upcoming_nights: { data: null, error } });
     await expect(supabaseEvents(fake.client).loadUpcoming!()).rejects.toBe(error);
+  });
+});
+
+describe("supabaseEvents, a social meetup that keeps finding games", () => {
+  const GAMES = "id, round_id, board, white_id, black_id, result, result_status, result_submitted_at, section_id";
+  const roomEvent = { ...eventRow, format: "casual", settings: {}, boards: 12 };
+  const game = (id: string, board: number, white: string, black: string, createdAt: string, endedAt: string | null = null) => ({
+    id,
+    round_id: "r1",
+    board,
+    white_id: white,
+    black_id: black,
+    result: null,
+    result_status: "pending",
+    created_at: createdAt,
+    finalized_at: endedAt,
+  });
+  const STARTED = "2026-11-20T00:00:00+00:00";
+  const SENT = "2026-11-20T00:40:00+00:00";
+  const room = {
+    events: { data: [roomEvent], error: null },
+    viewer: "u1",
+    event_checkins: { data: ["u1", "u2", "u3", "u4", "u5", "u6"].map((user_id) => ({ user_id })), error: null },
+    rounds: { data: [{ id: "r1", number: 1, pairing: "casual", section_id: null, created_at: STARTED }], error: null },
+    games: { data: [game("g9", 7, "u2", "u1", SENT), game("g2", 2, "u3", "u4", STARTED)], error: null },
+    casual_waits: {
+      data: [
+        { user_id: "u2", board: 7, waiting_since: "2026-11-20T00:31:00+00:00", ended_at: SENT, game_id: "g9", seq: 1 },
+        { user_id: "u1", board: null, waiting_since: SENT, ended_at: SENT, game_id: "g9", seq: 4 },
+        { user_id: "u5", board: 4, waiting_since: "2026-11-20T00:35:00+00:00", ended_at: null, game_id: null, seq: 2 },
+        { user_id: "u6", board: null, waiting_since: "2026-11-20T00:41:00+00:00", ended_at: null, game_id: null, seq: 3 },
+      ],
+      error: null,
+    },
+    profiles: { data: ["u1", "u2", "u3", "u4", "u5", "u6"].map((id) => ({ id, display_name: `Player ${id}` })), error: null },
+  };
+
+  it("reads the number of boards, the games that are on, who was already at each board and who is looking", async () => {
+    const fake = fakeClient(room);
+    const tonight = await supabaseEvents(fake.client).loadTonight(NOW);
+    expect(tonight?.night.boards).toBe(12);
+    expect(tonight?.rounds).toHaveLength(1);
+    expect(tonight?.rounds[0]?.boards.map((board) => [board.board, board.gameId, board.pairedAt, board.heldBy])).toEqual([
+      // The first pairing: both were sent to the board.
+      [2, "g2", STARTED, null],
+      // Found later: u2 was waiting at board 7, and u1 was sent there. Its own time, not the round's.
+      [7, "g9", SENT, "u2"],
+    ]);
+    expect(tonight?.looking).toEqual([
+      { userId: "u5", board: 4, since: "2026-11-20T00:35:00+00:00" },
+      { userId: "u6", board: null, since: "2026-11-20T00:41:00+00:00" },
+    ]);
+    // Only the games with no end, and only the waits that are live or that one of those games ended:
+    // what a phone reads every few seconds stays small all evening.
+    expect(fake.calls).toContainEqual({ table: "games", columns: `${GAMES}, created_at, finalized_at`, in: ["round_id", ["r1"]], is: ["finalized_at", null] });
+    expect(fake.calls).toContainEqual({
+      table: "casual_waits",
+      columns: "user_id, board, waiting_since, ended_at, game_id, seq",
+      eq: ["event_id", "e1"],
+      or: "ended_at.is.null,game_id.in.(g9,g2)",
+    });
+  });
+
+  it("keeps the line in the database's order where two were put in it in the same instant", async () => {
+    const tied = [
+      { user_id: "u6", board: null, waiting_since: STARTED, ended_at: null, game_id: null, seq: 12 },
+      { user_id: "u5", board: null, waiting_since: STARTED, ended_at: null, game_id: null, seq: 11 },
+    ];
+    const fake = fakeClient({ ...room, casual_waits: { data: tied, error: null } });
+    const tonight = await supabaseEvents(fake.client).loadTonight(NOW);
+    expect(tonight?.looking?.map((wait) => wait.userId)).toEqual(["u5", "u6"]);
+  });
+
+  it("asks for no reports, claims, disputes or rating moves: a social game has none", async () => {
+    const fake = fakeClient(room);
+    await supabaseEvents(fake.client).loadTonight(NOW);
+    const tables = fake.calls.map((call) => (call as { table?: string }).table);
+    for (const table of ["result_submissions", "no_show_claims", "result_flags", "rating_history", "audit_log"]) expect(tables).not.toContain(table);
+  });
+
+  it("reads who is looking when no game is on", async () => {
+    const fake = fakeClient({ ...room, games: { data: [], error: null } });
+    const tonight = await supabaseEvents(fake.client).loadTonight(NOW);
+    expect(tonight?.rounds).toEqual([{ number: 1, pairing: "casual", boards: [] }]);
+    expect(tonight?.looking).toHaveLength(2);
+    expect(fake.calls).toContainEqual(expect.objectContaining({ table: "casual_waits", or: "ended_at.is.null" }));
+  });
+
+  it("fails when it cannot read who is looking, as for every other read of the meetup", async () => {
+    const fake = fakeClient({ ...room, casual_waits: { data: null, error: { message: "casual_waits offline" } } });
+    await expect(supabaseEvents(fake.client).loadTonight(NOW)).rejects.toEqual({ message: "casual_waits offline" });
+  });
+
+  it("reads every game of a closed meetup, and nobody looking", async () => {
+    const played = [game("g1", 7, "u1", "u3", STARTED, "2026-11-20T00:30:00+00:00"), game("g9", 7, "u2", "u1", SENT, "2026-11-20T02:00:00+00:00")];
+    const fake = fakeClient({ ...room, events: { data: [{ ...roomEvent, status: "closed" }], error: null }, games: { data: played, error: null } });
+    // Later that evening: a closed meetup stays on the screen for six hours from its start.
+    const tonight = await supabaseEvents(fake.client).loadTonight(new Date("2026-11-20T02:30:00Z"));
+    expect(tonight?.rounds[0]?.boards.map((board) => [board.gameId, board.pairedAt])).toEqual([
+      ["g1", STARTED],
+      ["g9", SENT],
+    ]);
+    expect(tonight?.rounds[0]?.boards[0]).not.toHaveProperty("heldBy");
+    expect(tonight).not.toHaveProperty("looking");
+    expect(fake.calls).toContainEqual({ table: "games", columns: `${GAMES}, created_at, finalized_at`, in: ["round_id", ["r1"]] });
+    expect(fake.calls.map((call) => (call as { table?: string }).table)).not.toContain("casual_waits");
+  });
+
+  it("reads a social meetup with no board count as it always has, without the games a board count cleared on the day ended", async () => {
+    const fake = fakeClient({ ...room, events: { data: [{ ...roomEvent, boards: null }], error: null } });
+    const tonight = await supabaseEvents(fake.client).loadTonight(NOW);
+    expect(tonight?.night.boards).toBeNull();
+    expect(tonight).not.toHaveProperty("looking");
+    expect(tonight?.rounds[0]?.boards[0]).toMatchObject({ pairedAt: STARTED });
+    expect(tonight?.rounds[0]?.boards[0]).not.toHaveProperty("heldBy");
+    // Only a meetup that had a board count has games that ended: they are not on the boards.
+    expect(fake.calls).toContainEqual({ table: "games", columns: GAMES, in: ["round_id", ["r1"]], is: ["finalized_at", null] });
+    expect(fake.calls.map((call) => (call as { table?: string }).table)).not.toContain("casual_waits");
+  });
+
+  it("tells a player who left after a game that ended that they left, so they can come back by themselves", async () => {
+    const away = { data: ["u2", "u3", "u4", "u5", "u6"].map((user_id) => ({ user_id })), error: null };
+    const ended = { data: [{ round_id: "r1", white_id: "u1", black_id: "u5" }], error: null };
+    const fake = fakeClient({ ...room, event_checkins: away, games: { data: [game("g2", 2, "u3", "u4", STARTED)], error: null }, games_ended: ended });
+    const tonight = await supabaseEvents(fake.client).loadTonight(NOW);
+    expect(tonight?.attendees.find((person) => person.userId === "u1")).toMatchObject({ checkedIn: false, leftAfterRound: 1 });
+    // Asked for the viewer alone: what a phone reads every few seconds stays the games that are on.
+    expect(fake.calls).toContainEqual({
+      table: "games",
+      columns: "round_id, white_id, black_id",
+      in: ["round_id", ["r1"]],
+      not: ["finalized_at", "is", null],
+      or: "white_id.eq.u1,black_id.eq.u1",
+    });
+    // A player who is checked in is not asked about.
+    const here = fakeClient(room);
+    await supabaseEvents(here.client).loadTonight(NOW);
+    expect(here.calls.filter((call) => (call as { table?: string }).table === "games")).toHaveLength(1);
+  });
+
+  it("sends each tap to its own function, and answers the tap's id or nothing when nothing changed", async () => {
+    const fake = fakeClient({ find_me_a_game: { data: { tap: "t1" }, error: null }, stop_looking: { data: { tap: null }, error: null } });
+    const store = supabaseEvents(fake.client);
+    expect(await store.roomTap?.("e1", { kind: "find", endingGameId: "g9" })).toBe("t1");
+    expect(await store.roomTap?.("e1", { kind: "find", endingGameId: null })).toBe("t1");
+    expect(await store.roomTap?.("e1", { kind: "stop" })).toBeNull();
+    // An answer with no tap in it at all is nothing to undo.
+    expect(await store.roomTap?.("e1", { kind: "say", seen: "in_use" })).toBeNull();
+    await store.takeBackTap?.("t1");
+    expect(fake.calls).toEqual([
+      { rpc: "find_me_a_game", args: { p_event: "e1", p_ending: "g9" } },
+      { rpc: "find_me_a_game", args: { p_event: "e1" } },
+      { rpc: "stop_looking", args: { p_event: "e1" } },
+      { rpc: "say_what_i_see", args: { p_event: "e1", p_seen: "in_use" } },
+      { rpc: "take_back_my_tap", args: { p_tap: "t1" } },
+    ]);
+  });
+
+  it.each(["FSK03", "FSK04", "FSK05", "FSK06", "42501"])("says the room changed when the database refuses a tap with %s", async (code) => {
+    const refused = { data: null, error: { code, message: "the room has moved on" } };
+    const store = supabaseEvents(fakeClient({ find_me_a_game: refused, take_back_my_tap: refused }).client);
+    for (const attempt of [store.roomTap?.("e1", { kind: "find", endingGameId: null }), store.takeBackTap?.("t1")]) {
+      const error: unknown = await attempt?.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(RoomTapRefusedError);
+      expect(error).toMatchObject({ code, message: "the room has moved on" });
+    }
+  });
+
+  it("passes any other failure of a tap on as it is", async () => {
+    const offline = { code: "", message: "Failed to fetch" };
+    const store = supabaseEvents(fakeClient({ stop_looking: { data: null, error: offline }, take_back_my_tap: { data: null, error: offline } }).client);
+    await expect(store.roomTap?.("e1", { kind: "stop" })).rejects.toEqual(offline);
+    await expect(store.takeBackTap?.("t1")).rejects.toEqual(offline);
   });
 });

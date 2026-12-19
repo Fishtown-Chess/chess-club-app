@@ -420,9 +420,27 @@ export function demoEvents(store: DemoStore, tonight: DemoTonight, ladder: DemoL
       attend(userId, { checkedIn: false });
       // An organizer marking someone else as left on a casual night frees their opponent.
       // The database also frees it when a player leaves within 5 minutes of their pairing;
-      // the demo keeps no times, so a player's own leave keeps the board.
-      if (userId !== store.viewerId()) tonight.freeNoShowsOpponent(userId);
+      // the demo keeps no times, so a player's own leave keeps the board. At a meetup that
+      // keeps finding games the room has the times, and applies both windows.
+      const byOrganizer = userId !== store.viewerId();
+      if (!tonight.leaveRoomNow(userId, byOrganizer) && byOrganizer) tonight.freeNoShowsOpponent(userId);
       fillSpaces(new Date());
+    },
+    // A player's taps at a social meetup that keeps finding games, by the room rule the database
+    // applies.
+    async roomTap(eventId, tap) {
+      await pause(delayMs);
+      ownNightOnly(eventId);
+      const userId = store.viewerId();
+      if (userId === null) throw Object.assign(new Error("sign in first"), { code: "42501" });
+      const made = tonight.roomTap(userId, tap, new Date());
+      store.nightChanged();
+      return made;
+    },
+    async takeBackTap(tapId) {
+      await pause(delayMs);
+      tonight.takeBackTap(store.viewerId() ?? "", tapId, new Date());
+      store.nightChanged();
     },
     // The three facts a player writes about their own game, by the database's rules.
     // A report is final the moment it is made.

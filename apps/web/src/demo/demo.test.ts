@@ -1,7 +1,19 @@
 import { pairCasualNight, pairSwissRound } from "@fscc/rules";
 import { StaleError } from "../organize/organize";
 import { SignInError, type Session } from "../auth/auth";
-import { type Board, CheckInKeptError, ClaimTooSoonError, type EventStore, GameChangedError, nightStandings, timeOddsOn } from "../events/events";
+import {
+  type Board,
+  CheckInKeptError,
+  ClaimTooSoonError,
+  type EventStore,
+  GameChangedError,
+  nightStandings,
+  RoomTapRefusedError,
+  timeOddsOn,
+  type Tonight,
+} from "../events/events";
+import { seatOf } from "../routes/find-a-game";
+import { PEOPLE } from "./personas";
 import { nightsUnderWay, seasonPlaces } from "../events/season";
 import { isDefaultName } from "../profile/profile";
 import { NameTakenError } from "../profile/profile";
@@ -71,6 +83,10 @@ describe("the demo backend", () => {
       casual: false,
       casualCanStart: false,
       lateArrival: null,
+      boards: null,
+      boardsCanChange: false,
+      canWantAGame: false,
+      canEndAGame: false,
       nextRound: 1,
       roundToPlay: null,
       roomCanReport: false,
@@ -2262,5 +2278,254 @@ describe("the demo's casual night and its next round", () => {
     expect(on.boards).toEqual(expected(true));
     expect(off.boards).toEqual(expected(false));
     expect(on.boards).not.toEqual(off.boards);
+  });
+});
+
+describe("the demo's social meetup that keeps finding games", () => {
+  const ME = PEOPLE.player.id;
+
+  /** A social meetup with this many boards, the player checked in with the five in the room, and started. */
+  async function started(boards: number) {
+    const on = demoOn();
+    on.demo.signInAs("player");
+    on.demo.setCasual(true);
+    on.demo.setBoards(boards);
+    await on.events!.checkIn(DEMO_NIGHT_ID, ME);
+    on.demo.startCasual();
+    const load = async () => (await on.events!.loadTonight(new Date()))!;
+    const tap = (...args: Parameters<NonNullable<EventStore["roomTap"]>>) => on.events!.roomTap!(...args);
+    return { ...on, load, tap };
+  }
+  const seat = (tonight: Tonight, id: string) => seatOf(tonight, id, new Date());
+  const gameOf = (tonight: Tonight, id: string) => tonight.rounds[0]!.boards.find((board) => board.white.userId === id || board.black?.userId === id);
+  const opponentOf = (tonight: Tonight, id: string) => {
+    const game = gameOf(tonight, id)!;
+    return game.white.userId === id ? game.black!.userId : game.white.userId;
+  };
+
+  it("offers a board count on a social meetup only, and only until it starts", () => {
+    const { demo } = demoOn();
+    demo.setBoards(12);
+    expect(demo.get().boards).toBeNull();
+    demo.setCasual(true);
+    expect(demo.get().boards).toBeNull();
+    demo.setBoards(12);
+    expect(demo.get().boards).toBe(12);
+    demo.startCasual();
+    demo.setBoards(4);
+    expect(demo.get().boards).toBe(12);
+    // Back to a Swiss meetup: the count goes with the format.
+    demo.setCasual(false);
+    expect(demo.get().boards).toBeNull();
+  });
+
+  it("starts with no more games than boards, and whoever checked in last next in line", async () => {
+    const { load } = await started(2);
+    const tonight = await load();
+    expect(tonight.night).toMatchObject({ format: "casual", boards: 2 });
+    expect(tonight.rounds[0]!.boards.map((board) => board.board)).toEqual([1, 2]);
+    expect(tonight.rounds[0]!.boards.every((board) => board.heldBy === null && typeof board.pairedAt === "string")).toBe(true);
+    // Six are in: four play, and two have no board. Nobody is in two places.
+    expect(tonight.looking).toHaveLength(2);
+    expect(tonight.looking!.every((wait) => wait.board === null)).toBe(true);
+    // Put in line in the same instant, one is still behind the other.
+    expect(tonight.looking!.map((wait) => seat(tonight, wait.userId))).toEqual([
+      { kind: "next", ahead: 0 },
+      { kind: "next", ahead: 1 },
+    ]);
+    const placed = [...tonight.rounds[0]!.boards.flatMap((board) => [board.white.userId, board.black!.userId]), ...tonight.looking!.map((wait) => wait.userId)];
+    expect(new Set(placed).size).toBe(6);
+  });
+
+  it("ends the player's game and has them wait at their board, then sends the next person to them", async () => {
+    const on = await started(12);
+    const start = await on.load();
+    const mine = gameOf(start, ME)!;
+    const first = opponentOf(start, ME);
+    expect(seat(start, ME)).toMatchObject({ kind: "playing", board: mine.board, met: "both-sent" });
+
+    const tapId = await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId });
+    expect(typeof tapId).toBe("string");
+    const waiting = await on.load();
+    // Nobody else is looking, so they wait where they sat. The one they played is in no game.
+    expect(seat(waiting, ME)).toEqual({ kind: "waiting", board: mine.board });
+    expect(seat(waiting, first)).toEqual({ kind: "idle" });
+    // The same tap again, sent late: the game it names is over, and they are looking already.
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId })).toBeNull();
+
+    // The one they just played asks for a game: nobody is sent straight back to the person they played, so both wait.
+    on.demo.someoneWantsAGame();
+    const both = await on.load();
+    expect(seat(both, ME)).toEqual({ kind: "waiting", board: mine.board });
+    expect(seat(both, first)).toMatchObject({ kind: "waiting" });
+
+    // Someone from another board asks for a game: they are sent to the player, who has waited longest and has White.
+    on.demo.someoneWantsAGame();
+    const sent = await on.load();
+    const comer = opponentOf(sent, ME);
+    expect(comer).not.toBe(first);
+    expect(seat(sent, ME)).toMatchObject({ kind: "playing", board: mine.board, colour: "white", met: "they-come" });
+    expect(seat(sent, comer)).toMatchObject({ kind: "playing", board: mine.board, colour: "black", met: "they-wait" });
+    expect(gameOf(sent, ME)!.gameId).not.toBe(mine.gameId);
+    expect(gameOf(sent, ME)!.heldBy).toBe(ME);
+  });
+
+  it("leaves a game alone when the tap names another one", async () => {
+    const on = await started(12);
+    const before = await on.load();
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: null })).toBeNull();
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: "demo-room-game-999" })).toBeNull();
+    expect((await on.load()).rounds).toEqual(before.rounds);
+  });
+
+  it("takes a tap back while the room is as the tap left it, and not after", async () => {
+    const on = await started(12);
+    const start = await on.load();
+    const mine = gameOf(start, ME)!;
+    const tapId = (await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId }))!;
+    await on.events!.takeBackTap!(tapId);
+    expect((await on.load()).rounds).toEqual(start.rounds);
+    // Taken back already: no failure, and nothing more changes.
+    await on.events!.takeBackTap!(tapId);
+    expect((await on.load()).rounds).toEqual(start.rounds);
+
+    const again = (await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId }))!;
+    on.demo.someoneWantsAGame();
+    await expect(on.events!.takeBackTap!(again)).rejects.toMatchObject({ name: "RoomTapRefusedError", code: "FSK05" });
+    await expect(on.events!.takeBackTap!("no-such-tap")).rejects.toBeInstanceOf(RoomTapRefusedError);
+  });
+
+  it("refuses an Undo after thirty seconds", async () => {
+    const on = await started(12);
+    const mine = gameOf(await on.load(), ME)!;
+    const tapId = (await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId }))!;
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 31_000 });
+    await expect(on.events!.takeBackTap!(tapId)).rejects.toMatchObject({ code: "FSK05" });
+  });
+
+  it("stops looking", async () => {
+    const on = await started(12);
+    const mine = gameOf(await on.load(), ME)!;
+    await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId });
+    expect(typeof (await on.tap(DEMO_NIGHT_ID, { kind: "stop" }))).toBe("string");
+    expect(seat(await on.load(), ME)).toEqual({ kind: "idle" });
+    // Not looking: there is nothing to stop.
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "stop" })).toBeNull();
+  });
+
+  it("takes a pairing as never made when the player says nobody is at the board, and keeps their place", async () => {
+    const on = await started(12);
+    const start = await on.load();
+    const mine = gameOf(start, ME)!;
+    const first = opponentOf(start, ME);
+    await on.tap(DEMO_NIGHT_ID, { kind: "say", seen: "nobody" });
+    const after = await on.load();
+    // The one who said so waits at the board; the other is out of the line until they tap.
+    expect(seat(after, ME)).toEqual({ kind: "waiting", board: mine.board });
+    expect(seat(after, first)).toEqual({ kind: "idle" });
+    // It never happened, so the two may be sent to each other again: the one in no game asks for one.
+    on.demo.someoneWantsAGame();
+    expect(opponentOf(await on.load(), ME)).toBe(first);
+  });
+
+  it("marks the board in use when the player says a game is already on, and finds them another", async () => {
+    const on = await started(12);
+    const start = await on.load();
+    const mine = gameOf(start, ME)!;
+    await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId });
+    await on.tap(DEMO_NIGHT_ID, { kind: "say", seen: "in_use" });
+    const moved = seat(await on.load(), ME);
+    expect(moved).toMatchObject({ kind: "waiting" });
+    expect(moved).not.toEqual({ kind: "waiting", board: mine.board });
+    // Nothing to say it about once they have stopped looking.
+    await on.tap(DEMO_NIGHT_ID, { kind: "stop" });
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "say", seen: "in_use" })).rejects.toMatchObject({ name: "RoomTapRefusedError", code: "FSK06" });
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "say", seen: "nobody" })).rejects.toMatchObject({ code: "FSK06" });
+  });
+
+  it("puts a late arrival in line the moment they check in", async () => {
+    const on = await started(12);
+    const start = await on.load();
+    const late = start.attendees.find((person) => !person.checkedIn)!.userId;
+    await on.events!.undoCheckIn(DEMO_NIGHT_ID, ME);
+    // The player left within five minutes of the pairing: it never happened, and the one who remains waits where they sit.
+    const left = await on.load();
+    const stayed = opponentOf(start, ME);
+    expect(gameOf(left, ME)).toBeUndefined();
+    expect(seat(left, stayed)).toEqual({ kind: "waiting", board: gameOf(start, ME)!.board });
+    // Nothing says they left: they read the check-in card again.
+    expect(left.attendees.find((person) => person.userId === ME)).toMatchObject({ checkedIn: false, leftAfterRound: null });
+    expect(seat(left, ME)).toBeNull();
+
+    on.demo.signInAs("organizer");
+    await on.events!.checkIn(DEMO_NIGHT_ID, late);
+    on.demo.signInAs("player");
+    const after = await on.load();
+    expect(opponentOf(after, late)).toBe(stayed);
+    expect(gameOf(after, late)).toMatchObject({ board: gameOf(start, ME)!.board, heldBy: stayed });
+  });
+
+  it("says a player who left after a game that ended has left, so they can come back by themselves", async () => {
+    const on = await started(12);
+    const start = await on.load();
+    // Their game is over: they ask for the next one, then leave.
+    await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: gameOf(start, ME)!.gameId });
+    await on.events!.undoCheckIn(DEMO_NIGHT_ID, ME);
+    const left = await on.load();
+    expect(left.attendees.find((person) => person.userId === ME)).toMatchObject({ checkedIn: false, leftAfterRound: 1 });
+  });
+
+  it("refuses a tap from someone not checked in, and at a meetup that is not finding games", async () => {
+    const on = await started(12);
+    await on.events!.undoCheckIn(DEMO_NIGHT_ID, ME);
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: null })).rejects.toMatchObject({ name: "RoomTapRefusedError", code: "FSK04" });
+
+    const plain = demoOn();
+    plain.demo.signInAs("organizer");
+    plain.demo.setCasual(true);
+    plain.demo.startCasual();
+    await expect(plain.events!.roomTap!(DEMO_NIGHT_ID, { kind: "find", endingGameId: null })).rejects.toMatchObject({ code: "FSK03" });
+    expect((await plain.events!.loadTonight(new Date()))!).not.toHaveProperty("looking");
+  });
+
+  it("has someone else ask for a game, and a game end, from the demo strip", async () => {
+    const on = await started(2);
+    const start = await on.load();
+    expect(on.demo.get()).toMatchObject({ boards: 2, canWantAGame: true, canEndAGame: true });
+    const wasLooking = start.looking!.map((wait) => wait.userId);
+
+    // A game ends: its board goes to the line, where two were waiting for one.
+    on.demo.aGameEnds();
+    const freed = await on.load();
+    expect(freed.rounds[0]!.boards).toHaveLength(2);
+    expect(freed.looking).toEqual([]);
+    expect(wasLooking.every((id) => seat(freed, id)?.kind === "playing")).toBe(true);
+
+    // Someone asks for a game: they wait, or they are sent to whoever was waiting.
+    on.demo.someoneWantsAGame();
+    const asked = await on.load();
+    expect(asked.looking!.length + asked.rounds[0]!.boards.length * 2).toBeGreaterThan(4);
+    // The player themselves is never the one the strip moves.
+    expect(on.demo.get().canWantAGame).toBe(true);
+  });
+
+  it("ends every game and every wait when the meetup closes", async () => {
+    const on = await started(2);
+    on.demo.signInAs("organizer");
+    await on.organize!.closeCasualNight!(DEMO_NIGHT_ID);
+    const closed = await on.load();
+    expect(closed.night.status).toBe("closed");
+    expect(closed).not.toHaveProperty("looking");
+    expect(on.demo.get()).toMatchObject({ canWantAGame: false, canEndAGame: false });
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: null })).rejects.toMatchObject({ code: "FSK03" });
+  });
+
+  it("keeps the room across a reload of the tab", async () => {
+    const on = await started(12);
+    const mine = gameOf(await on.load(), ME)!;
+    await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: mine.gameId });
+    const before = await on.load();
+    const again = demoOn(on.storage);
+    expect((await again.events!.loadTonight(new Date()))!.looking).toEqual(before.looking);
   });
 });
