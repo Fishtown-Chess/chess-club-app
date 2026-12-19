@@ -1052,12 +1052,13 @@ test("everyone's rating moved after each game, as their profile shows", async ()
     // By days: today, on the club's clock, is the night's day, so it has them; yesterday does not.
     await list.getByRole("button", { name: "Show all games" }).click();
     await seeTheNight();
-    await list.getByLabel("From").fill(today);
-    await list.getByLabel("To").fill(today);
+    // Exact: the night's own region is labelled with its name, whose random stamp can contain "to".
+    await list.getByLabel("From", { exact: true }).fill(today);
+    await list.getByLabel("To", { exact: true }).fill(today);
     await expect(page).toHaveURL(new RegExp(`[?&]from=${today}&to=${today}$`));
     await seeTheNight();
-    await list.getByLabel("From").fill("2020-01-01");
-    await list.getByLabel("To").fill(plusDays(today, -1));
+    await list.getByLabel("From", { exact: true }).fill("2020-01-01");
+    await list.getByLabel("To", { exact: true }).fill(plusDays(today, -1));
     await expect(list.getByRole("status")).toHaveText("No games match. Try another season or other days.");
     await list.getByRole("button", { name: "Show all games" }).click();
     await seeTheNight();
