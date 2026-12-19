@@ -79,15 +79,11 @@ export interface SignUpAnswer {
 
 /**
  * What `casual-night` answers: `changed` is false when the casual night had
- * its round already, or was closed already. For one of an organizer's taps at a meetup that keeps
- * finding games it is false when the room was already as the tap would leave it, or
- * the tap had been taken back already.
+ * its round already, or was closed already.
  */
 export interface CasualNightAnswer {
   eventId: string;
   changed: boolean;
-  /** A tap's id, which "undo" takes; null when the tap changed nothing. Left out for pairing, closing and "undo". */
-  tap?: string | null;
 }
 
 /**

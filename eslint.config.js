@@ -10,6 +10,8 @@ export default tseslint.config(
     ignores: [
       "**/node_modules/**",
       "**/dist/**",
+      // wrangler dev's local state in apps/room.
+      "**/.wrangler/**",
       // The demo built beside the real app (vite build --outDir dist-demo).
       "**/dist-demo/**",
       "**/coverage/**",

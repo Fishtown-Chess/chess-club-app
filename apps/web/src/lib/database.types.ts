@@ -77,90 +77,6 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"casual_boards_in_use": {
-                  Row: {
-                    "board": number,"event_id": string,"marked_at": string,"marked_by": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "board": number,"event_id": string,"marked_at"?: string,"marked_by"?: string | null
-                  }
-                  Update: {
-                    "board"?: number,"event_id"?: string,"marked_at"?: string,"marked_by"?: string | null
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "casual_boards_in_use_event_id_fkey"
-      columns: ["event_id"]
-isOneToOne: false
-      referencedRelation: "events"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "casual_boards_in_use_marked_by_fkey"
-      columns: ["marked_by"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"casual_taps": {
-                  Row: {
-                    "action": string,"actor_id": string,"by_organizer": boolean,"changed": NonNullable<Json>,"event_id": string,"id": string,"taken_back_at": string | null,"tapped_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "action": string,"actor_id": string,"by_organizer"?: boolean,"changed": NonNullable<Json>,"event_id": string,"id"?: string,"taken_back_at"?: string | null,"tapped_at"?: string
-                  }
-                  Update: {
-                    "action"?: string,"actor_id"?: string,"by_organizer"?: boolean,"changed"?: NonNullable<Json>,"event_id"?: string,"id"?: string,"taken_back_at"?: string | null,"tapped_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "casual_taps_actor_id_fkey"
-      columns: ["actor_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "casual_taps_event_id_fkey"
-      columns: ["event_id"]
-isOneToOne: false
-      referencedRelation: "events"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"casual_waits": {
-                  Row: {
-                    "board": number | null,"ended_at": string | null,"ended_by": string | null,"event_id": string,"game_id": string | null,"id": string,"seq": number,"user_id": string,"waiting_since": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "board"?: number | null,"ended_at"?: string | null,"ended_by"?: string | null,"event_id": string,"game_id"?: string | null,"id"?: string,"seq"?: never,"user_id": string,"waiting_since"?: string
-                  }
-                  Update: {
-                    "board"?: number | null,"ended_at"?: string | null,"ended_by"?: string | null,"event_id"?: string,"game_id"?: string | null,"id"?: string,"seq"?: never,"user_id"?: string,"waiting_since"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "casual_waits_event_id_fkey"
-      columns: ["event_id"]
-isOneToOne: false
-      referencedRelation: "events"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "casual_waits_game_id_fkey"
-      columns: ["game_id"]
-isOneToOne: false
-      referencedRelation: "games"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "casual_waits_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"club_note_dismissals": {
                   Row: {
                     "note_id": string,"user_id": string
@@ -1037,52 +953,17 @@ isOneToOne: false
               "at_round_one": number,"came": number,"came_back": number,"event_id": string,"heard_friend": number,"heard_instagram": number,"heard_other": number,"heard_reddit": number,"heard_walked_by": number,"known_by": string,"name": string,"new_players": number,"not_back": number,"not_known": number,"season_id": string,"season_name": string,"starts_at": string,"status": Database["public"]['Enums']["event_status"]
             }[]
                            },
-"casual_arrives":
-{ Args: { "p_event": string,"p_player": string }; Returns: undefined
-                           },
-"casual_free_boards":
-{ Args: { "p_event": string }; Returns: number[]
-                           },
-"casual_last_opponent":
-{ Args: { "p_event": string,"p_player": string }; Returns: string
-                           },
-"casual_leaves":
-{ Args: { "p_event": string,"p_player": string }; Returns: undefined
-                           },
-"casual_line":
-{ Args: { "p_event": string }; Returns: {
-              "board": number,"last_opponent": string,"place": number,"user_id": string,"wait_id": string
-            }[]
-                           },
-"casual_live":
-{ Args: { "p_event": string }; Returns: Json
-                           },
-"casual_looks":
-{ Args: { "p_event": string,"p_player": string }; Returns: undefined
-                           },
 "casual_no_show_window":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
-"casual_organizer_tap_as":
-{ Args: { "p_action": string,"p_actor": string,"p_board"?: number,"p_event": string,"p_game"?: string,"p_player"?: string,"p_with"?: string }; Returns: Json
-                           },
-"casual_room_is_sound":
-{ Args: { "p_event": string }; Returns: boolean
-                           },
-"casual_settle":
-{ Args: { "p_event": string,"p_prefer_board"?: number,"p_prefer_player"?: string }; Returns: number
-                           },
-"casual_start":
+"casual_room_me":
 { Args: { "p_event": string }; Returns: Json
                            },
-"casual_tap":
-{ Args: { "p_action": string,"p_board"?: number,"p_by_organizer"?: boolean,"p_event": string,"p_game"?: string,"p_player"?: string,"p_with"?: string }; Returns: Json
+"casual_room_state":
+{ Args: { "p_event": string }; Returns: Json
                            },
-"casual_tap_people":
-{ Args: { "p_changed": Json }; Returns: (string)[]
-                           },
-"casual_unpair":
-{ Args: { "p_board": number,"p_game": string,"p_stays": string }; Returns: undefined
+"casual_room_write":
+{ Args: { "p_event": string,"p_games": Json }; Returns: Json
                            },
 "checkin_window_open":
 { Args: { "p_event": string }; Returns: boolean
@@ -1149,9 +1030,6 @@ isOneToOne: false
                            },
 "finalize_round_results":
 { Args: { "p_round": string }; Returns: number
-                           },
-"find_me_a_game":
-{ Args: { "p_ending"?: string,"p_event": string }; Returns: Json
                            },
 "finish_calendar_email":
 { Args: { "p_error"?: string,"p_id": number,"p_retry"?: boolean }; Returns: undefined
@@ -1420,9 +1298,6 @@ isOneToOne: false
 "runs_night":
 { Args: { "p_event": string }; Returns: boolean
                            },
-"say_what_i_see":
-{ Args: { "p_event": string,"p_seen": string }; Returns: Json
-                           },
 "season_takes_signups":
 { Args: { "p_season": string }; Returns: boolean
                            },
@@ -1477,20 +1352,11 @@ isOneToOne: false
 "speak_for":
 { Args: { "p_actor": string }; Returns: string
                            },
-"stop_looking":
-{ Args: { "p_event": string }; Returns: Json
-                           },
 "stop_speaking":
 { Args: { "p_was": string }; Returns: undefined
                            },
 "swap_players":
 { Args: { "p_first": string,"p_first_game": string,"p_second": string,"p_second_game": string }; Returns: Json
-                           },
-"take_back_my_tap":
-{ Args: { "p_tap": string }; Returns: Json
-                           },
-"take_back_tap_as":
-{ Args: { "p_actor": string,"p_tap": string }; Returns: Json
                            },
 "take_down_club_note":
 { Args: { "p_note": string }; Returns: boolean

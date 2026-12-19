@@ -9,7 +9,10 @@ import { Privacy } from "./Privacy";
 const CONTACT_EMAIL = DEMO_CLUB.contactEmail;
 const AGE = DEFAULT_WORDING.terms.minimumAge;
 
-afterEach(() => setWording(DEFAULT_WORDING));
+afterEach(() => {
+  setWording(DEFAULT_WORDING);
+  vi.unstubAllEnvs();
+});
 
 function show(status: "signed-in" | "signed-out", contactEmail: string | null = null) {
   const auth: AuthValue = {
@@ -140,28 +143,39 @@ describe("what we keep about you", () => {
     );
   });
 
-  // The tables casual_waits, casual_boards_in_use and casual_taps.
-  it("says what a social meetup that finds games keeps, who sees it, and what leaving does", () => {
+  it("says a social meetup keeps who played whom, and nothing about a line where the app has none", () => {
     show("signed-out");
     expect(screen.getByText(/^Your games: who you played/)).toHaveTextContent(
       "On a social meetup, only who you played, at which board and when: no result.",
     );
-    const kept = screen.getByText(/^At a social meetup where the app finds games: each time you looked for one/);
-    expect(kept).toHaveTextContent("the board you waited at, and when and why the wait ended.");
-    expect(kept).toHaveTextContent("A board you marked in use, until the meetup closes.");
-    expect(kept).toHaveTextContent("yours or an organizer's, with who made it, when and what it changed.");
-    // Kept after the close, to count no-shows and organizers' taps.
-    expect(kept).toHaveTextContent("A tap is kept so it can be taken back, and after the meetup closes to count the no-shows and the organizers' taps.");
-    // Read as check-ins are, past meetups' too: the policy has no end to it.
-    const seen = screen.getByText(/^At a social meetup where the app finds games, each wait/);
-    expect(seen).toHaveTextContent(
-      "each wait, with its board and when and why it ended, is seen by players who have been to a meetup, as who checked in is, past meetups' too.",
-    );
-    expect(seen).toHaveTextContent("So is a board marked in use, and who marked it, until the meetup closes.");
+    expect(screen.queryByText(/At a social meetup where the app finds games/)).not.toBeInTheDocument();
+    expect(screen.getByText(/serves the website/)).not.toHaveTextContent("social meetup");
+  });
+
+  // The meetup rooms' Worker holds the line, and only while the meetup is on.
+  it("says what the room holds while a social meetup finds games, who sees it, and that it is forgotten", () => {
+    vi.stubEnv("VITE_ROOM_URL", "https://rooms.rookwood.example.com");
+    show("signed-out");
+    const kept = screen.getByText(/^At a social meetup where the app finds games, only while the meetup is on/);
+    expect(kept).toHaveTextContent("that you are looking for a game, since when, and the board you wait at.");
+    expect(kept).toHaveTextContent("How many times you said a board was in use or that nobody came.");
+    expect(kept).toHaveTextContent("And for half a minute, each tap that changed who plays or waits where, so it can be taken back.");
+    expect(kept).toHaveTextContent("None of this is put in the database. It is forgotten when the meetup closes, or 12 hours after the last tap if nobody closes it.");
+    const seen = screen.getByText(/^At a social meetup where the app finds games, who is looking/);
+    expect(seen).toHaveTextContent("is seen, while the meetup is on, by players who have been to a meetup, as who checked in is.");
+    expect(seen).toHaveTextContent("So is which boards are marked in use, but not who marked them.");
     expect(seen).toHaveTextContent("The big screen in the room shows who is waiting, by name. Nobody can read the taps in the app.");
-    const leaving = screen.getByText(/^Your waits and your taps at a social meetup go with your account/);
-    expect(leaving).toHaveTextContent("A tap someone else made that moved you forgets what it changed");
-    expect(leaving).toHaveTextContent("A board you marked in use stays marked, without your name, until the meetup closes.");
+    expect(screen.getByText(/serves the website/)).toHaveTextContent(
+      "At a social meetup where the app finds games, it also holds who is looking for one, until the meetup closes.",
+    );
+    expect(screen.queryByText(/^Your waits and your taps/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing of the rooms in the demo, whose line never leaves the tab", () => {
+    vi.stubEnv("VITE_DEMO", "true");
+    vi.stubEnv("VITE_ROOM_URL", "https://rooms.rookwood.example.com");
+    show("signed-out");
+    expect(screen.queryByText(/At a social meetup where the app finds games/)).not.toBeInTheDocument();
   });
 
   it("gives how long the services keep their own logs", () => {

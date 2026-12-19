@@ -165,6 +165,7 @@ function NightFields({
   // The grace is asked only of a night with a limit.
   const limited = draft.spaces.trim() !== "";
   const casual = draft.format === "casual";
+  const rooms = organize.roomTap !== undefined;
   // A night in a Ladder season is a Ladder night: quads, and no rounds to plan.
   const ladder = !casual && isLadderSeason(draft.seasonId, seasons);
   const duration = casual ? CASUAL_NOTE : ladder ? LADDER_NOTE : nightDurationNote(draft, { open });
@@ -421,8 +422,9 @@ function NightFields({
           </p>
         </fieldset>
       )}
-      {/* A social meetup's board count: with one, the app keeps finding games all evening. */}
-      {casual && (
+      {/* A social meetup's board count: with one, the app keeps finding games all evening. Asked
+          only where the club runs the meetup rooms that hold the line. */}
+      {casual && rooms && (
         <Field id="night-boards" label="Boards in the room" problem={problem("boards")}>
           {input("boards", "text", {
             inputMode: "numeric",
@@ -432,7 +434,7 @@ function NightFields({
           })}
         </Field>
       )}
-      {casual && (
+      {casual && rooms && (
         <p className="small muted" id="night-boards-hint">
           With a number, the app keeps finding games after the first one. Blank, everyone is paired once at the start.
         </p>

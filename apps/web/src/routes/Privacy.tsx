@@ -1,4 +1,4 @@
-import { botCheckOn, pageViewsOn } from "../lib/switched-on";
+import { botCheckOn, pageViewsOn, roomsOn } from "../lib/switched-on";
 import { OnThisPage } from "../lib/OnThisPage";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -37,6 +37,9 @@ const OTHER_SERVICES = [
 /** What Cloudflare also does while the bot check on sign-in is on. */
 const BOT_CHECK = " When you ask for a sign-in email, it also checks that a person and not a script is asking.";
 
+/** What Cloudflare also does while the build has the meetup rooms. */
+const ROOMS = " At a social meetup where the app finds games, it also holds who is looking for one, until the meetup closes.";
+
 /** Named only while the build counts page views. */
 const GOATCOUNTER = {
   name: "GoatCounter",
@@ -54,7 +57,9 @@ function servicesNow({ storedIn, mailbox }: PrivacyWording): readonly Service[] 
     storedIn === undefined ? SUPABASE : { ...SUPABASE, does: `${SUPABASE.does} The data is stored in ${storedIn}.` },
     RESEND,
     ...(mailbox ? [{ ...mailbox, does: MAILBOX_DOES }] : []),
-    ...OTHER_SERVICES.map((service) => (service.name === "Cloudflare" && botCheckOn() ? { ...service, does: service.does + BOT_CHECK } : service)),
+    ...OTHER_SERVICES.map((service) =>
+      service.name === "Cloudflare" ? { ...service, does: service.does + (botCheckOn() ? BOT_CHECK : "") + (roomsOn() ? ROOMS : "") } : service,
+    ),
   ];
   return pageViewsOn() ? [...services, GOATCOUNTER] : services;
 }
@@ -158,13 +163,15 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
               dispute or an opponent who didn&apos;t show. On a social meetup, only who you played, at which board and
               when: no result.
             </li>
-            <li>
-              At a social meetup where the app finds games: each time you looked for one, the board you waited at, and
-              when and why the wait ended. A board you marked in use, until the meetup closes. And each tap there that
-              changed who plays or waits where, yours or an organizer&apos;s, with who made it, when and what it
-              changed. A tap is kept so it can be taken back, and after the meetup closes to count the no-shows and
-              the organizers&apos; taps.
-            </li>
+            {roomsOn() && (
+              <li>
+                At a social meetup where the app finds games, only while the meetup is on: that you are looking for a
+                game, since when, and the board you wait at. A board you marked in use. How many times you said a board
+                was in use or that nobody came. And for half a minute, each tap that changed who plays or waits where,
+                so it can be taken back. None of this is put in the database. It is forgotten when the meetup closes,
+                or 12 hours after the last tap if nobody closes it.
+              </li>
+            )}
             <li>Your club rating, how it moved after each game, and your place and points at each meetup and in the season.</li>
             <li>Whether you chose to hide your rating from other players.</li>
             <li>Whether you turned off the card at the end of each meetup, and whether you turned off calendar emails.</li>
@@ -232,12 +239,14 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
             Who is on a meetup&apos;s waitlist, and in what order, is seen by players who have been to a meetup, as who
             is coming is. So is who signed up for a whole season.
           </li>
-          <li>
-            At a social meetup where the app finds games, each wait, with its board and when and why it ended, is
-            seen by players who have been to a meetup, as who checked in is, past meetups&apos; too. So is a board
-            marked in use, and who marked it, until the meetup closes. The big screen in the room shows who is
-            waiting, by name. Nobody can read the taps in the app.
-          </li>
+          {roomsOn() && (
+            <li>
+              At a social meetup where the app finds games, who is looking for a game and the board they wait at is
+              seen, while the meetup is on, by players who have been to a meetup, as who checked in is. So is which
+              boards are marked in use, but not who marked them. The big screen in the room shows who is waiting, by
+              name. Nobody can read the taps in the app.
+            </li>
+          )}
           <li>
             Your calendar&apos;s address, on your profile, shows the meetups you have a space on, from about three
             months back, to anyone who has the address. It needs no sign-in, so your calendar can read it. Only you
@@ -402,11 +411,6 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
           <p>
             Notes other players wrote about a game you played stay as they were written. If one names you, tell us what
             it said and an admin will delete the words.
-          </p>
-          <p>
-            Your waits and your taps at a social meetup go with your account. A tap someone else made that moved you
-            forgets what it changed, and keeps only who made it and when. A board you marked in use stays marked,
-            without your name, until the meetup closes.
           </p>
           {/* Supabase's Auth logs last a day on the Free plan. If the project moves to
               Pro, "a day" becomes "a week". Resend keeps sent emails for 30 days on its plans. */}

@@ -21,7 +21,10 @@ type Person = { name: string; page: Page };
 
 export function socialMeetup(room: () => Omit<SmallRoom, "players"> & { players: Person[] }) {
   test("a social meetup that keeps finding games: the map, the big screen and who played whom", async () => {
-    test.setTimeout(300_000);
+    // The line is the meetup rooms' Worker's. playwright.config.ts starts it when it has the stack's
+    // service role key, and without it the app has no board count to fill in.
+    test.skip(!process.env.VITE_ROOM_URL, "No meetup rooms: set SUPABASE_SERVICE_ROLE_KEY to the local stack's service role key");
+    test.setTimeout(400_000);
     const { organizer, players, stamp, today, startsAt } = room();
     expect(players).toHaveLength(4);
     const name = `Social meetup ${stamp}`;
@@ -83,6 +86,9 @@ export function socialMeetup(room: () => Omit<SmallRoom, "players"> & { players:
     expect(await opponentOf(b1)).toBe(b2);
     expect(await opponentOf(b2)).toBe(b1);
     await a1.page.screenshot({ path: test.info().outputPath("social-player-first-game.png"), fullPage: true });
+
+    // "Find me a game" does not end a game made in the last minute, so the first games get their minute.
+    await a1.page.waitForTimeout(61_000);
 
     // a1's game is over and nobody waits: a1 waits at a board for the next one who asks.
     await a1.page.getByRole("button", { name: "Find me a game" }).click();

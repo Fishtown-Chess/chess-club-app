@@ -9,6 +9,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up for development (or [CLAUDE
 | Path | What |
 | --- | --- |
 | `apps/web/` | React + Vite + TypeScript web app, built to static files for Cloudflare Pages |
+| `apps/room/` | Optional Cloudflare Worker that holds the line at a social meetup while it is on |
 | `packages/rules/` | Pure TypeScript rules: pairings, standings, tiebreaks, ratings, and the Ladder for later |
 | `supabase/` | Database migrations, edge functions, seed data, pgTAP tests |
 | `.github/` | CI, deploys, issue and PR templates, labels |

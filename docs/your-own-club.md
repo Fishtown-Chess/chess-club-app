@@ -28,6 +28,7 @@ For the real thing on your machine, with a database, sign-in emails caught in a 
 | [Resend](https://resend.com) | Sends the sign-in emails and the calendar emails. Supabase's built-in sender only delivers to your own project's team | Yes |
 | Google Cloud | An OAuth client, for "Continue with Google" | Optional |
 | Cloudflare Turnstile | A bot check before a sign-in email is sent | Optional |
+| Cloudflare Workers | Holds the line at a social meetup that keeps finding games all evening | Optional |
 | [GoatCounter](https://www.goatcounter.com) | Page views, with no cookie and no ids | Optional |
 
 ## Make it yours
@@ -126,7 +127,7 @@ Fix the file's one import to reach the app from there (`../../apps/web/src/demo/
 
 Then check it as a player would: sign out, ask for a sign-in email on a phone, and sign in with its code.
 
-The optional pieces each have their steps in the runbook, in the order that locks nobody out: [the bot check](runbook.md#turn-on-the-bot-check-on-sign-in), [page views](runbook.md#turn-on-page-views) and [calendar emails](runbook.md#send-calendar-emails-from-the-hosted-project). Google sign-in is an OAuth client whose id and secret go in the Supabase dashboard under Authentication > Providers.
+The optional pieces each have their steps in the runbook, in the order that locks nobody out: [the bot check](runbook.md#turn-on-the-bot-check-on-sign-in), [page views](runbook.md#turn-on-page-views), [calendar emails](runbook.md#send-calendar-emails-from-the-hosted-project) and [the board count at social meetups](runbook.md#turn-on-the-board-count-at-social-meetups). Google sign-in is an OAuth client whose id and secret go in the Supabase dashboard under Authentication > Providers.
 
 ## What runs by itself
 
@@ -144,4 +145,5 @@ A failed deploy, backup or keepalive opens an issue in your repository. The jobs
 - **Supabase** pauses a free project that has had no requests for about a week, which is what the daily keepalive prevents. It keeps no backup you can download, which is what the weekly dump is for.
 - **Resend** sends about 100 emails a day on its free plan. Sign-in emails and calendar emails share it: the functions stop at 60 calendar emails in any 24 hours and leave the rest for sign-in.
 - **GitHub Actions** minutes are unlimited on a public repository and limited on a private one. A private fork on the free plan also saves branch protection without enforcing it.
+- **Cloudflare Workers** allows 100,000 requests a day on its free plan, and as many rows written by Durable Objects. A meetup's tap is one request and a few rows, so a club's evening is far inside it. Past the limit the Worker answers with an error until midnight UTC, and the app says it could not reach the room.
 - **Cloudflare Pages** has a monthly limit on builds, which this app doesn't use: the site is built on GitHub and uploaded.

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import type { EventStore, UpcomingNight } from "../events/events";
 import { LOAD_FAILED } from "../lib/Waiting";
@@ -193,7 +193,15 @@ describe("how a night works", () => {
       "Next round. Repeat until there isn't one.",
       "Go home with season points, a club rating that moved one way or the other, and possibly bragging rights with friends and family.",
     ]);
+    // Without the meetup rooms the app finds nobody a game, and the steps don't say it does.
+    const plain = within(screen.getByRole("region", { name: "A casual meetup" })).getAllByRole("listitem");
+    expect(plain).toHaveLength(6);
+    expect(plain.map((step) => step.textContent).join(" ")).not.toMatch(/Find me a game|I'm leaving/);
+    cleanup();
+    vi.stubEnv("VITE_ROOM_URL", "https://rooms.rookwood.example.com");
+    showPage("how");
     const casual = within(screen.getByRole("region", { name: "A casual meetup" })).getAllByRole("listitem");
+    vi.unstubAllEnvs();
     expect(casual).toHaveLength(8);
     expect(casual[1]).toHaveTextContent("Show up and check in on your phone.");
     // The app finds a game for whoever asks, and stops when they go.

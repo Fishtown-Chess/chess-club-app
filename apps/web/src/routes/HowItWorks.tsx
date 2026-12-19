@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { FoldRow } from "../lib/FoldRow";
+import { findsGamesOn } from "../lib/switched-on";
 import { ClubPages } from "../terms/ClubPages";
 
 /** A competitive (Swiss) night, step by step. Checking in is how the app knows to pair you. */
@@ -12,6 +13,12 @@ const COMPETITIVE_STEPS = [
   "Report your result.",
   "Next round. Repeat until there isn't one.",
   "Go home with season points, a club rating that moved one way or the other, and possibly bragging rights with friends and family.",
+];
+
+/** What a casual night's steps add where the app can keep finding games: only a build with the meetup rooms, or the demo. */
+const FINDING_STEPS = [
+  "Nobody free? Tap Find me a game. The app sends you to someone who's waiting, or gives you a board to wait at, or a place in line for the next one free.",
+  "Heading home? Tap I'm leaving, so the app stops finding you games.",
 ];
 
 /** A casual night: one game set to start, then whoever's free, or whoever the app finds. */
@@ -27,10 +34,11 @@ const CASUAL_STEPS = [
 ];
 
 /** The two kinds of meetup, each with its steps. */
-const NIGHT_KINDS = [
-  { id: "how-competitive", heading: "A competitive meetup", steps: COMPETITIVE_STEPS },
-  { id: "how-casual", heading: "A casual meetup", steps: CASUAL_STEPS },
-] as const;
+const nightKinds = () =>
+  [
+    { id: "how-competitive", heading: "A competitive meetup", steps: COMPETITIVE_STEPS },
+    { id: "how-casual", heading: "A casual meetup", steps: findsGamesOn() ? CASUAL_STEPS : CASUAL_STEPS.filter((step) => !FINDING_STEPS.includes(step)) },
+  ] as const;
 
 /** One kind's steps. Numbered in CSS; the role keeps it a list in Safari, which drops it with the list style. */
 function StepList({ steps }: { steps: readonly string[] }) {
@@ -48,7 +56,7 @@ function HowANightWorks() {
   return (
     <>
       <p>Two kinds of meetup. Each one says which it is.</p>
-      {NIGHT_KINDS.map(({ id, heading, steps }) => (
+      {nightKinds().map(({ id, heading, steps }) => (
         <section key={id} className="landing-section" aria-labelledby={id}>
           <h2 className="label" id={id}>
             {heading}
@@ -67,7 +75,7 @@ export function HowANightWorksQuestions() {
       <h2 className="label" id="faq-how">
         How a meetup works
       </h2>
-      {NIGHT_KINDS.map(({ id, heading, steps }) => (
+      {nightKinds().map(({ id, heading, steps }) => (
         <details key={id} className="earlier faq-question">
           <summary className="label">{heading}</summary>
           <StepList steps={steps} />

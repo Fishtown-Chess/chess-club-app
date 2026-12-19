@@ -51,6 +51,16 @@ export const ON_THE_BOARDS = "On the boards";
 export const UNDO_SECONDS = 10;
 /** A tap the database refused: the screen has loaded the meetup again by the time this is read. */
 export const ROOM_MOVED_ON = "That didn't go through: the room changed first. This is how things stand now.";
+/** "Find me a game" within a minute of a pairing: the database does not end a game that has not been played. */
+export const TOO_SOON = "You were only just paired. Give it a minute, or say what you see at the board.";
+/** "A game is already on here" a fourth time at one meetup: the room takes three from one player. */
+export const SAID_ENOUGH = "You've marked three boards in use at this meetup. Ask an organizer to mark this one.";
+/** "Nobody is here" a fourth time at one meetup: the room takes three from one player. */
+export const SAID_NOBODY_ENOUGH = "You've said nobody came three times at this meetup. Ask an organizer to find you a game.";
+/** What a refused tap says: the limit it met, or that the room changed first. */
+export function refusalWords(code: string): string {
+  return code === "FSK08" ? TOO_SOON : code === "FSK09" ? SAID_ENOUGH : code === "FSK10" ? SAID_NOBODY_ENOUGH : ROOM_MOVED_ON;
+}
 /** "Undo" after the 30 seconds, or after someone the tap moved has tapped or left. */
 export const UNDO_TOO_LATE = "Too late to undo that: the room has moved on.";
 export const TAP_FAILED = "That didn't go through. Check your connection and try again.";
