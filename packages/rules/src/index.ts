@@ -26,7 +26,9 @@ export {
   NO_SHOW_WINDOW_MS,
   OWN_LEAVE_WINDOW_MS,
   SAY_IN_USE_LIMIT,
+  SAY_NOBODY_LIMIT,
   SAY_WINDOW_MS,
+  changeBoards,
   closeRoom,
   endGame,
   findMeAGame,
@@ -36,9 +38,11 @@ export {
   leaveRoom,
   markInUse,
   saidInUseEnough,
+  saidNobodyEnough,
   sayGameOnHere,
   sayNobody,
   seatWith,
+  settleRoom,
   startRoom,
   stopLooking,
   tooSoonToEnd,
@@ -48,6 +52,17 @@ export {
   type RoomWait,
   type Whereabouts,
 } from "./casual-room.ts";
+
+export {
+  TAKE_BACK_WINDOW_MS,
+  organizerTap,
+  playerTap,
+  takeBack,
+  type OrganizerTap,
+  type PlayerTap,
+  type TapRefusal,
+  type Tapped,
+} from "./casual-taps.ts";
 
 export {
   endOfNightCard,

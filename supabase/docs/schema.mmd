@@ -183,33 +183,6 @@ erDiagram
         uuid resolved_by FK
         timestamptz resolved_at
     }
-    casual_waits {
-        uuid id PK
-        bigint seq "the order of waits that began together"
-        uuid event_id FK
-        uuid user_id FK "one live wait per player per night"
-        smallint board "nullable: null = next in line; one live wait per board"
-        timestamptz waiting_since
-        timestamptz ended_at "nullable"
-        text ended_by "paired | stopped | dropped | left | unpaired | closed"
-        uuid game_id FK "nullable; the game the wait ended in"
-    }
-    casual_boards_in_use {
-        uuid event_id PK, FK
-        smallint board PK "a game on it that the app does not know"
-        timestamptz marked_at
-        uuid marked_by FK "nullable"
-    }
-    casual_taps {
-        uuid id PK
-        uuid event_id FK
-        uuid actor_id FK
-        text action "find | stop | nobody | in_use | find_for | drop | end | seat | mark | free"
-        boolean by_organizer
-        timestamptz tapped_at
-        jsonb changed "what the tap changed, so it can be taken back for 30 seconds"
-        timestamptz taken_back_at "nullable"
-    }
 
     %% ---------- Derived (trigger / service role only) ----------
     ratings {
@@ -388,12 +361,6 @@ erDiagram
     profiles ||--o{ result_confirmations : "confirms"
     profiles ||--o{ result_flags : "flags"
     profiles ||--o{ no_show_claims : "claims / is absent in"
-    events ||--o{ casual_waits : "the line, with a board count (0102)"
-    profiles ||--o{ casual_waits : "waits"
-    games ||--o{ casual_waits : "ends two waits"
-    events ||--o{ casual_boards_in_use : "boards taken without the app"
-    events ||--o{ casual_taps : "every tap, kept"
-    profiles ||--o{ casual_taps : "taps"
 
     games ||--o{ rating_history : "final game writes 2 rows"
     profiles ||--o{ rating_history : "rating moves"
