@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CasualPlayer } from "./casual.ts";
 import {
+  FIND_GAP_MS,
+  SAY_IN_USE_LIMIT,
+  SAY_NOBODY_LIMIT,
+  changeBoards,
   closeRoom,
   endGame,
   findMeAGame,
@@ -9,18 +13,21 @@ import {
   lastOpponent,
   leaveRoom,
   markInUse,
+  saidInUseEnough,
+  saidNobodyEnough,
   sayGameOnHere,
   sayNobody,
   seatWith,
+  settleRoom,
   startRoom,
   stopLooking,
+  tooSoonToEnd,
   whereIs,
   type CasualRoom,
 } from "./casual-room.ts";
 
-// The same nine people, the same three boards and the same evening as
-// supabase/tests/90_a_social_meetup_with_a_board_count.sql, so the two copies of the rule are tested
-// against each other. Eight check in a minute apart before the start; the ninth arrives late.
+// Nine people, three boards and one evening. Eight check in a minute apart before the start; the
+// ninth arrives late.
 const id = (n: number) => `90000000-0000-4000-8000-00000000000${n}`;
 const RATINGS = [1500, 1200, 1200, 900, 800, 700, 400, 400];
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 17, 21, minute)).toISOString();
@@ -29,7 +36,7 @@ const n = (player: string) => player.slice(-1);
 const bySince = (a: { since: string; seq: number }, b: { since: string; seq: number }) =>
   Date.parse(a.since) - Date.parse(b.since) || a.seq - b.seq;
 
-/** The room as the pgTAP file prints it: a line a board in use, then the people with no board. */
+/** The room in words: a line a board in use, then the people with no board. */
 function show(room: CasualRoom): string[] {
   const live = room.games.filter((game) => game.endedAt === null);
   const boards = new Set([...live.map((game) => game.board), ...room.waits.flatMap((wait) => wait.board ?? []), ...room.inUse]);
@@ -93,7 +100,7 @@ describe("a social meetup with a board count", () => {
   });
 
   it("rule 9: one player alone starts nothing", () => {
-    expect(startRoom(eight.slice(0, 1), 3, at(0))).toEqual({ boards: 3, games: [], waits: [], inUse: [], made: 0 });
+    expect(startRoom(eight.slice(0, 1), 3, at(0))).toEqual({ boards: 3, games: [], waits: [], inUse: [], saidInUse: [], saidNobody: [], made: 0 });
   });
 
   it("rules 1 and 4: Find me a game ends your game, and the board it frees goes to the line", () => {
@@ -316,6 +323,71 @@ describe("a social meetup with a board count", () => {
   it("rule 4: the board a tap frees goes to the line, while the one who tapped is sent to someone waiting", () => {
     step(findMeAGame(room, id(8), at(100)));
     expect(show(room)).toEqual(["1: 5 waits", "2: in use", "3: 6 v 8"]);
+  });
+
+  it("rule 11: Find me a game does not end a game made less than a minute ago", () => {
+    // Five at two boards: two games, and the last to check in next in line.
+    const start = startRoom(eight.slice(0, 5), 2, at(0));
+    const soon = new Date(Date.parse(at(0)) + FIND_GAP_MS - 1).toISOString();
+    expect(tooSoonToEnd(start, id(1), soon)).toBe(true);
+    expect(findMeAGame(start, id(1), soon)).toBe(start);
+    // Someone in no game ends none, so they are found one whenever they ask.
+    expect(tooSoonToEnd(start, id(5), soon)).toBe(false);
+    expect(tooSoonToEnd(start, id(9), soon)).toBe(false);
+    // A minute on it is a game, and it ends.
+    expect(tooSoonToEnd(start, id(1), at(1))).toBe(false);
+    const next = findMeAGame(start, id(1), at(1));
+    expect(problems(next)).toEqual([]);
+    expect(whereIs(next, id(1), at(1))).toMatchObject({ kind: "playing", opponent: id(5) });
+    // So the one who tapped cannot take the next in line too by tapping again at once.
+    expect(findMeAGame(next, id(1), at(1))).toBe(next);
+  });
+
+  it("rule 11: one player says a game is already on here of three boards, and no more", () => {
+    // Three at six boards: one game, and the odd one out waits at a board of their own.
+    let alone = startRoom(eight.slice(0, 3), 6, at(0));
+    const waiter = alone.waits[0]!.player;
+    for (let said = 1; said <= SAY_IN_USE_LIMIT; said += 1) {
+      expect(saidInUseEnough(alone, waiter)).toBe(false);
+      alone = sayGameOnHere(alone, waiter, at(said));
+      expect(problems(alone)).toEqual([]);
+      expect(alone.inUse).toHaveLength(said);
+    }
+    // They were given a board each time, and have one now: the fourth is not theirs to mark.
+    expect(whereIs(alone, waiter, at(4))).toMatchObject({ kind: "waiting", board: 5 });
+    expect(saidInUseEnough(alone, waiter)).toBe(true);
+    expect(sayGameOnHere(alone, waiter, at(4))).toBe(alone);
+    // The limit is each player's own, and an organizer's mark counts toward nobody's.
+    expect(saidInUseEnough(markInUse(alone, 6), alone.games[0]!.white)).toBe(false);
+    expect(markInUse(alone, 6).inUse).toHaveLength(SAY_IN_USE_LIMIT + 1);
+  });
+
+  it("rule 11: one player says nobody is here of three pairings, and no more", () => {
+    // Three at six boards: one game, and the odd one out waits at a board of their own.
+    let three = startRoom(eight.slice(0, 3), 6, at(0));
+    for (let said = 1; said <= SAY_NOBODY_LIMIT; said += 1) {
+      expect(saidNobodyEnough(three, id(1))).toBe(false);
+      // Each time the other is out of the line; whoever taps next is sent to the one who said so.
+      three = sayNobody(three, id(1), at(1));
+      for (const other of [id(2), id(3)]) three = findMeAGame(three, other, at(1));
+      expect(problems(three)).toEqual([]);
+      expect(whereIs(three, id(1), at(1)).kind).toBe("playing");
+    }
+    expect(saidNobodyEnough(three, id(1))).toBe(true);
+    expect(sayNobody(three, id(1), at(1))).toBe(three);
+    // The limit is each player's own.
+    expect(saidNobodyEnough(three, id(2))).toBe(false);
+  });
+
+  it("a board added while the meetup is on goes to the line at once", () => {
+    const full = startRoom(eight.slice(0, 5), 2, at(0));
+    expect(show(full)).toEqual(["1: 2 v 1", "2: 4 v 3", "line: 5"]);
+    expect(changeBoards(full, 2, at(1))).toBe(full);
+    const more = changeBoards(full, 3, at(1));
+    expect(problems(more)).toEqual([]);
+    expect(show(more)).toEqual(["1: 2 v 1", "2: 4 v 3", "3: 5 waits"]);
+    // A room put together from parts is settled the same way.
+    expect(show(settleRoom({ ...full, boards: 3 }, at(1)))).toEqual(show(more));
   });
 
   it("rule 10: closing the meetup ends every game and every wait", () => {

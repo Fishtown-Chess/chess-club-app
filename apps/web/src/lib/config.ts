@@ -14,6 +14,11 @@ export interface Config {
    * "https://example.goatcounter.com/count". Left out, which is the usual case, nothing is counted.
    */
   goatCounterUrl?: string;
+  /**
+   * The meetup rooms' Worker (apps/room), such as "https://meetup-rooms.example.workers.dev". Left
+   * out, a social meetup has no board count and is paired once, as before. Public, like the others.
+   */
+  roomUrl?: string;
 }
 
 type Env = Record<string, string | boolean | undefined>;
@@ -42,10 +47,12 @@ export function readConfig(env: Env): Config {
   }
   const turnstileSiteKey = value("VITE_TURNSTILE_SITE_KEY");
   const goatCounterUrl = value("VITE_GOATCOUNTER_URL");
+  const roomUrl = value("VITE_ROOM_URL");
   return {
     supabaseUrl,
     supabaseAnonKey: value("VITE_SUPABASE_ANON_KEY"),
     ...(turnstileSiteKey ? { turnstileSiteKey } : {}),
     ...(goatCounterUrl ? { goatCounterUrl } : {}),
+    ...(roomUrl ? { roomUrl } : {}),
   };
 }

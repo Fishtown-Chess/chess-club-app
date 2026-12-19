@@ -51,13 +51,13 @@ These are the ones that have bitten. Tests enforce the first three.
 
 ## Tables
 
-Thirty-nine, all in `public`. Column details are in the migrations' `comment on` lines and the diagram.
+Thirty-six, all in `public`. Column details are in the migrations' `comment on` lines and the diagram.
 
 | Group | Tables |
 | --- | --- |
 | People | `profiles` (one per auth user; no email), `roles`, `player_bans`, `player_concerns`, `how_they_heard`, `calendar_tokens`, `first_checkins` (when an account first checked in; no API role reads it) |
 | Nights | `leagues`, `league_organizers`, `seasons`, `season_signups`, `events` (`format` is `swiss`, `casual` or `ladder`), `event_signups`, `event_checkins`, `event_declines`, `bye_requests`, `event_sections`, `event_section_members` |
-| Play | `rounds`, `games`, `result_submissions`, `result_confirmations` (no longer written), `result_flags` (disputes), `no_show_claims`, `casual_waits` (who is looking for a game at a casual night with a board count), `casual_boards_in_use` (boards in use without the app), `casual_taps` (each tap that changed the room, so it can be taken back; no API role reads it) |
+| Play | `rounds`, `games`, `result_submissions`, `result_confirmations` (no longer written), `result_flags` (disputes), `no_show_claims` |
 | Derived | `ratings`, `rating_history`, `event_results`, `season_standings`, `ladder_positions` (the Ladder's) |
 | What players say | `night_feedback` (no player column), `night_feedback_done`, `club_notes`, `club_note_dismissals` |
 | Audit | `audit_log` |
@@ -88,8 +88,7 @@ Two layers. Table grants are the ceiling: `anon` has nothing, `authenticated` ha
 | `event_declines` | own, while open and not checked in | read all; `night_unanswered()` | as organizer | no |
 | `season_signups` | read all; insert (through `sign-up` only) and delete own while the season is not over, which signs them up for or off its nights | read all | as organizer | no |
 | `calendar_tokens` | read own; a new feed token through `rotate_calendar_feed()` | own only | own only | no |
-| `email_outbox`, `first_checkins`, `club_settings`, `casual_taps` | nothing | nothing | nothing | n/a |
-| `casual_waits`, `casual_boards_in_use` | read; written only by their own taps at a casual night with a board count: `find_me_a_game()`, `stop_looking()`, `say_what_i_see()`, and `take_back_my_tap()` within 30 seconds | read; their six taps through `casual_organizer_tap_as()`, for the `casual-night` function | as organizer | no; every tap is kept in `casual_taps` |
+| `email_outbox`, `first_checkins`, `club_settings` | nothing | nothing | nothing | n/a |
 | `bye_requests` | read all; own through `request_bye()` / `withdraw_bye()` | anyone checked in, the same way | as organizer | yes |
 | `event_sections`, `event_section_members` | read | read; written only by the functions that seat, pair and take back | as organizer | yes |
 | `rounds`, `games` | read | write, but in a closed night only correct a final result; never forge a report or dispute; swap two players' seats before they play through `swap_players()`; on a night in rating sections every round is one section's. A game of a night that is not closed is written through `settle-result` only | as organizer, and anything in a closed night | yes |

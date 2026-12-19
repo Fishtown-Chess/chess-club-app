@@ -957,7 +957,8 @@ describe("the night form's kind of night and its rounds", () => {
   });
 
   it("asks a social meetup how many boards are in the room, and saves the count", async () => {
-    const organize = organizerStore();
+    // A club that runs the meetup rooms: its store has the organizer's taps.
+    const organize = organizerStore({ roomTap: vi.fn(() => Promise.resolve(null)) });
     show("/organize/nights/new", organize);
     await screen.findByLabelText("Name");
     type("Name", "Social Sunday");
@@ -977,6 +978,13 @@ describe("the night form's kind of night and its rounds", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     expect(await screen.findByText("/organize/nights/e9")).toBeInTheDocument();
     expect(organize.createNight).toHaveBeenCalledWith(expect.objectContaining({ format: "casual", boards: 25 }));
+  });
+
+  it("does not ask for a board count where the club runs no meetup rooms", async () => {
+    show("/organize/nights/new", organizerStore());
+    await screen.findByLabelText("Name");
+    fireEvent.click(screen.getByRole("radio", { name: "Casual" }));
+    expect(screen.queryByLabelText("Boards in the room")).toBeNull();
   });
 
   it("saves a Swiss night set to start each round by hand", async () => {

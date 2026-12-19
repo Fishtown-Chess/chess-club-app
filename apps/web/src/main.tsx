@@ -13,6 +13,7 @@ import { supabaseLeagues } from "./leagues/supabase-leagues";
 import { supabaseCameBack } from "./came-back/supabase-came-back";
 import type { Backend } from "./backend";
 import { supabaseEvents } from "./events/supabase-events";
+import { roomClient } from "./events/room";
 import { supabaseFeedback } from "./feedback/supabase-feedback";
 import { supabaseFunctions } from "./functions/supabase-functions";
 import { watchInstallPrompt } from "./install/install";
@@ -108,13 +109,15 @@ async function connect(): Promise<{ backend: Backend; DemoBar: typeof import("./
   startPageViews(config.goatCounterUrl);
   // Made at once, before anything is waited for: the session source listens to the Auth client
   // from the moment it starts, for a stored session that ends before the app is on screen.
+  // The meetup rooms' Worker, when the club runs one: called with the member's own sign-in.
+  const rooms = config.roomUrl ? roomClient(config.roomUrl, async () => (await client.auth.getSession()).data.session?.access_token ?? null) : null;
   const backend: Backend = {
     source: supabaseSessionSource(client),
     signIn: supabaseSignIn(client, config, window.location.origin),
     profiles: supabaseProfiles(client),
-    events: supabaseEvents(client),
+    events: supabaseEvents(client, rooms),
     functions: supabaseFunctions(client),
-    organize: supabaseOrganize(client),
+    organize: supabaseOrganize(client, rooms),
     people: supabasePeople(client),
     feedback: supabaseFeedback(client),
     cameBack: supabaseCameBack(client),

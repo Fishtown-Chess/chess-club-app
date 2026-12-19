@@ -276,6 +276,18 @@ GoatCounter counts which screens are opened: no cookie, and every id taken out o
 
 The privacy page names GoatCounter by itself once the variable is set. To turn it off, delete the variable and deploy.
 
+## Turn on the board count at social meetups
+
+A casual night can be given a number of boards, and then it keeps finding games all evening: a player taps "Find me a game" and the app pairs them when a board and an opponent are free. The line is held by a small Cloudflare Worker (`apps/room`), not the database, and is forgotten when the meetup closes. The app is built for it and it is off: without the Worker the meetup form has no board count, and a casual night is paired once.
+
+1. The Cloudflare API token in the repository's secrets needs a second permission, "Workers Scripts: Edit". Edit the token in the Cloudflare dashboard; its value does not change.
+2. From a checkout, signed in to Cloudflare (`pnpm --filter @fscc/room exec wrangler login`), deploy it once: `pnpm --filter @fscc/room run deploy`. It prints the Worker's address, `https://meetup-rooms.<your-subdomain>.workers.dev`.
+3. Give it its three secrets, each with `pnpm --filter @fscc/room exec wrangler secret put <NAME>`: `SUPABASE_URL` and `SUPABASE_ANON_KEY`, the same two values as the repository's secrets, and `SUPABASE_SERVICE_ROLE_KEY`, from the Supabase dashboard under Project Settings > API keys. The last one can read and write everything, so it goes nowhere else: not in GitHub and not in the site.
+4. In GitHub, add the repository variable `ROOM_URL` with the Worker's address (Settings > Secrets and variables > Actions > Variables), and run the Deploy workflow, or merge anything. From then on every deploy publishes the Worker again and builds the site to call it.
+5. Check it: `curl -i <the address>/rooms/00000000-0000-4000-8000-000000000000` answers 401. Then make a casual meetup in the app: the form now asks "Boards in the room".
+
+To turn it off, delete the variable and deploy. Meetups that already have a board count go back to being paired once. The Worker keeps nothing after a meetup, so there is nothing to clean up; delete it in the Cloudflare dashboard if you like.
+
 ## Check a deployed edge function answers
 
 A merge to `main` deploys every function. From a machine that can reach supabase.co:

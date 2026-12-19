@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RoomTapRefusedError, type EventStore, type RoomTap } from "../events/events";
 import { Tray } from "../lib/Tray";
-import { buttonFor, cardWords, ROOM_MOVED_ON, sayOffer, TAP_FAILED, tapNote, UNDO_SECONDS, UNDO_TOO_LATE, UNDONE, type Seat } from "./find-a-game";
+import { buttonFor, cardWords, refusalWords, ROOM_MOVED_ON, sayOffer, TAP_FAILED, tapNote, UNDO_SECONDS, UNDO_TOO_LATE, UNDONE, type Seat } from "./find-a-game";
 
 interface Props {
   events: { roomTap: NonNullable<EventStore["roomTap"]>; takeBackTap: NonNullable<EventStore["takeBackTap"]> };
@@ -45,7 +45,7 @@ export function FindAGame({ events, eventId, seat, reload }: Props) {
   });
 
   /** One write at a time, then the meetup as the database has it now. */
-  async function send(write: () => Promise<void>, refused: string) {
+  async function send(write: () => Promise<void>, refused: (code: string) => string) {
     if (busy) return;
     tapped.current = true;
     setBusy(true);
@@ -56,7 +56,7 @@ export function FindAGame({ events, eventId, seat, reload }: Props) {
       await write();
     } catch (error) {
       setNote(null);
-      if (error instanceof RoomTapRefusedError) setMovedOn(refused);
+      if (error instanceof RoomTapRefusedError) setMovedOn(refused(error.code));
       else {
         console.error("Could not send a tap at a social meetup", error);
         setFailed(true);
@@ -72,13 +72,13 @@ export function FindAGame({ events, eventId, seat, reload }: Props) {
       // No tap came back: nothing changed, because the room was no longer as this screen showed it.
       if (tapId === null) setMovedOn(ROOM_MOVED_ON);
       setNote(tapId === null ? null : { text: tapNote(made, seat), tapId });
-    }, ROOM_MOVED_ON);
+    }, refusalWords);
 
   const undo = (tapId: string) =>
     send(async () => {
       await events.takeBackTap(tapId);
       setNote({ text: UNDONE, tapId: null });
-    }, UNDO_TOO_LATE);
+    }, () => UNDO_TOO_LATE);
 
   const words = cardWords(seat);
   const button = buttonFor(seat);

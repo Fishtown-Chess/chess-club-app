@@ -9,6 +9,7 @@ This is the app that runs a chess club's weekly night. It is small and volunteer
 | Path | What | Checks |
 | --- | --- | --- |
 | `apps/web` | React + Vite + TypeScript. Builds to static files for Cloudflare Pages. | ESLint, tsc, Vitest, Playwright per feature |
+| `apps/room` | An optional Cloudflare Worker with one Durable Object a social meetup: who is looking for a game, until the meetup closes. Games stay in Postgres. | ESLint, tsc, Vitest |
 | `packages/rules` | Pure TypeScript: pairings, standings, tiebreaks, ratings, and the Ladder for later. No framework or Supabase imports. | ESLint, tsc, Vitest (required for any change) |
 | `supabase/` | Migrations, edge functions, seed data, pgTAP tests. | pgTAP against local Supabase; `deno check`, `deno lint` and Deno tests for the functions |
 | `site/`, `docs/` | The static pages and writing. Nothing here deploys `site/`. | none |
@@ -131,6 +132,8 @@ Repository **variable** `CLOUDFLARE_PAGES_PROJECT`: the name of the Cloudflare P
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` are what turn sign-in on for the public site: without them the build has no project to talk to. `SUPABASE_ANON_KEY` holds the project's publishable key.
 
 Repository **variables** `TURNSTILE_SITE_KEY` and `GOATCOUNTER_URL`: both optional, both public, and both off while they do not exist. The first turns on the bot check on sign-in, the second page views; `deploy.yml` hands them to the web build. The runbook has the steps for each, in the order that locks nobody out.
+
+Repository **variable** `ROOM_URL`: optional and public, the address of the meetup rooms' Worker (`apps/room`). While it exists, `deploy.yml` publishes the Worker after the migrations and builds the site to call it, and the Cloudflare token also needs "Workers Scripts: Edit". The Worker's own three secrets are set on Cloudflare, not here. [The runbook](docs/runbook.md#turn-on-the-board-count-at-social-meetups) has the steps.
 
 Repository **variable** `BACKUP_AGE_RECIPIENT`: the age public keys (`age1...`) that database backups are encrypted to, separated by spaces, one per admin who may restore. It is a variable, not a secret, because a public key is safe to show; the private halves never go to GitHub. [docs/runbook.md](docs/runbook.md#set-up-your-key-once-per-admin) says how to make a key. Until it exists `backup.yml` skips, and so does the backup before each deploy.
 

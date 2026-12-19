@@ -2550,6 +2550,23 @@ describe("the demo's social meetup that keeps finding games", () => {
     await expect(on.tap(DEMO_NIGHT_ID, { kind: "say", seen: "nobody" })).rejects.toMatchObject({ code: "FSK06" });
   });
 
+  it("does not end a game made less than a minute ago, or mark a fourth board for one player, as the database refuses them", async () => {
+    const on = await started(12);
+    // The demo's first games are a minute old, so the first tap ends one, and the player waits at a board.
+    await on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: gameOf(await on.load(), ME)!.gameId });
+    // Three boards marked in use, each time given the next free one, and no fourth.
+    for (let said = 0; said < 3; said += 1) await on.tap(DEMO_NIGHT_ID, { kind: "say", seen: "in_use" });
+    const third = seat(await on.load(), ME);
+    expect(third).toMatchObject({ kind: "waiting" });
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "say", seen: "in_use" })).rejects.toMatchObject({ name: "RoomTapRefusedError", code: "FSK09" });
+    expect(seat(await on.load(), ME)).toEqual(third);
+    // Others ask for a game until one is sent to the player. That game is new: a tap does not end it.
+    for (let asked = 0; asked < 5 && !gameOf(await on.load(), ME); asked += 1) on.demo.someoneWantsAGame();
+    const paired = gameOf(await on.load(), ME)!;
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "find", endingGameId: paired.gameId })).rejects.toMatchObject({ name: "RoomTapRefusedError", code: "FSK08" });
+    expect(gameOf(await on.load(), ME)!.gameId).toBe(paired.gameId);
+  });
+
   it("puts a late arrival in line the moment they check in", async () => {
     const on = await started(12);
     const start = await on.load();

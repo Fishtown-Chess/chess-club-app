@@ -12,11 +12,12 @@ import type { Database, Json } from "../lib/database.types";
 import { besideName } from "../events/events";
 import { NameTakenError } from "../profile/profile";
 import { NIGHT_COLUMNS, settingsObject, toNight, type NightRow } from "../events/night-row";
-import { PairedOnError, StaleError, type Member, type NightFields, type OrganizerNight, type OrganizerStore, type SeasonFields } from "./organize";
+import { PairedOnError, StaleError, type Member, type NightFields, type OrganizerNight, type OrganizerStore, type OrganizerTap, type SeasonFields } from "./organize";
 import { latestSettled, type SettledAuditRow } from "./settled";
 import type { CasualNightAnswer, SaveNightAnswer, SettleResultAnswer } from "@fscc/rules";
 import { sendEmailsDue } from "../functions/emails-due";
 import { DatabaseRefusal, writeThrough } from "../functions/write-through";
+import { RoomRefusedError, type RoomClient } from "../events/room";
 
 type Client = SupabaseClient<Database>;
 
@@ -27,18 +28,17 @@ type Client = SupabaseClient<Database>;
  */
 const ROOM_MOVED = new Set(["FSK03", "FSK04", "FSK05", "FSK06", "FSK07"]);
 
-async function roomMoved<T>(write: Promise<T>): Promise<T> {
+async function roomMoved<T>(call: Promise<T>): Promise<T> {
   try {
-    return await write;
+    return await call;
   } catch (error) {
-    throw error instanceof DatabaseRefusal && ROOM_MOVED.has(error.code) ? new StaleError() : error;
+    throw error instanceof RoomRefusedError && ROOM_MOVED.has(error.code) ? new StaleError() : error;
   }
 }
 
 /** A night's columns, with the season the organizer put it in. */
 const ORGANIZER_NIGHT_COLUMNS = `${NIGHT_COLUMNS}, season_id` as const;
 
-const toOrganizerNight = (row: NightRow & { season_id: string | null }): OrganizerNight => ({ ...toNight(row), seasonId: row.season_id });
 
 /**
  * The league a season or night is saved with: the one given, or none named, which
@@ -113,7 +113,19 @@ const unknownName = (userId: string) => `Someone (${userId.slice(0, 8)})`;
 /** `%` and `_` in a name are letters to look for, not wildcards. */
 const literal = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-export function supabaseOrganize(client: Client): OrganizerStore {
+/**
+ * `rooms` is the meetup rooms' Worker. Without it no meetup keeps finding games: a meetup's board
+ * count is left out, the form does not ask for one, and the store has no taps.
+ */
+export function supabaseOrganize(client: Client, rooms: RoomClient | null = null): OrganizerStore {
+  const toOrganizerNight = (row: NightRow & { season_id: string | null }): OrganizerNight => {
+    const night = toNight(row);
+    return { ...(rooms === null && typeof night.boards === "number" ? { ...night, boards: null } : night), seasonId: row.season_id };
+  };
+  // The pairing, the close and the board count are the database's. The room hears of each at its
+  // next tap in any case; told now, every screen shows it at once.
+  const tellRoom = (eventId: string) => void rooms?.sync(eventId).catch(() => undefined);
+
   return {
     async loadNights() {
       // How many are coming, here and played on each night come in the same request: three
@@ -160,6 +172,7 @@ export function supabaseOrganize(client: Client): OrganizerStore {
       stillAsSeenThrough(
         await saveNight(client, { eventId: id, changes: { ...nightRow(fields), format: fields.format, settings }, from: ["draft", "open"] }),
       );
+      tellRoom(id);
     },
 
     async deleteDraft(id) {
@@ -281,24 +294,22 @@ export function supabaseOrganize(client: Client): OrganizerStore {
     // own call is refused. A refusal by the database comes back as its own error, code and all.
     async pairCasualNight(eventId) {
       await writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: "pair" });
+      tellRoom(eventId);
     },
 
     async closeCasualNight(eventId) {
       await writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: "close" });
+      tellRoom(eventId);
     },
 
-    // An organizer's taps at a meetup that keeps finding games, through the same
-    // function. The database holds the rule, and refuses a tap the room has moved past.
-    async roomTap(eventId, tap) {
-      const { kind, ...about } = tap;
-      const answer = await roomMoved(writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: kind, ...about }));
-      return answer.tap ?? null;
-    },
-
-    async takeBackRoomTap(eventId, tapId) {
-      // Taken back already answers changed: false, which is what was asked.
-      await roomMoved(writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: "undo", tapId }));
-    },
+    // An organizer's taps at a meetup that keeps finding games. The room holds the rule, and
+    // refuses a tap it has moved past. A club with no rooms has no taps.
+    ...(rooms
+      ? {
+          roomTap: (eventId: string, tap: OrganizerTap) => roomMoved(rooms.tap(eventId, tap)),
+          takeBackRoomTap: (_eventId: string, tapId: string) => roomMoved(rooms.undo(tapId)),
+        }
+      : {}),
 
     // "Hold": the triggers clear or set the due time to match.
     async holdNextRound(eventId, held, section) {
