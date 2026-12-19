@@ -39,6 +39,7 @@ import { organizerChange, type ResultState, type StaffMove } from "./organizer-c
 import { SeasonOverError, SuspendedError, type SeasonNight, type SeasonStanding } from "./season";
 import { NightFullError, type Spaces } from "./spaces";
 import { SEASON_COLUMNS, toSeason } from "./season-row";
+import { RoomRefusedError, type RoomCall, type RoomClient } from "./room";
 
 type Client = SupabaseClient<Database>;
 
@@ -66,9 +67,6 @@ type GameRow = Pick<
 // At a social meetup that keeps finding games a board has one game after another:
 // when each was made, and whether it has ended.
 const ROOM_GAME_COLUMNS = `${GAME_COLUMNS}, created_at, finalized_at` as const;
-/** A wait at such a meetup: one that is live, or one a game that is on ended. */
-const WAIT_COLUMNS = "user_id, board, waiting_since, ended_at, game_id, seq";
-type WaitRow = Pick<Database["public"]["Tables"]["casual_waits"]["Row"], "user_id" | "board" | "waiting_since" | "ended_at" | "game_id" | "seq">;
 
 /**
  * An organizer's change to a game, as the audit log keeps it: only the result and
@@ -149,16 +147,18 @@ function refusal(error: PostgrestError | DatabaseRefusal): Error {
 }
 
 /**
- * How the database refuses a tap at a meetup that keeps finding games because the
- * room is not where the screen saw it: the meetup closed or stopped finding games (FSK03), the
- * player is not checked in (FSK04), it is too late or the room has moved on (FSK05), there is
- * nothing to say that about (FSK06), and a tap that is not theirs to take back (42501).
+ * How the room refuses a tap because it is not where the screen saw it: the meetup closed or
+ * stopped finding games (FSK03), the player is not checked in (FSK04), it is too late or the room
+ * has moved on (FSK05), there is nothing to say that about (FSK06), and a tap that is not theirs to
+ * take back (42501). And its limits on one player: the game "Find me a game" would end was made
+ * less than a minute ago (FSK08), and they have said a game is already on at three boards (FSK09)
+ * or nobody is here of three pairings (FSK10).
  */
-const ROOM_MOVED_ON = new Set(["FSK03", "FSK04", "FSK05", "FSK06", "42501"]);
+const ROOM_MOVED_ON = new Set(["FSK03", "FSK04", "FSK05", "FSK06", "FSK08", "FSK09", "FSK10", "42501"]);
 
 /** A refused tap: RoomTapRefusedError when the room moved on, the error otherwise. */
-function roomRefusal(error: PostgrestError): Error {
-  return ROOM_MOVED_ON.has(error.code) ? new RoomTapRefusedError(error.code, error.message) : error;
+function roomRefusal(error: unknown): unknown {
+  return error instanceof RoomRefusedError && ROOM_MOVED_ON.has(error.code) ? new RoomTapRefusedError(error.code, error.message) : error;
 }
 
 /**
@@ -208,7 +208,24 @@ type UpcomingRow = Omit<Database["public"]["Functions"]["upcoming_nights"]["Retu
   spaces_left: number | null;
 };
 
-export function supabaseEvents(client: Client): EventStore {
+/**
+ * `rooms` is the meetup rooms' Worker. Without it no meetup keeps finding games: a board count
+ * someone gave a meetup is left out, and it is the social meetup it was before, paired once.
+ */
+export function supabaseEvents(client: Client, rooms: RoomClient | null = null): EventStore {
+  const nightSeen = (row: Parameters<typeof toPlayersNight>[0]): Night => {
+    const night = toPlayersNight(row);
+    return rooms === null && typeof night.boards === "number" ? { ...night, boards: null } : night;
+  };
+  /** The open meetups this browser has seen finding games: a check-in at one is told to its room. */
+  const finding = new Set<string>();
+  /** The screens watching a meetup, and the room's socket once the meetup is seen to find games. */
+  const watching = new Map<string, { changed: () => void; stop?: () => void }>();
+  const tellRoom = (eventId: string, left?: string) => {
+    // The room hears of it at the next tap in any case; told now, the line moves at once.
+    if (rooms && finding.has(eventId)) void rooms.sync(eventId, left).catch(() => undefined);
+  };
+
   /** Everything shown about one night: who is coming, its rounds, and its final table once closed. */
   async function details(night: Night): Promise<Tonight> {
     const closed = night.status === "closed";
@@ -402,9 +419,7 @@ export function supabaseEvents(client: Client): EventStore {
     const yours = new Set(
       games.filter((game) => !room && viewer !== null && (game.white_id === viewer || game.black_id === viewer)).map((game) => game.id),
     );
-    // Who is looking now, and the waits the games that are on ended: who was already at the board.
-    const liveWaits = games.length > 0 ? `ended_at.is.null,game_id.in.(${games.map((game) => game.id).join(",")})` : "ended_at.is.null";
-    const [profiles, ratings, reports, claims, moves, flags, audits, waits] = await Promise.all([
+    const [profiles, ratings, reports, claims, moves, flags, audits, heard] = await Promise.all([
       // Whether they gave an outside rating, and whether they hid their rating. The
       // outside rating itself is not readable here: for a new player it is their club rating.
       client.from("profiles").select("id, display_name, outside_rating_given, rating_hidden").in("id", ids),
@@ -437,7 +452,8 @@ export function supabaseEvents(client: Client): EventStore {
       yours.size > 0
         ? client.from("audit_log").select(AUDIT_COLUMNS).in("row_id", [...yours]).eq("table_name", "games")
         : none<AuditRow>(),
-      room && open ? client.from("casual_waits").select(WAIT_COLUMNS).eq("event_id", night.id).or(liveWaits) : none<WaitRow>(),
+      // Who is looking, and who was already at each board that has a game: the room's, not the database's.
+      room && open && rooms ? rooms.read(night.id) : null,
     ]);
     if (profiles.error) throw profiles.error;
     if (ratings.error) throw ratings.error;
@@ -446,18 +462,21 @@ export function supabaseEvents(client: Client): EventStore {
     if (moves.error) throw moves.error;
     if (flags.error) throw flags.error;
     if (audits.error) throw audits.error;
-    if (waits.error) throw waits.error;
-    // In the line's order, as the database settles it: the longest wait first, then the order the
-    // waits were written in, for the several the start puts in line in one instant.
-    const looking: Looking[] = waits.data
-      .filter((wait) => wait.ended_at === null)
-      .sort((a, b) => Date.parse(a.waiting_since) - Date.parse(b.waiting_since) || a.seq - b.seq)
-      .map((wait) => ({ userId: wait.user_id, board: wait.board, since: wait.waiting_since }));
-    // Who was already waiting at a game's board when it was made: the wait it ended there.
-    const boardOf = new Map(games.map((game) => [game.id, game.board]));
-    const heldBy = new Map(
-      waits.data.flatMap((wait) => (wait.game_id !== null && wait.board !== null && wait.board === boardOf.get(wait.game_id) ? [[wait.game_id, wait.user_id] as const] : [])),
-    );
+    // A room that is of another round than the database's has not heard the pairing was taken back
+    // and made again. Its line is not shown; it is told, and sends the new one when it has looked.
+    const line = heard && roundRows.some((round) => round.id === heard.round) ? heard : null;
+    if (heard && !line) void rooms?.sync(night.id).catch(() => undefined);
+    // In the line's order, as the room settles it: the longest wait first.
+    const looking: Looking[] = line?.looking ?? [];
+    // Who was already waiting at a game's board when it was made.
+    const heldBy = new Map(Object.entries(line?.heldBy ?? {}));
+    if (room && open && rooms) {
+      finding.add(night.id);
+      const watched = watching.get(night.id);
+      if (watched && !watched.stop) watched.stop = rooms.watch(night.id, watched.changed);
+    } else {
+      finding.delete(night.id);
+    }
     const changesOn = movesByGame(audits.data as AuditRow[]);
     const disputeOn = new Map(flags.data.map((row) => [row.game_id, row.reason]));
     const disputerOf = new Map(flags.data.map((row) => [row.game_id, row.flagged_by]));
@@ -558,9 +577,14 @@ export function supabaseEvents(client: Client): EventStore {
           watch.joined(joined);
         });
       });
+      // The room has its own socket, opened once the meetup is seen to be finding games.
+      const watched = { changed: () => watch.changed() };
+      watching.set(eventId, watched);
       return () => {
         stopped = true;
         void client.removeChannel(channel);
+        (watched as { stop?: () => void }).stop?.();
+        if (watching.get(eventId) === watched) watching.delete(eventId);
       };
     },
     async loadUpcoming() {
@@ -596,7 +620,7 @@ export function supabaseEvents(client: Client): EventStore {
         .order("starts_at", { ascending: true })
         .limit(20);
       if (events.error) throw events.error;
-      const night = pickTonight(events.data.map(toPlayersNight), now);
+      const night = pickTonight(events.data.map(nightSeen), now);
       return night ? details(night) : null;
     },
 
@@ -608,7 +632,7 @@ export function supabaseEvents(client: Client): EventStore {
         .order("starts_at", { ascending: false })
         .limit(100);
       if (events.error) throw events.error;
-      return events.data.map(toPlayersNight);
+      return events.data.map(nightSeen);
     },
 
     async loadNight(eventId) {
@@ -618,7 +642,7 @@ export function supabaseEvents(client: Client): EventStore {
       if (event.error) throw event.error;
       // A draft is for organizers; the policies keep it from players anyway.
       if (!event.data || event.data.status === "draft") return null;
-      return details(toPlayersNight(event.data));
+      return details(nightSeen(event.data));
     },
 
     // The end-of-night card: the player's setting and their nights before this one, and the
@@ -634,7 +658,7 @@ export function supabaseEvents(client: Client): EventStore {
           .limit(1);
         if (next.error) throw next.error;
         const found = next.data[0];
-        return found ? details(toPlayersNight(found)) : null;
+        return found ? details(nightSeen(found)) : null;
       });
     },
 
@@ -809,6 +833,7 @@ export function supabaseEvents(client: Client): EventStore {
       // A full night, and no space of their own: where they stand, not a lost connection.
       if (error?.code === NIGHT_FULL) throw new NightFullError(error.message);
       if (error && error.code !== ALREADY_THERE) throw error;
+      tellRoom(eventId);
     },
 
     async undoCheckIn(eventId, userId) {
@@ -818,7 +843,7 @@ export function supabaseEvents(client: Client): EventStore {
       // no failure, as a check-in already there is none.
       const removed = await client.from("event_checkins").delete().eq("event_id", eventId).eq("user_id", userId).select("user_id");
       if (removed.error) throw removed.error;
-      if (removed.data.length > 0) return;
+      if (removed.data.length > 0) return tellRoom(eventId, userId);
       const kept = await client.from("event_checkins").select("user_id").eq("event_id", eventId).eq("user_id", userId).maybeSingle();
       if (kept.error) throw kept.error;
       if (kept.data) throw new CheckInKeptError();
@@ -858,23 +883,25 @@ export function supabaseEvents(client: Client): EventStore {
       if (error) throw byeRefusal(error, round);
     },
 
-    // A player's taps at a social meetup that keeps finding games. The database
-    // holds the rule: each function answers {tap}, the id "Undo" takes, or null when nothing changed.
+    // A player's taps at a social meetup that keeps finding games. The room holds the rule: a tap
+    // answers its id, which "Undo" takes, or null when nothing changed.
     async roomTap(eventId, tap) {
-      const { data, error } =
-        tap.kind === "find"
-          ? await client.rpc("find_me_a_game", { p_event: eventId, ...(tap.endingGameId === null ? {} : { p_ending: tap.endingGameId }) })
-          : tap.kind === "stop"
-            ? await client.rpc("stop_looking", { p_event: eventId })
-            : await client.rpc("say_what_i_see", { p_event: eventId, p_seen: tap.seen });
-      if (error) throw roomRefusal(error);
-      const made = (data as { tap?: unknown } | null)?.tap;
-      return typeof made === "string" ? made : null;
+      if (!rooms) throw new RoomTapRefusedError("FSK03");
+      const call: RoomCall = tap.kind === "find" ? { kind: "find", endingGameId: tap.endingGameId } : tap.kind === "stop" ? { kind: "stop" } : { kind: tap.seen };
+      try {
+        return await rooms.tap(eventId, call);
+      } catch (error) {
+        throw roomRefusal(error);
+      }
     },
 
     async takeBackTap(tapId) {
-      const { error } = await client.rpc("take_back_my_tap", { p_tap: tapId });
-      if (error) throw roomRefusal(error);
+      if (!rooms) throw new RoomTapRefusedError("FSK03");
+      try {
+        await rooms.undo(tapId);
+      } catch (error) {
+        throw roomRefusal(error);
+      }
     },
 
     async claimNoShow(gameId, userId, absentUserId) {

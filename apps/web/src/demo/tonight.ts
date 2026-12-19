@@ -1,17 +1,17 @@
 // The demo's night as the screens read it (see demo.ts): the made-up room with whatever the
 // people the demo has been looked at as have done on top, tonight's rounds, and the past nights.
 import {
+  FIND_GAP_MS,
   closeRoom,
   endGame,
   findMeAGame,
   leaveRoom,
   nightSections,
   pairCasualNight,
-  sayGameOnHere,
-  sayNobody,
+  playerTap,
   seatLateArrivals,
   startRoom,
-  stopLooking,
+  tooSoonToEnd,
   whereIs,
   type CasualRoom,
 } from "@fscc/rules";
@@ -170,13 +170,15 @@ export function demoTonight(store: DemoStore) {
    * Pairs a casual night's one round for whoever is checked in, as pair_casual_night() does, with
    * the same rules code. Does nothing once it is paired. The demo keeps no check-in times: the
    * list's order stands in for them, the last the latest. With a board count the room starts
-   *: no more games than boards, and whoever is left over next in line.
+   *: no more games than boards, and whoever is left over next in line. Those first games are made a
+   * minute old: "Find me a game" does not end a younger one, and nobody trying the demo waits a
+   * minute for its first tap to do something.
    */
   function pairCasualStart() {
     if (store.state.rounds.length > 0) return;
     const here = checkedInIds().map((id, index) => ({ id, rating: demoRating(id), checkedInAt: new Date(index * 60_000).toISOString() }));
     const { boards } = store.state.nightEdits;
-    if (findsGamesNow() && typeof boards === "number") return setRoom(startRoom(here, boards, new Date().toISOString()));
+    if (findsGamesNow() && typeof boards === "number") return setRoom(startRoom(here, boards, new Date(Date.now() - FIND_GAP_MS).toISOString()));
     store.change({ rounds: [{ number: 1, pairing: "casual", boards: pairCasualNight(here).boards.map(casualBoard) }] }, false);
   }
 
@@ -184,24 +186,18 @@ export function demoTonight(store: DemoStore) {
   const taps = new Map<string, { by: string; at: number; before: CasualRoom; after: CasualRoom; takenBack: boolean }>();
 
   /**
-   * A player's tap at a meetup that keeps finding games, as find_me_a_game(), stop_looking() and
-   * say_what_i_see() answer it: the tap's id, or null when nothing changed.
+   * A player's tap at a meetup that keeps finding games, as the meetup's room answers it, with the
+   * same rules code: the tap's id, or null when nothing changed.
    */
   function roomTap(userId: string, tap: RoomTap, now: Date): string | null {
     const room = roomNow();
     if (!room) throw new RoomTapRefusedError("FSK03", "this night is not finding games");
     if (!checkedInIds().includes(userId)) throw new RoomTapRefusedError("FSK04", "you are not checked in");
-    const at = now.toISOString();
-    let next = room;
-    if (tap.kind === "stop") next = stopLooking(room, userId, at);
-    else if (tap.kind === "find") {
-      // The tap names the game it ends. Sent twice, or late, it finds another game on by then, and leaves it alone.
-      const where = whereIs(room, userId, at);
-      if (where.kind !== "playing" || roomGameId(where.game) === tap.endingGameId) next = findMeAGame(room, userId, at);
-    } else {
-      next = tap.seen === "nobody" ? sayNobody(room, userId, at) : sayGameOnHere(room, userId, at);
-      if (next === room) throw new RoomTapRefusedError("FSK06", "there is nothing to say that about");
-    }
+    // The room's own number for the game the tap names; 0, which no game has, for one it does not know.
+    const ending = tap.kind === "find" && tap.endingGameId !== null ? (room.games.find((game) => roomGameId(game.id) === tap.endingGameId)?.id ?? 0) : null;
+    const tapped = playerTap(room, userId, tap.kind === "find" ? { kind: "find", ending } : tap.kind === "stop" ? { kind: "stop" } : { kind: tap.seen }, now.toISOString());
+    if ("refused" in tapped) throw new RoomTapRefusedError(tapped.refused);
+    const next = tapped.room;
     if (next === room) return null;
     setRoom(next);
     const id = crypto.randomUUID();
@@ -237,13 +233,14 @@ export function demoTonight(store: DemoStore) {
 
   /**
    * Who the demo strip has ask for a game: someone checked in who is not the viewer and not looking
-   * already, one in no game before one whose game it would end. Null when there is nobody.
+   * already, one in no game before one whose game it would end. Not one paired in the last minute,
+   * whose game the tap would not end. Null when there is nobody.
    */
   function nextToWantAGame(): string | null {
     const room = roomNow();
     if (!room) return null;
     const now = new Date().toISOString();
-    const others = checkedInIds().filter((id) => id !== store.viewerId() && whereIs(room, id, now).kind !== "waiting");
+    const others = checkedInIds().filter((id) => id !== store.viewerId() && whereIs(room, id, now).kind !== "waiting" && !tooSoonToEnd(room, id, now));
     return others.find((id) => whereIs(room, id, now).kind === "idle") ?? others[0] ?? null;
   }
 

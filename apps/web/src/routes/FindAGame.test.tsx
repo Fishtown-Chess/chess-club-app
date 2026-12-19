@@ -4,7 +4,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { RoomTapRefusedError, type RoomTap } from "../events/events";
 import { FindAGame } from "./FindAGame";
-import { AFTER_THIS_GAME, ROOM_MOVED_ON, TAP_FAILED, UNDO_SECONDS, UNDO_TOO_LATE, UNDONE, type Seat } from "./find-a-game";
+import { AFTER_THIS_GAME, ROOM_MOVED_ON, SAID_ENOUGH, TAP_FAILED, TOO_SOON, UNDO_SECONDS, UNDO_TOO_LATE, UNDONE, type Seat } from "./find-a-game";
 
 const playing: Seat = { kind: "playing", board: 7, gameId: "game-7", colour: "white", opponent: "Sam Okafor", met: null };
 const sentToSam: Seat = { ...playing, colour: "black", met: "they-wait" };
@@ -115,6 +115,19 @@ describe("the card at a meetup that keeps finding games", () => {
     expect(screen.getByText(ROOM_MOVED_ON)).toHaveAttribute("role", "status");
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     expect(button("Stop looking")).toBeEnabled();
+  });
+
+  it("says why when a tap met one of the two limits on one player", async () => {
+    show(playing, () => Promise.reject(new RoomTapRefusedError("FSK08")));
+    await tap("Find me a game");
+    expect(screen.getByText(TOO_SOON)).toHaveAttribute("role", "status");
+    expect(screen.queryByText(ROOM_MOVED_ON)).toBeNull();
+  });
+
+  it("and of the other limit, a fourth board marked in use", async () => {
+    show(waiting, () => Promise.reject(new RoomTapRefusedError("FSK09")));
+    await tap("Stop looking");
+    expect(screen.getByText(SAID_ENOUGH)).toHaveAttribute("role", "status");
   });
 
   it("says the same for a tap that changed nothing: the opponent ended the game first and the player is in another", async () => {

@@ -444,9 +444,12 @@ export type RoomTap =
   | { kind: "say"; seen: "nobody" | "in_use" };
 
 /**
- * A tap the database refused because the room is not where the screen saw it: the
+ * A tap the room refused because it is not where the screen saw it: the
  * meetup closed or stopped finding games (FSK03), the player is no longer checked in (FSK04), it is
- * too late or the room has moved on (FSK05), there is nothing to say that about (FSK06). Not a lost
+ * too late or the room has moved on (FSK05), there is nothing to say that about (FSK06). Or one of
+ * the two limits on one player: "Find me a game" would end a game made less than a minute ago
+ * (FSK08), or they have said a game is already on at three boards (FSK09) or nobody is here
+ * of three pairings (FSK10). Not a lost
  * connection: the screen loads the meetup again and shows where things stand.
  */
 export class RoomTapRefusedError extends Error {

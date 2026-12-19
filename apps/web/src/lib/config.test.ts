@@ -44,4 +44,9 @@ describe("readConfig", () => {
     });
     expect(readConfig({ ...good, VITE_TURNSTILE_SITE_KEY: "", VITE_GOATCOUNTER_URL: "  " })).toEqual(plain);
   });
+
+  it("reads the meetup rooms' Worker's address when the club runs one", () => {
+    expect(readConfig({ ...good, VITE_ROOM_URL: " https://rooms.example.com " }).roomUrl).toBe("https://rooms.example.com");
+    expect(readConfig(good)).not.toHaveProperty("roomUrl");
+  });
 });

@@ -1,0 +1,15 @@
+// The meetup rooms' Worker. It reads three secrets, set once with `wrangler secret put`:
+// SUPABASE_URL and SUPABASE_ANON_KEY, the two public values the site is built with, and
+// SUPABASE_SERVICE_ROLE_KEY. docs/runbook.md has the steps.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "meetup-rooms",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "MeetupRoomObject" }]
+  },
+  // SQLite-backed, the kind of Durable Object the Workers Free plan has.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MeetupRoomObject"] }],
+  "observability": { "enabled": true }
+}

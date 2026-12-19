@@ -1,6 +1,6 @@
 // The player's place at a social meetup that keeps finding games, and what their card says.
 import { findsGames, type Attendee, type Board, type BoardPlayer, type Night, type Tonight } from "../events/events";
-import { AFTER_THIS_GAME, FIND, STOP, buttonFor, cardWords, sayOffer, seatOf, tapNote, type Seat } from "./find-a-game";
+import { AFTER_THIS_GAME, FIND, ROOM_MOVED_ON, SAID_ENOUGH, SAID_NOBODY_ENOUGH, STOP, TOO_SOON, buttonFor, cardWords, refusalWords, sayOffer, seatOf, tapNote, type Seat } from "./find-a-game";
 
 const ME = "u-ellie";
 const night: Night = {
@@ -187,6 +187,17 @@ describe("sayOffer", () => {
       choices: [{ seen: "nobody", label: "Nobody came" }],
       hint: "You stay at board 7 and keep your place in line. Sam Okafor has to tap again to be found a game.",
     });
+  });
+});
+
+describe("refusalWords", () => {
+  it("says which limit a tap met, and of any other refusal that the room changed first", () => {
+    expect(refusalWords("FSK08")).toBe(TOO_SOON);
+    expect(refusalWords("FSK09")).toBe(SAID_ENOUGH);
+    expect(refusalWords("FSK10")).toBe(SAID_NOBODY_ENOUGH);
+    expect(refusalWords("FSK05")).toBe(ROOM_MOVED_ON);
+    // The copy rules: no em dash in either.
+    expect(TOO_SOON + SAID_ENOUGH + SAID_NOBODY_ENOUGH).not.toMatch(/\u2014/);
   });
 });
 
