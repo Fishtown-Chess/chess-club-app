@@ -1,6 +1,7 @@
 // The organizer's map of the boards at a social meetup that keeps finding games: a tile for each board, what needs the organizer, who can be seated with someone
 // waiting, and the line a tap leaves. It reads what the database decided, as the store loaded it,
-// and words it; every tap is the database's to make (casual_organizer_tap_as()).
+// and words it; every tap is the database's to make (casual_organizer_tap_as()). The big screen
+// shows the same tiles, with names.
 import { isolateName, type Board, type Tonight } from "../../events/events";
 import type { OrganizerTap } from "../../organize/organize";
 import { seatOf } from "../find-a-game";
@@ -81,6 +82,23 @@ export function tileWords(tile: Tile): { sub: string; label: string; line: strin
       return { sub: "in use", label: `${board}, in use without the app`, line: "In use without the app. Nobody is sent here." };
     case "free":
       return { sub: "free", label: `${board}, free`, line: "Free, as far as the app knows." };
+  }
+}
+
+/**
+ * A tile's two lines on the big screen, under its number, read from across the room:
+ * who plays, who waits and since when once it is 5 minutes, or what the board is.
+ */
+export function screenLines(tile: Tile): [string, string] {
+  switch (tile.kind) {
+    case "playing":
+      return [tile.white.name, tile.black.name];
+    case "waiting":
+      return [tile.who.name, tile.long ? `waiting ${tile.minutes} min` : "wants a game"];
+    case "in-use":
+      return ["In use", ""];
+    case "free":
+      return ["Free", "Sit down"];
   }
 }
 

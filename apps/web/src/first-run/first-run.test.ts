@@ -27,6 +27,33 @@ describe("how the night works", () => {
     ]);
   });
 
+  it("says what happens at a social meetup: a first board, then whoever's free, nothing to report", () => {
+    const social = { ...night, format: "casual" as const, rounds: null };
+    const [first, ...rest] = howItWorks(social, DAYS_BEFORE);
+    expect(first).toMatch(/^The next meetup is a \w+ meetup: one board to start, then play whoever's free\.$/);
+    expect(rest).toEqual([
+      "Check in when you're here. The Meetup screen shows your first board and who you're playing.",
+      "Nothing is rated, and there's nothing to report.",
+    ]);
+    // Paired already: whoever checks in after the start still gets a board, so the lines are the same.
+    expect(howItWorks(social, SAME_DAY, 1).slice(1)).toEqual(rest);
+    expect(howItWorks(social, SAME_DAY, 1)[0]).toMatch(/^Today is a \w+ meetup: one board to start, then play whoever's free\.$/);
+    // A limit on a social meetup is still said.
+    expect(howItWorks({ ...social, spaces: 40 }, DAYS_BEFORE)).toHaveLength(4);
+  });
+
+  it("says a social meetup with boards in the room finds games all along", () => {
+    const room = { ...night, format: "casual" as const, rounds: null, boards: 12 };
+    expect(howItWorks(room, DAYS_BEFORE)[0]).toBe(
+      "The next meetup is a social meetup: a board to start, then play whoever's free, or let the app find you someone.",
+    );
+    expect(howItWorks(room, SAME_DAY, 1)).toEqual([
+      "Today is a social meetup: a board to start, then play whoever's free, or let the app find you someone.",
+      "Check in when you're here. The Meetup screen shows your first board and who you're playing.",
+      "Nothing is rated, and there's nothing to report.",
+    ]);
+  });
+
   it("follows the night when it changes", () => {
     const quick = { ...night, rounds: 1, timeControl: { minutes: 5, increment: 3 } };
     expect(howItWorks(quick, SAME_DAY)[0]).toBe("Today is 1 round, 5+3. Win or lose, you're in every round.");

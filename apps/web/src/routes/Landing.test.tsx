@@ -194,8 +194,13 @@ describe("how a night works", () => {
       "Go home with season points, a club rating that moved one way or the other, and possibly bragging rights with friends and family.",
     ]);
     const casual = within(screen.getByRole("region", { name: "A casual meetup" })).getAllByRole("listitem");
-    expect(casual).toHaveLength(6);
+    expect(casual).toHaveLength(8);
     expect(casual[1]).toHaveTextContent("Show up and check in on your phone.");
+    // The app finds a game for whoever asks, and stops when they go.
+    expect(casual[4]).toHaveTextContent(
+      "Nobody free? Tap Find me a game. The app sends you to someone who's waiting, or gives you a board to wait at, or a place in line for the next one free.",
+    );
+    expect(casual[6]).toHaveTextContent("Heading home? Tap I'm leaving, so the app stops finding you games.");
     // True of a casual night, and of the club's rating (Glicko-2, not Elo).
     expect(casual.at(-1)).toHaveTextContent("Nothing is rated. Your rating gets the night off.");
     expect(document.body).not.toHaveTextContent(/\bElo\b/);

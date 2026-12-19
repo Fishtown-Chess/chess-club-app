@@ -6,7 +6,7 @@ import type { PrivacyWording } from "@wording";
  * neither until it does.
  */
 export const privacy: PrivacyWording = {
-  changed: "17 December 2026",
+  changed: "19 December 2026",
   who: "{club} runs this app for its chess meetups. When this page says \u201cwe\u201d, it means the people who run the club.",
   age: "The club is for people {age} and over. When you join, you tick a box to say you are. We don't knowingly keep anything about anyone younger, and delete it if we find out.",
 };

@@ -21,6 +21,7 @@ import { CloseNight } from "./CloseNight";
 import { LadderRun } from "./LadderRun";
 import { NightActions } from "./NightActions";
 import {
+  CASUAL_CLOSED,
   closedAfter,
   describeHold,
   earlierDisputes,
@@ -220,8 +221,14 @@ function OrganizeNight({ organize, events, functions, leagues = null, id, now = 
         tabIndex={-1}
         ref={statusRef}
       >
-        {night.status === "closed" && `${closedAfter(details?.rounds.length ?? 0, night.rounds)} `}
-        {STATUS_LINES[night.status]}
+        {night.status === "closed" && night.format === "casual" ? (
+          CASUAL_CLOSED
+        ) : (
+          <>
+            {night.status === "closed" && `${closedAfter(details?.rounds.length ?? 0, night.rounds)} `}
+            {STATUS_LINES[night.status]}
+          </>
+        )}
       </p>
       {/* How fresh the page is, and a way to look again. When a look fails the strip at the
           bottom of the screen says so, where it is always in view, so this line leaves that out. */}

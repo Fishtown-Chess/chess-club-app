@@ -11,7 +11,7 @@ import type { Action } from "./useTonightActions";
  * A short list hides at least this many names. The button is a row as tall as a name, so hiding
  * one name saves nothing: nobody taps "Show all 6" to see one more.
  */
-const WORTH_HIDING = 2;
+export const WORTH_HIDING = 2;
 
 /**
  * Who is here, or coming. A standing request to sit a round out is said quietly beside the name,
