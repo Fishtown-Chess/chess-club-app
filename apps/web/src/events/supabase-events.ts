@@ -404,7 +404,7 @@ export function supabaseEvents(client: Client): EventStore {
     );
     // Who is looking now, and the waits the games that are on ended: who was already at the board.
     const liveWaits = games.length > 0 ? `ended_at.is.null,game_id.in.(${games.map((game) => game.id).join(",")})` : "ended_at.is.null";
-    const [profiles, ratings, reports, claims, moves, flags, audits, waits] = await Promise.all([
+    const [profiles, ratings, reports, claims, moves, flags, audits, waits, marks] = await Promise.all([
       // Whether they gave an outside rating, and whether they hid their rating. The
       // outside rating itself is not readable here: for a new player it is their club rating.
       client.from("profiles").select("id, display_name, outside_rating_given, rating_hidden").in("id", ids),
@@ -438,6 +438,9 @@ export function supabaseEvents(client: Client): EventStore {
         ? client.from("audit_log").select(AUDIT_COLUMNS).in("row_id", [...yours]).eq("table_name", "games")
         : none<AuditRow>(),
       room && open ? client.from("casual_waits").select(WAIT_COLUMNS).eq("event_id", night.id).or(liveWaits) : none<WaitRow>(),
+      // The boards marked in use without the app, for the organizer's map. Only those
+      // who see members read them: for anyone else the database answers none.
+      room && open ? client.from("casual_boards_in_use").select("board").eq("event_id", night.id) : none<{ board: number }>(),
     ]);
     if (profiles.error) throw profiles.error;
     if (ratings.error) throw ratings.error;
@@ -447,6 +450,7 @@ export function supabaseEvents(client: Client): EventStore {
     if (flags.error) throw flags.error;
     if (audits.error) throw audits.error;
     if (waits.error) throw waits.error;
+    if (marks.error) throw marks.error;
     // In the line's order, as the database settles it: the longest wait first, then the order the
     // waits were written in, for the several the start puts in line in one instant.
     const looking: Looking[] = waits.data
@@ -538,7 +542,7 @@ export function supabaseEvents(client: Client): EventStore {
       const parts = roundRows.filter((round) => round.number === number);
       return { number, pairing: parts[0]!.pairing, boards: parts.flatMap((round) => boardsOf(round.id)) };
     });
-    const withLooking = room && open ? { looking } : {};
+    const withLooking = room && open ? { looking, inUse: marks.data.map((mark) => mark.board).sort((a, b) => a - b) } : {};
     return { night, attendees, rounds: paired, final, byeRequests, ...spacesWith(waitlist.map(player)), ...saidNo, ...quadsOf, ...withSections, ...withCounts, ...withLooking };
   }
 

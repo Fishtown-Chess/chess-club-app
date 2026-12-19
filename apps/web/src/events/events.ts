@@ -416,6 +416,11 @@ export interface Tonight {
    * for a game now. Left out on any other night.
    */
   looking?: Looking[];
+  /**
+   * With `looking`: the boards marked in use without the app, lowest first, for the organizer's map
+   *. Only those who see members read them: for anyone else it is empty.
+   */
+  inUse?: number[];
 }
 
 /** A social meetup that keeps finding games: one with a number under "Boards in the room". */

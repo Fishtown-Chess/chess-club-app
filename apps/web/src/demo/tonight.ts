@@ -4,12 +4,15 @@ import {
   closeRoom,
   endGame,
   findMeAGame,
+  freeBoard,
   leaveRoom,
+  markInUse,
   nightSections,
   pairCasualNight,
   sayGameOnHere,
   sayNobody,
   seatLateArrivals,
+  seatWith,
   startRoom,
   stopLooking,
   whereIs,
@@ -17,6 +20,7 @@ import {
 } from "@fscc/rules";
 import { GameChangedError, RoomTapRefusedError, type Attendee, type FinalResult, type Night, type RoomTap, type Round, type Tonight } from "../events/events";
 import { organizerChange } from "../events/organizer-change";
+import { StaleError, type OrganizerTap } from "../organize/organize";
 import type { Season } from "../events/season";
 import { DEFAULT_SPACES_GRACE_MINUTES, spacesFree, spacesReleaseAt, type Spaces } from "../events/spaces";
 import {
@@ -202,11 +206,50 @@ export function demoTonight(store: DemoStore) {
       next = tap.seen === "nobody" ? sayNobody(room, userId, at) : sayGameOnHere(room, userId, at);
       if (next === room) throw new RoomTapRefusedError("FSK06", "there is nothing to say that about");
     }
-    if (next === room) return null;
-    setRoom(next);
+    return keepTap(userId, room, next, now);
+  }
+
+  /** A tap that moved the room, kept for "Undo": its id. Null when it changed nothing. */
+  function keepTap(by: string, before: CasualRoom, after: CasualRoom, now: Date): string | null {
+    if (after === before) return null;
+    setRoom(after);
     const id = crypto.randomUUID();
-    taps.set(id, { by: userId, at: now.getTime(), before: room, after: next, takenBack: false });
+    taps.set(id, { by, at: now.getTime(), before, after, takenBack: false });
     return id;
+  }
+
+  /**
+   * An organizer's tap, as casual_organizer_tap_as() answers it: the tap's id, or null
+   * when nothing changed. One that does not fit the room is the database's FSK07, and a player who
+   * is not checked in its FSK04: the organizer's screens read either as StaleError.
+   */
+  function organizerTap(userId: string, tap: OrganizerTap, now: Date): string | null {
+    const room = roomNow();
+    if (!room || ("playerId" in tap && !checkedInIds().includes(tap.playerId))) throw new StaleError();
+    const at = now.toISOString();
+    const fits = (next: CasualRoom) => {
+      if (next === room) throw new StaleError();
+      return next;
+    };
+    const next = ((): CasualRoom => {
+      switch (tap.kind) {
+        case "find_for":
+          return whereIs(room, tap.playerId, at).kind === "playing" ? fits(room) : findMeAGame(room, tap.playerId, at);
+        case "drop":
+          return stopLooking(room, tap.playerId, at);
+        case "end": {
+          const game = room.games.find((one) => one.endedAt === null && roomGameId(one.id) === tap.gameId);
+          return game ? endGame(room, game.id, at) : fits(room);
+        }
+        case "seat":
+          return fits(seatWith(room, tap.board, tap.playerId, tap.withId, at));
+        case "mark":
+          return fits(markInUse(room, tap.board));
+        case "free":
+          return fits(freeBoard(room, tap.board, at));
+      }
+    })();
+    return keepTap(userId, room, next, now);
   }
 
   /** "Undo", as take_back_my_tap() answers it: for 30 seconds, while the room is as the tap left it. */
@@ -543,7 +586,10 @@ export function demoTonight(store: DemoStore) {
     // Who is looking for a game, the longest wait first, at a meetup that keeps finding them.
     const room = roomNow();
     const looking = room
-      ? { looking: [...room.waits].sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.seq - b.seq).map((wait) => ({ userId: wait.player, board: wait.board, since: wait.since })) }
+      ? {
+          looking: [...room.waits].sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.seq - b.seq).map((wait) => ({ userId: wait.player, board: wait.board, since: wait.since })),
+          inUse: [...room.inUse].sort((a, b) => a - b),
+        }
       : {};
     return {
       night: seen,
@@ -602,6 +648,7 @@ export function demoTonight(store: DemoStore) {
     freeNoShowsOpponent,
     roomTap,
     takeBackTap,
+    organizerTap,
     leaveRoomNow,
     closeRoomNow,
     nextToWantAGame,
