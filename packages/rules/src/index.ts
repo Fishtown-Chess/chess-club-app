@@ -22,6 +22,30 @@ export { timeOddsFor } from "./time-odds.ts";
 export { pairCasualNight, seatLateArrivals } from "./casual.ts";
 
 export {
+  NO_SHOW_WINDOW_MS,
+  OWN_LEAVE_WINDOW_MS,
+  SAY_WINDOW_MS,
+  closeRoom,
+  endGame,
+  findMeAGame,
+  freeBoard,
+  freeBoards,
+  lastOpponent,
+  leaveRoom,
+  markInUse,
+  sayGameOnHere,
+  sayNobody,
+  seatWith,
+  startRoom,
+  stopLooking,
+  whereIs,
+  type CasualRoom,
+  type RoomGame,
+  type RoomWait,
+  type Whereabouts,
+} from "./casual-room.ts";
+
+export {
   endOfNightCard,
   whoIsComing,
   type EndOfNightCard,
