@@ -22,6 +22,10 @@
 --    a board, mark a board in use, and free it again.
 -- 6. A tap can be taken back for 30 seconds, whole or not at all.
 -- 7. Closing ends every game and every wait.
+-- 8. Two limits keep one player from holding up the room. "Find me a game" does not end a game
+--    made less than a minute ago: nobody has played it, and tapped again and again it would take
+--    each person in line in turn. And a player says "a game is already on here" of three boards
+--    a meetup: an organizer sees to a fourth.
 --
 -- The rule is casual_settle(). packages/rules/src/casual-room.ts is the same rule in TypeScript, for
 -- the demo and the simulated meetup; the two change together. Every tap takes the night's lock
@@ -633,6 +637,12 @@ begin
     when 'find' then
       -- The tap names the game it ends. Sent twice, or late, it finds another game on by then, and
       -- leaves it alone.
+      -- A game made less than a minute ago has not been played. Ending it is refused, or a player
+      -- tapping again and again would be paired with each person in line in turn, and leave each
+      -- out of the line. With nobody at the board there is "nobody is here" to say.
+      if v_game.id = p_game and v_game.created_at > clock_timestamp() - interval '1 minute' then
+        raise exception 'that game was made less than a minute ago' using errcode = 'FSK08';
+      end if;
       if v_game.id is null or v_game.id = p_game then
         perform public.casual_looks(p_event, v_who);
       end if;
@@ -658,6 +668,13 @@ begin
     when 'in_use' then
       -- "A game is already on here": the board is marked, and whoever says so is found another
       -- board or opponent with the wait they had.
+      -- Each time they are given the next free board, so with no limit one player could mark every
+      -- free board in the room. Three a meetup, not counting one they took back: an organizer, who
+      -- can see the room, marks any more.
+      if (select count(*) from public.casual_taps t
+           where t.event_id = p_event and t.actor_id = v_actor and t.action = 'in_use' and t.taken_back_at is null) >= 3 then
+        raise exception 'they have said a game is already on at 3 boards of this night' using errcode = 'FSK09';
+      end if;
       select * into v_wait
         from public.casual_waits w
        where w.event_id = p_event and w.user_id = v_who and w.ended_at is null and w.board is not null;
@@ -733,7 +750,7 @@ begin
 end;
 $$;
 comment on function public.casual_tap(uuid, text, integer, uuid, uuid, boolean, uuid) is
-  'One tap at a casual night with a board count, under the night''s lock, then casual_settle(). A player''s own: find (ends the game p_game names and looks for the next), stop, nobody, in_use. An organizer''s, for one who runs the night: find_for and drop (p_player), end (p_game), seat (p_board, p_player, and p_with, who waits at that board), mark and free (p_board). Answers {tap}: its id for take_back_my_tap(), or null when nothing changed. FSK03 the night is not finding games; FSK04 the player is not checked in; FSK06 nothing to say that about; FSK07 the organizer''s tap does not fit the room. Called by the functions below; no API role calls it.';
+  'One tap at a casual night with a board count, under the night''s lock, then casual_settle(). A player''s own: find (ends the game p_game names and looks for the next), stop, nobody, in_use. An organizer''s, for one who runs the night: find_for and drop (p_player), end (p_game), seat (p_board, p_player, and p_with, who waits at that board), mark and free (p_board). Answers {tap}: its id for take_back_my_tap(), or null when nothing changed. FSK03 the night is not finding games; FSK04 the player is not checked in; FSK06 nothing to say that about; FSK07 the organizer''s tap does not fit the room; FSK08 find would end a game made less than a minute ago; FSK09 the player has said in_use of 3 boards of this night already. Called by the functions below; no API role calls it.';
 revoke execute on function public.casual_tap(uuid, text, integer, uuid, uuid, boolean, uuid) from public, anon, authenticated;
 grant execute on function public.casual_tap(uuid, text, integer, uuid, uuid, boolean, uuid) to service_role;
 
@@ -747,7 +764,7 @@ as $$
   select public.casual_tap(p_event, 'find', p_game => p_ending);
 $$;
 comment on function public.find_me_a_game(uuid, uuid) is
-  '"Find me a game" at a casual night with a board count. p_ending is the game the player is in, which ends; with any other game on by then (the tap was sent twice, or late) nothing changes. Answers {tap}. FSK03, FSK04 as casual_tap().';
+  '"Find me a game" at a casual night with a board count. p_ending is the game the player is in, which ends; with any other game on by then (the tap was sent twice, or late) nothing changes. A game made less than a minute ago is not ended (FSK08). Answers {tap}. FSK03, FSK04 as casual_tap().';
 
 create function public.stop_looking(p_event uuid)
 returns jsonb
@@ -774,7 +791,7 @@ begin
 end;
 $$;
 comment on function public.say_what_i_see(uuid, text) is
-  'What a player finds at the board they were sent to. nobody: within 5 minutes of a pairing, it never happened and the caller waits there. in_use: a game is already on, the board is marked in use without the app, and the caller is found another board or opponent. Answers {tap}. FSK06 with nothing to say it about.';
+  'What a player finds at the board they were sent to. nobody: within 5 minutes of a pairing, it never happened and the caller waits there. in_use: a game is already on, the board is marked in use without the app, and the caller is found another board or opponent; three boards a night, not counting one taken back (FSK09). Answers {tap}. FSK06 with nothing to say it about.';
 
 create function public.casual_organizer_tap_as(
   p_actor uuid,

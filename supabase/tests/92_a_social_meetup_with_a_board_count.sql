@@ -9,6 +9,8 @@
 -- game is already on at their board. A player who leaves undoes a pairing inside today's windows.
 -- An organizer has six taps. A tap can be taken back for 30 seconds, whole or not at all. Closing
 -- ends every game and every wait.
+-- Two limits keep one player from holding up the room: "Find me a game" does not end a game made
+-- less than a minute ago, and a player says "a game is already on here" of three boards a meetup.
 --
 -- The evening on three boards is the one packages/rules/src/casual-room.test.ts walks through, with
 -- the same nine people and the same answers, so the two copies of the rule are held to each other.
@@ -98,7 +100,8 @@ begin
   return v_answer;
 end $$;
 
--- "Find me a game", naming the game it ends as the app does.
+-- "Find me a game", naming the game it ends as the app does. The tap does not end a game made less
+-- than a minute ago, so for a game that young a minute passes first: it has been played.
 create or replace function tests.finds(p_event uuid, p_player uuid)
 returns jsonb language plpgsql as $$
 declare
@@ -107,6 +110,9 @@ declare
      where r.event_id = p_event and g.finalized_at is null and p_player in (g.white_id, g.black_id)
   );
 begin
+  if exists (select 1 from public.games g where g.id = v_ending and g.created_at > clock_timestamp() - interval '1 minute') then
+    perform tests.minutes_pass(p_event, 1);
+  end if;
   return tests.taps(p_player, format('public.find_me_a_game(%L, %L)', p_event, v_ending));
 end $$;
 
@@ -637,6 +643,41 @@ select is(tests.room(tests.id('e3')), array['2: 4 v 3'], 'clearing the board cou
 select throws_ok(format('select tests.finds(%L, %L)', tests.id('e3'), tests.id('1')), 'FSK03', null, 'with the board count cleared nobody is found a game');
 select lives_ok(format('select public.close_casual_night(%L)', tests.id('e3')), 'and the meetup still closes');
 select is((select count(*) from public.casual_waits w where w.event_id = tests.id('e3') and w.ended_at is null), 0::bigint, 'with every wait ended');
+
+-- One player does not hold up the room -------------------------------------------------------------------------
+
+insert into public.events (id, name, format, status, starts_at, checkin_opens_at, checkin_closes_at, boards)
+values (tests.id('e6'), 'Social 92 of three', 'casual', 'open', now(), now() - interval '1 hour', now() + interval '3 hours', 6);
+insert into public.event_checkins (event_id, user_id, checked_in_at)
+select tests.id('e6'), tests.id(n::text), now() - interval '30 minutes' + make_interval(mins => n) from generate_series(6, 8) n;
+select public.pair_casual_night(tests.id('e6'));
+select is(tests.room(tests.id('e6')), array['1: 7 v 6', '2: 8 waits'], 'three at six boards: one game, and one waits');
+
+select tests.game_at(tests.id('e6'), 1) as fresh \gset
+select throws_ok(format('select tests.taps(%L, %L)', tests.id('7'), format('public.find_me_a_game(%L, %L)', tests.id('e6'), :'fresh')), 'FSK08', null,
+  'Find me a game does not end a game made less than a minute ago');
+select is(tests.room(tests.id('e6')), array['1: 7 v 6', '2: 8 waits'], 'which is still on');
+savepoint what_if;
+select tests.minutes_pass(tests.id('e6'), 1);
+select tests.taps(tests.id('7'), format('public.find_me_a_game(%L, %L)', tests.id('e6'), :'fresh'));
+select tests.room(tests.id('e6'))::text as a_minute_on \gset
+select throws_ok(format('select tests.taps(%L, %L)', tests.id('7'), format('public.find_me_a_game(%L, %L)', tests.id('e6'), tests.game_at(tests.id('e6'), 2))), 'FSK08', null,
+  'so tapping again at once does not take the next person in line too');
+rollback to savepoint what_if;
+select is(:'a_minute_on'::text[], array['2: 8 v 7'], 'a minute on it is a game, and the tap ends it');
+
+select tests.says(tests.id('e6'), tests.id('8'), 'in_use');
+select tests.says(tests.id('e6'), tests.id('8'), 'in_use');
+select tests.says(tests.id('e6'), tests.id('8'), 'in_use') ->> 'tap' as tap \gset
+select is(tests.room(tests.id('e6')), array['1: 7 v 6', '2: in use', '3: in use', '4: in use', '5: 8 waits'],
+  'a player says a game is already on at three boards, and is given the next each time');
+select throws_ok(format('select tests.says(%L, %L, %L)', tests.id('e6'), tests.id('8'), 'in_use'), 'FSK09', null, 'the fourth is not theirs to mark');
+select is(tests.room(tests.id('e6')), array['1: 7 v 6', '2: in use', '3: in use', '4: in use', '5: 8 waits'], 'and nothing changes');
+select tests.taps(tests.id('8'), format('public.take_back_my_tap(%L)', :'tap'));
+select lives_ok(format('select tests.says(%L, %L, %L)', tests.id('e6'), tests.id('8'), 'in_use'), 'one they took back is not counted');
+select throws_ok(format('select tests.says(%L, %L, %L)', tests.id('e6'), tests.id('8'), 'in_use'), 'FSK09', null, 'and then they are at three again');
+select lives_ok(format('select tests.organizer(%L, %L, 6)', tests.id('e6'), 'mark'), 'an organizer, who can see the room, marks any more');
+select public.close_casual_night(tests.id('e6'));
 
 -- One unfinished game a board ------------------------------------------------------------------------------------
 

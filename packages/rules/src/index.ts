@@ -22,8 +22,10 @@ export { timeOddsFor } from "./time-odds.ts";
 export { pairCasualNight, seatLateArrivals } from "./casual.ts";
 
 export {
+  FIND_GAP_MS,
   NO_SHOW_WINDOW_MS,
   OWN_LEAVE_WINDOW_MS,
+  SAY_IN_USE_LIMIT,
   SAY_WINDOW_MS,
   closeRoom,
   endGame,
@@ -33,11 +35,13 @@ export {
   lastOpponent,
   leaveRoom,
   markInUse,
+  saidInUseEnough,
   sayGameOnHere,
   sayNobody,
   seatWith,
   startRoom,
   stopLooking,
+  tooSoonToEnd,
   whereIs,
   type CasualRoom,
   type RoomGame,

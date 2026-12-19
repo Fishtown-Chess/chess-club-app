@@ -23,6 +23,17 @@ export const OWN_LEAVE_WINDOW_MS = 5 * 60_000;
 /** The same when an organizer marks them as left (rule 8). */
 export const NO_SHOW_WINDOW_MS = 15 * 60_000;
 
+/**
+ * "Find me a game" does not end a game made less than this long ago (rule 11): nobody has played
+ * it, and tapped again and again it would take each person in line in turn and leave them out of it.
+ */
+export const FIND_GAP_MS = 60_000;
+/**
+ * How many boards one player can say "a game is already on here" of at one meetup (rule 11). Each
+ * time they are given the next free board, so with no limit one player could mark them all.
+ */
+export const SAY_IN_USE_LIMIT = 3;
+
 /** Someone looking for a game. */
 export interface RoomWait {
   player: PlayerId;
@@ -55,6 +66,8 @@ export interface CasualRoom {
   waits: RoomWait[];
   /** Boards marked in use without the app. */
   inUse: number[];
+  /** Who said "a game is already on here", once for each time they said it. An organizer's mark is not among them. */
+  saidInUse: PlayerId[];
   /** The last id or seq handed out. */
   made: number;
 }
@@ -155,7 +168,7 @@ function unpair(room: CasualRoom, game: RoomGame, stays: PlayerId, board: number
  * waits at a board of their own. Fewer than two players start nothing.
  */
 export function startRoom(players: readonly CasualPlayer[], boards: number, now: string): CasualRoom {
-  const room: CasualRoom = { boards, games: [], waits: [], inUse: [], made: 0 };
+  const room: CasualRoom = { boards, games: [], waits: [], inUse: [], saidInUse: [], made: 0 };
   if (players.length < 2) return room;
   const arrived = [...players].sort((a, b) => Date.parse(a.checkedInAt) - Date.parse(b.checkedInAt) || byId(a.id, b.id));
   const paired = 2 * Math.min(Math.floor(arrived.length / 2), boards);
@@ -170,12 +183,24 @@ export function startRoom(players: readonly CasualPlayer[], boards: number, now:
   return settle({ ...room, games, waits, made: games.length + waits.length }, now);
 }
 
+/** Rule 11: whether "Find me a game" would end a game of theirs made less than a minute ago, which it does not. */
+export function tooSoonToEnd(room: CasualRoom, player: PlayerId, now: string): boolean {
+  const game = liveGameOf(room, player);
+  return game !== undefined && age(game, now) < FIND_GAP_MS;
+}
+
+/** Rule 11: whether they have said "a game is already on here" as often as one player can at a meetup. */
+export function saidInUseEnough(room: CasualRoom, player: PlayerId): boolean {
+  return room.saidInUse.filter((said) => said === player).length >= SAY_IN_USE_LIMIT;
+}
+
 /**
  * Rules 1 to 4, and a late arrival: the game they are in ends, having been played, and they are
- * looking for the next one. Someone already looking has nothing more to ask.
+ * looking for the next one. Someone already looking has nothing more to ask, and a game made less
+ * than a minute ago is not ended (rule 11).
  */
 export function findMeAGame(room: CasualRoom, player: PlayerId, now: string): CasualRoom {
-  if (room.waits.some((wait) => wait.player === player)) return room;
+  if (room.waits.some((wait) => wait.player === player) || tooSoonToEnd(room, player, now)) return room;
   const last = room.games.filter(plays(player)).at(-1);
   const wait: RoomWait = { player, board: null, since: now, seq: room.made + 1 };
   const games = room.games.map((game) => (game === last && game.endedAt === null ? { ...game, endedAt: now } : game));
@@ -198,18 +223,21 @@ export function sayNobody(room: CasualRoom, player: PlayerId, now: string): Casu
 /**
  * Rule 7, "A game is already on here": the board is marked in use without the app, and whoever said
  * so is found another board or opponent with the wait they had. Said by someone waiting at a board,
- * or within 5 minutes of a pairing by either player, which then never happened.
+ * or within 5 minutes of a pairing by either player, which then never happened. Three boards a
+ * meetup for one player (rule 11): after that nothing changes, and an organizer marks any more.
  */
 export function sayGameOnHere(room: CasualRoom, player: PlayerId, now: string): CasualRoom {
+  if (saidInUseEnough(room, player)) return room;
+  const saidInUse = [...room.saidInUse, player];
   const wait = room.waits.find((mine) => mine.player === player);
   if (wait !== undefined && wait.board !== null) {
     const waits = room.waits.map((other) => (other === wait ? { ...wait, board: null } : other));
-    return settle({ ...room, waits, inUse: [...room.inUse, wait.board] }, now);
+    return settle({ ...room, waits, inUse: [...room.inUse, wait.board], saidInUse }, now);
   }
   const game = liveGameOf(room, player);
   if (game === undefined || age(game, now) >= SAY_WINDOW_MS) return room;
   const without = unpair(room, game, player, null);
-  return settle({ ...without, inUse: [...without.inUse, game.board] }, now);
+  return settle({ ...without, inUse: [...without.inUse, game.board], saidInUse }, now);
 }
 
 /**
