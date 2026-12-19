@@ -18,6 +18,7 @@ pnpm --filter rules rating-cases  # regenerate the shared rating cases
 - **Some rules exist twice, on purpose,** because the database decides and the browser previews:
   - The Glicko-2 formula (`glicko2.ts`) is also in SQL. Both are tested against `src/__fixtures__/rating-cases.json` (144 cases, written by `scripts/rating-cases.mjs` without importing the package). Change both in one PR and regenerate.
   - Casual pairing (`casual.ts`) mirrors `pair_casual_night()`; `supabase/tests/53_a_casual_night.sql` uses the same eight players. `seatLateArrivals()` mirrors `seat_late_arrivals()`, with the arrivals of `89_a_late_arrival_at_a_casual_night_gets_a_board.sql`.
+  - A social meetup with a board count (`casual-room.ts`) mirrors `casual_settle()` and the functions around it; `supabase/tests/92_a_social_meetup_with_a_board_count.sql` walks the same evening with the same nine people.
   - Requested-bye limits (`swiss/byes.ts`) mirror `request_bye()`; the database is the one that decides.
 - **The edge functions' answers are typed in `functions.ts`**, which the web app imports too, so the two sides can't drift without failing typecheck.
 
@@ -33,6 +34,7 @@ pnpm --filter rules rating-cases  # regenerate the shared rating cases
 | `swiss/settings.ts` | Rounds (default 5, max 9), time controls, and whether a night is accelerated. |
 | `swiss/sections.ts` | A night in two rating sections: the split, who is in which section, `pairSectionedRound()` pairing each as a Swiss of its own, and `sectionedNightResults()` tabling each. |
 | `casual.ts` | `pairCasualNight()`. |
+| `casual-room.ts` | A social meetup that keeps finding games: the room, `findMeAGame()` and the other taps, each answering a new room. |
 | `time-odds.ts` | `timeOddsFor()`: suggests time odds when two paired players are far apart. A suggestion only. |
 | `glicko2.ts` | The club rating: one game, idle weeks, starting points, a full replay. |
 | `season.ts` | Season scoring rules: 10 a win, 6 a draw, 2 a loss. |
