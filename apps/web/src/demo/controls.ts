@@ -61,6 +61,14 @@ export interface DemoState {
   casualCanStart: boolean;
   /** Who walks in next at a casual meetup that has started: the first person not checked in, by name. Null when there is nobody. */
   lateArrival: string | null;
+  /** A casual meetup's board count: with one, the app keeps finding games. Null for none, and on any other night. */
+  boards: number | null;
+  /** A casual meetup that has not started: the demo bar can give it a board count, or take it away. */
+  boardsCanChange: boolean;
+  /** At a meetup that keeps finding games: someone other than the viewer can ask for one. */
+  canWantAGame: boolean;
+  /** At a meetup that keeps finding games: a game other than the viewer's is on, and can end. */
+  canEndAGame: boolean;
   /**
    * What the demo bar can do about a ban on the viewer: suspend the player persona for 30
    * days, as an admin would, or lift it again. Null for anyone else.
@@ -118,6 +126,12 @@ export interface DemoControls {
   startCasual(): void;
   /** Stands in for someone checking in after the start: they are paired with whoever has no board. */
   someoneArrives(): void;
+  /** Gives a casual meetup that has not started a board count, so the app keeps finding games, or takes it away. */
+  setBoards(boards: number | null): void;
+  /** Stands in for someone else tapping "Find me a game": they wait, or are sent to whoever has waited longest. */
+  someoneWantsAGame(): void;
+  /** Stands in for a game elsewhere in the room ending: its board goes to whoever is next in line. */
+  aGameEnds(): void;
   /**
    * Stands in for the club raising the version of the rules and terms: the viewer is asked
    * to agree again, as a player who signed up before there were any is.
@@ -265,6 +279,10 @@ export function demoControls(
         casual: tonight.isCasual(),
         casualCanStart: casualOpen() && state.rounds.length === 0 && tonight.checkedInIds().length >= 2,
         lateArrival: casualOpen() && state.rounds.length > 0 ? (nextArrival()?.displayName ?? null) : null,
+        boards: tonight.isCasual() ? (state.nightEdits.boards ?? null) : null,
+        boardsCanChange: casualOpen() && state.rounds.length === 0,
+        canWantAGame: tonight.nextToWantAGame() !== null,
+        canEndAGame: tonight.gameToEnd() !== null,
         ...roundControls(),
         opponent: opponentNow(),
         canAskAboutTerms: viewerHasAgreed(),
@@ -385,8 +403,9 @@ export function demoControls(
     setCasual(on) {
       store.racing = false;
       // What the demo bar changed to make it a casual or a Ladder night goes; anything an organizer changed stays.
+      // A board count goes with the casual format.
       const swiss = Object.fromEntries(
-        Object.entries(store.state.nightEdits).filter(([key]) => !(key in CASUAL_EDITS) && !(key in LADDER_EDITS)),
+        Object.entries(store.state.nightEdits).filter(([key]) => !(key in CASUAL_EDITS) && !(key in LADDER_EDITS) && key !== "boards"),
       ) as typeof store.state.nightEdits;
       // Check-in open and nothing paired: the meetup has not started.
       store.change(
@@ -405,6 +424,19 @@ export function demoControls(
       if (controls.get().lateArrival === null || !arrival) return;
       tonight.attend(arrival.userId, { checkedIn: true });
       tonight.seatLateArrival(arrival.userId);
+      store.nightChanged();
+    },
+    setBoards(boards) {
+      if (!controls.get().boardsCanChange) return;
+      store.change({ nightEdits: { ...store.state.nightEdits, boards } }, false);
+      store.nightChanged();
+    },
+    someoneWantsAGame() {
+      tonight.someoneWantsAGame();
+      store.nightChanged();
+    },
+    aGameEnds() {
+      tonight.aGameEnds();
       store.nightChanged();
     },
     suspendMe() {

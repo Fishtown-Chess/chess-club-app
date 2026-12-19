@@ -6,7 +6,7 @@ import type { Night } from "./events";
 
 /** The columns a night is read from. */
 export const NIGHT_COLUMNS =
-  "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id";
+  "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, boards";
 
 export type NightRow = Pick<
   Database["public"]["Tables"]["events"]["Row"],
@@ -29,6 +29,7 @@ export type NightRow = Pick<
   | "held_sections"
   | "calendar_sequence"
   | "league_id"
+  | "boards"
 >;
 
 /** A night's `settings` as an object, or an empty one when it holds anything else. */
@@ -62,6 +63,9 @@ export function toNight(row: NightRow): Night {
     ...heldOf(row),
     sequence: row.calendar_sequence,
     leagueId: row.league_id,
+    // A social meetup's "Boards in the room", said only for one, so every other
+    // night reads as it always has. A row read without the column has none.
+    ...(row.format === "casual" ? { boards: row.boards ?? null } : {}),
   };
 }
 

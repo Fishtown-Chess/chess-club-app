@@ -326,6 +326,8 @@ export function demoOrganize(
       await pause(delayMs);
       staffOnly();
       if (eventId !== DEMO_NIGHT_ID || store.state.closedResults) return;
+      // Every game and every wait ends at a meetup that keeps finding games.
+      tonight.closeRoomNow();
       // No table: closed with no results, as close_casual_night() writes none.
       store.change({ closedResults: [] }, false);
       store.nightChanged();
