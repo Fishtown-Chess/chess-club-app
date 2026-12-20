@@ -6,7 +6,7 @@ import { type SmallRoom } from "./small-room";
 // sections night, with that night's organizer and four of its players, who are signed in on their
 // own phones, for the reasons small-room.ts gives.
 //
-// The organizer makes a casual meetup with three boards in the room and opens it. Four players
+// The organizer makes a social meetup with three boards in the room and opens it. Four players
 // check in. Its start is past, so the every-minute job may pair whoever is in as they arrive, and
 // whoever comes after that gets a board as they check in; "Pair now" pairs the rest.
 // Each phone then shows a board and an opponent. One player taps "Find me a game": their game ends
@@ -31,7 +31,7 @@ export function socialMeetup(room: () => Omit<SmallRoom, "players"> & { players:
     await organizer.goto("/organize");
     await organizer.getByRole("link", { name: "New meetup" }).click();
     await organizer.getByLabel("Name").fill(name);
-    await organizer.getByRole("radio", { name: "Casual" }).check();
+    await organizer.getByRole("radio", { name: "Social" }).check();
     await organizer.getByLabel("Date").fill(today);
     await organizer.getByLabel("Starts", { exact: true }).fill(startsAt);
     await organizer.getByLabel("Check-in opens").fill("00:00");
@@ -55,7 +55,7 @@ export function socialMeetup(room: () => Omit<SmallRoom, "players"> & { players:
     // The job may have paired them already; if not, "Pair now". Paired, or refused because the job
     // got there first, the page reads the meetup again by itself; a reload here could cancel the tap.
     await organizer.goto(nightPath);
-    const casual = organizer.getByRole("region", { name: "Casual night" });
+    const casual = organizer.getByRole("region", { name: "Social meetup" });
     const pairNow = casual.getByRole("button", { name: "Pair now" });
     const boards = casual.getByRole("list", { name: /^Boards/ });
     // isVisible() doesn't wait, so first wait for the page to say which it is.
