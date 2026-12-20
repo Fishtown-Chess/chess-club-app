@@ -964,7 +964,7 @@ describe("the night form's kind of night and its rounds", () => {
     type("Name", "Social Sunday");
     // A Swiss night has no board count.
     expect(screen.queryByLabelText("Boards in the room")).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Casual" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Social" }));
     expect(field("Boards in the room")).toHaveValue("");
     expect(field("Boards in the room")).toHaveAccessibleDescription(
       "With a number, the app keeps finding games after the first one. Blank, everyone is paired once at the start.",
@@ -983,7 +983,7 @@ describe("the night form's kind of night and its rounds", () => {
   it("does not ask for a board count where the club runs no meetup rooms", async () => {
     show("/organize/nights/new", organizerStore());
     await screen.findByLabelText("Name");
-    fireEvent.click(screen.getByRole("radio", { name: "Casual" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Social" }));
     expect(screen.queryByLabelText("Boards in the room")).toBeNull();
   });
 
