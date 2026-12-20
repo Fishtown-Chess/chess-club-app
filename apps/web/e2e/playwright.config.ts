@@ -7,6 +7,15 @@ import { loadEnv } from "vite";
 const env = loadEnv("production", fileURLToPath(new URL("..", import.meta.url)), "VITE_");
 for (const [name, value] of Object.entries(env)) process.env[name] ??= value;
 
+// The meetup rooms' Worker (apps/room), for the social meetup that keeps finding games. With the
+// local stack's settings it is started beside the app and the build is pointed at it. Its key is
+// the local one, whose hash supabase/seed.sql has: it opens nothing anywhere else.
+const ROOM_URL = "http://localhost:8787";
+const ROOM_KEY = "local-meetup-room-key";
+const rooms = Boolean(process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY);
+if (rooms) process.env.VITE_ROOM_URL = ROOM_URL;
+else delete process.env.VITE_ROOM_URL;
+
 // Browser tests run in CI but never block a merge.
 // Tests run against the production build served by `vite preview`.
 export default defineConfig({
@@ -31,6 +40,17 @@ export default defineConfig({
     { name: "a ladder night, last", testMatch: "ladder.e2e.ts", use: { ...devices["Desktop Chrome"] }, dependencies: ["chromium"] },
   ],
   webServer: [
+    // Signed out it answers 401, which is how Playwright knows it is up.
+    ...(rooms
+      ? [
+          {
+            command: `pnpm exec wrangler dev --port 8787 --var SUPABASE_URL:${process.env.VITE_SUPABASE_URL} --var SUPABASE_ANON_KEY:${process.env.VITE_SUPABASE_ANON_KEY} --var ROOM_KEY:${ROOM_KEY}`,
+            cwd: "../../room",
+            url: `${ROOM_URL}/rooms/00000000-0000-4000-8000-000000000000`,
+            reuseExistingServer: !process.env.CI,
+          },
+        ]
+      : []),
     {
       command: "pnpm build && pnpm preview --port 4173 --strictPort",
       cwd: "..",

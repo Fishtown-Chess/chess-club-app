@@ -2,7 +2,8 @@
 // front of the room, so players find their board without their phones. It shows the round being
 // played with each result as it comes in, who has the bye, and the standings; between rounds the
 // standings; before round 1 who is checked in; after closing the final table. On a Ladder night it
-// shows every quad instead, with its boards, its table and the round it is on. It has no header or
+// shows every quad instead, with its boards, its table and the round it is on. At a social
+// meetup that keeps finding games it shows the map of its boards. It has no header or
 // navigation, never scrolls on a wide screen, and looks again on the same timer as the other live
 // screens. It reads what every signed-in member may read through the same store
 // as the night's page, so it is behind sign-in like the rest and adds no way to read without one.
@@ -32,6 +33,7 @@ import {
   sittingOutLater,
   fitQuads,
   fitRows,
+  fitTiles,
   gamesOf,
   hereBySection,
   pageAt,
@@ -66,6 +68,7 @@ import {
 } from "../events/events";
 import { REFRESH_MS, usePolledLoad } from "../lib/usePolledLoad";
 import { SettingUp } from "../lib/Waiting";
+import { screenLines, tilesOf, type Tile } from "./organize/room-map";
 
 // Copy follows design/design-system/README.md: plain words, say what happens, no exclamation marks.
 const LOAD_FAILED = "We couldn't fetch the meetup. Check this computer's connection. This screen keeps trying.";
@@ -358,6 +361,7 @@ function Pairings({
   turn,
   later = [],
   section = null,
+  social = false,
 }: {
   round: Round;
   rounds: readonly Round[];
@@ -365,6 +369,8 @@ function Pairings({
   later?: string[];
   /** On a night in sections, the section these boards are: "Open". */
   section?: string | null;
+  /** A social meetup's first games: no result to show. */
+  social?: boolean;
 }) {
   const games = gamesOf(round);
   const byes = byesOf(round);
@@ -404,17 +410,22 @@ function Pairings({
     <section className={`big-panel tier-${fit.tier}`}>
       {/* A table to a screen reader. Laid out as a grid, not a <table>, so every row is exactly as
           tall as the stylesheet says and a full page of them is known to fit. */}
-      <div role="table" aria-label={section ? `Round ${round.number} pairings, ${section}` : `Round ${round.number} pairings`}>
-        <div role="row" className="label big-title big-board">
+      <div
+        role="table"
+        aria-label={social ? "Where everyone starts" : section ? `Round ${round.number} pairings, ${section}` : `Round ${round.number} pairings`}
+      >
+        <div role="row" className={social ? "label big-title big-board big-board-social" : "label big-title big-board"}>
           <span role="columnheader">
             <span aria-hidden="true">#</span>
             <span className="visually-hidden">Board</span>
           </span>
           <span role="columnheader">White</span>
           <span role="columnheader">Black</span>
-          <span role="columnheader" className="big-result">
-            Result
-          </span>
+          {!social && (
+            <span role="columnheader" className="big-result">
+              Result
+            </span>
+          )}
         </div>
         {games.map((board, index) => {
           const result = screenResult(board);
@@ -430,20 +441,22 @@ function Pairings({
             ...(unsettled === "waiting" ? ["big-waiting"] : []),
           ];
           return (
-            <div role="row" key={board.gameId} className={showing ? "big-board" : "big-board off"}>
+            <div role="row" key={board.gameId} className={`big-board${social ? " big-board-social" : ""}${showing ? "" : " off"}`}>
               <span role="cell" className="big-number">
                 {board.board}
               </span>
               <Name role="cell" name={board.white.displayName} fit={fit} showing={showing} />
               <Name role="cell" name={board.black?.displayName ?? ""} fit={fit} showing={showing} />
-              <span role="cell" className={classes.join(" ")}>
-                {result ?? <span className="visually-hidden">Still playing</span>}
-                {unsettled === "waiting" && (
-                  <span className="big-waiting-tag">
-                    <span className="visually-hidden">, </span>waiting
-                  </span>
-                )}
-              </span>
+              {!social && (
+                <span role="cell" className={classes.join(" ")}>
+                  {result ?? <span className="visually-hidden">Still playing</span>}
+                  {unsettled === "waiting" && (
+                    <span className="big-waiting-tag">
+                      <span className="visually-hidden">, </span>waiting
+                    </span>
+                  )}
+                </span>
+              )}
             </div>
           );
         })}
@@ -664,6 +677,38 @@ function Here({
   );
 }
 
+/**
+ * A social meetup's boards as a map: the organizer's map, read from across the room,
+ * with the names of who plays and who waits. One page, whatever the count.
+ */
+function RoomMap({ tiles }: { tiles: Tile[] }) {
+  const { columns, rows } = fitTiles(tiles.length);
+  // For Name, which measures each name once drawn: one too long for its tile is set smaller on two lines.
+  const fit: Fit = { tier: 16, columns, rows, perPage: tiles.length, pages: 1 };
+  return (
+    <section className="big-room" aria-label="Boards">
+      <ol className="big-tiles" style={grid(fit)}>
+        {tiles.map((tile) => {
+          const [first, second] = screenLines(tile);
+          const named = tile.kind === "playing" || tile.kind === "waiting";
+          return (
+            <li key={tile.board} className={`big-tile big-tile-${tile.kind === "waiting" && tile.long ? "long" : tile.kind}`}>
+              <span className="big-tile-board">
+                <span className="visually-hidden">Board </span>
+                {tile.board}
+              </span>
+              <span className="big-tile-lines">
+                {named ? <Name name={first} fit={fit} showing /> : <span>{first}</span>}
+                {tile.kind === "playing" ? <Name name={second} fit={fit} showing /> : <span className="big-tile-sub">{second}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 /** One night as the room sees it: its name, where it is in its evening, and what goes with that. */
 function Night({ tonight, turn: shownTurn, now }: { tonight: Tonight; turn: number; now: Date }) {
   const club = useClub();
@@ -719,7 +764,13 @@ function Night({ tonight, turn: shownTurn, now }: { tonight: Tonight; turn: numb
           )}
         </div>
       )}
-      {phase.kind === "playing" && (
+      {/* A social meetup with no board count: where everyone started, and no table. */}
+      {phase.kind === "playing" && night.format === "casual" && (
+        <div className="big-body">
+          <Pairings round={phase.round} rounds={shown.rounds} turn={turn} social />
+        </div>
+      )}
+      {phase.kind === "playing" && night.format !== "casual" && (
         <div className="big-body big-two">
           <Pairings
             round={section && !pairsBySection(tonight) ? roundInSection(phase.round, section.number) : phase.round}
@@ -748,7 +799,14 @@ function Night({ tonight, turn: shownTurn, now }: { tonight: Tonight; turn: numb
           <Quads quads={screenQuads(tonight)} closed={false} turn={turn} />
         </div>
       )}
-      {phase.kind === "closed" && (
+      {phase.kind === "room" && (
+        <div className="big-body">
+          <RoomMap tiles={tilesOf(shown, now)} />
+        </div>
+      )}
+      {/* A social meetup has no table: who played whom is on its page in the app. */}
+      {phase.kind === "closed" && night.format === "casual" && <div className="big-body" />}
+      {phase.kind === "closed" && night.format !== "casual" && (
         <div className="big-body">
           {/* A Ladder night is shown quad by quad: each quad's places are its own. */}
           {night.format === "ladder" && screenQuads(tonight).length > 0 ? (

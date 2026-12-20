@@ -77,12 +77,12 @@ pnpm --filter @fscc/web e2e              # everything
 pnpm --filter @fscc/web e2e rehearsal    # one file
 ```
 
-The signed-in tests need the local stack and `.env.local`, and skip without them. In CI the Playwright job starts its own stack and never blocks a merge.
+The signed-in tests need the local stack and `.env.local`, and skip without them. The social meetup that keeps finding games also needs the meetup rooms' Worker, which Playwright starts itself beside the app, with the local key whose hash the seed has. In CI the Playwright job starts its own stack and never blocks a merge.
 
 | File | What |
 | --- | --- |
 | `sign-in.e2e.ts` | Sign-in by link and code, reload, sign-out, a link used twice, the header at 390 and 320px. |
-| `rehearsal.e2e.ts` | A whole Swiss night, one phone-sized browser per person: reports, a dispute, a no-show, a late arrival, a leaver, closing, the season, history, feedback, the big screen; then a small room's round robin (`small-room.ts`), requested byes (`requested-byes.ts`) and a night in two rating sections (`sections-night.ts`). About three minutes; steps run in order and stop at the first failure. |
+| `rehearsal.e2e.ts` | A whole Swiss night, one phone-sized browser per person: reports, a dispute, a no-show, a late arrival, a leaver, closing, the season, history, feedback, the big screen; then a small room's round robin (`small-room.ts`), requested byes (`requested-byes.ts`), a night in two rating sections (`sections-night.ts`) and a social meetup that keeps finding games (`social-meetup.ts`). About five minutes; steps run in order and stop at the first failure. |
 | `waitlist.e2e.ts` | A full night and its waitlist. Runs first and alone as its own Playwright project, because it needs its night to be the one the home screen shows; `--no-deps` skips it. |
 | `ladder.e2e.ts` | One Ladder night: a Ladder season and night, eight players, seating, taking it back, every game reported, closing, the ladder. Runs last, as its own project after the rest, because its open night takes the home screen; `--no-deps` runs it alone. |
 | `people.e2e.ts`, `terms.e2e.ts`, `door.e2e.ts` | Role changes, agreeing to the rules and terms, the door code. |

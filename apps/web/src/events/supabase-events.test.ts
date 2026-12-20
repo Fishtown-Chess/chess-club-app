@@ -1732,6 +1732,17 @@ describe("supabaseEvents, a social meetup that keeps finding games", () => {
     expect(worker.asked).toEqual([]);
   });
 
+  it("reads a closed social meetup whose board count was cleared on the day with each game's own time, so who played whom keeps the order played", async () => {
+    const played = [game("g9", 7, "u2", "u1", SENT, "2026-11-20T02:00:00+00:00"), game("g1", 7, "u1", "u3", STARTED, "2026-11-20T00:30:00+00:00")];
+    const fake = fakeClient({ ...room, events: { data: [{ ...roomEvent, status: "closed", boards: null }], error: null }, games: { data: played, error: null } });
+    const tonight = await supabaseEvents(fake.client).loadTonight(new Date("2026-11-20T02:30:00Z"));
+    expect(tonight?.rounds[0]?.boards.map((board) => [board.gameId, board.pairedAt])).toEqual([
+      ["g1", STARTED],
+      ["g9", SENT],
+    ]);
+    expect(fake.calls).toContainEqual({ table: "games", columns: `${GAMES}, created_at, finalized_at`, in: ["round_id", ["r1"]] });
+  });
+
   it("reads a social meetup with no board count as it always has, without the games a board count cleared on the day ended", async () => {
     const fake = fakeClient({ ...room, events: { data: [{ ...roomEvent, boards: null }], error: null } });
     const worker = fakeRooms();

@@ -62,6 +62,8 @@ eval "$(supabase status -o env --override-name api.url=VITE_SUPABASE_URL --overr
 pnpm --filter @fscc/web e2e --trace off
 ```
 
+The social meetup's test needs the meetup rooms' Worker (`apps/room`), and Playwright starts it itself under `wrangler dev`, with the local key whose hash the seed has. `wrangler dev` asks Cloudflare for two things the session's network refuses and carries on without them.
+
 `supabase start` brings back the database it had last time, so run `supabase db reset` after pulling new migrations, or the suites fail against the old schema. A reset restarts the functions; give them a few seconds before the first test. A new edge function answers "Function not found" until the stack is stopped and started again (`supabase stop`, then the `supabase start` above and the `docker cp`).
 
 If a suite could not be run, say so in the PR rather than claiming it passed.

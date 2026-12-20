@@ -2794,6 +2794,18 @@ describe("a casual night", () => {
     await waitFor(() => expect(made.organize.closeCasualNight).toHaveBeenCalledWith("e2"));
   });
 
+  it("closed, keeps who played whom: no table to work out and no result to correct", async () => {
+    const closed: OrganizerNight = { ...casualNight, status: "closed" };
+    await show(withCasual({ ...paired, night: closed }, closed));
+    expect(await screen.findByText("Closed. A social meetup has no results and no table: it keeps who played whom.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See who played whom" })).toHaveAttribute("href", "/nights/e2");
+    expect(screen.queryByRole("button", { name: "Work the table out again" })).toBeNull();
+    expect(screen.queryByText("Correct a result")).toBeNull();
+    expect(screen.queryByRole("link", { name: /final table/ })).toBeNull();
+    expect(document.body).not.toHaveTextContent("Closed after its one round");
+    expect(document.body).not.toHaveTextContent("season points");
+  });
+
   it("says nothing about a result when a player is marked as left: a casual game takes none", async () => {
     const made = withCasual(paired);
     made.events.undoCheckIn.mockImplementationOnce(() => {

@@ -39,6 +39,9 @@ export const STATUS_LINES: Record<OrganizerNight["status"], string> = {
   closed: "The final table and the season points are written. A result found wrong can still be corrected below.",
 };
 
+/** A closed casual night's line, in place of the two above: nothing was written when it closed. */
+export const CASUAL_CLOSED = "Closed. A social meetup has no results and no table: it keeps who played whom.";
+
 /** How far a closed night got, which may be short of what was planned: "Closed after 3 of 5 rounds." */
 export function closedAfter(played: number, planned: number | null): string {
   if (played === 0) return "Closed.";
