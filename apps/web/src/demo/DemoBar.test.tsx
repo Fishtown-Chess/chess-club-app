@@ -333,7 +333,7 @@ describe("the demo bar's meetup that keeps finding games", () => {
     const { bar, demo, events } = show();
     act(() => demo.signInAs("player"));
     expect(bar.queryByLabelText("Boards")).not.toBeInTheDocument();
-    fireEvent.click(button(bar, "Make it a casual meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
     const boards = bar.getByLabelText<HTMLSelectElement>("Boards");
     expect(boards).toHaveValue("none");
     expect([...boards.options].map((option) => option.text)).toEqual(["Pairs once", "2 boards, a full room", "12 boards, room to spare"]);
@@ -350,14 +350,14 @@ describe("the demo bar's meetup that keeps finding games", () => {
   it("has someone ask for a game and a game end, only at a meetup that finds games", async () => {
     const { bar, demo, events } = show();
     act(() => demo.signInAs("player"));
-    fireEvent.click(button(bar, "Make it a casual meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
     fireEvent.click(button(bar, "Start the meetup"));
     // Paired once, with no board count: nothing more for the strip to move.
     expect(bar.queryByRole("button", { name: "Someone wants a game" })).not.toBeInTheDocument();
     expect(bar.queryByRole("button", { name: "A game ends" })).not.toBeInTheDocument();
 
     fireEvent.click(button(bar, "Make it a Swiss meetup"));
-    fireEvent.click(button(bar, "Make it a casual meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
     fireEvent.change(bar.getByLabelText("Boards"), { target: { value: "2" } });
     fireEvent.click(button(bar, "Start the meetup"));
     // Five are in: two games on two boards, and one next in line.
