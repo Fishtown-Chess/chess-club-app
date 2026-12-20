@@ -61,12 +61,12 @@ describe("the end-of-night card in the demo", () => {
     const { facts } = await factsFor(ELLIE);
     expect(facts).toMatchObject({ on: true, nightsBefore: 10, seasonNightsBefore: 3 });
     expect(facts.gamesBefore).toBeGreaterThan(20);
-    expect(facts.next!.night).toMatchObject({ id: DEMO_NEXT_NIGHT_ID, format: "casual", status: "open" });
+    expect(facts.next!.night).toMatchObject({ id: DEMO_NEXT_NIGHT_ID, name: "Social meetup", format: "casual", status: "open" });
     const card = cardFor(playedTonight(facts), facts, ELLIE)!;
     // Her 4th night of the season, unless tonight takes her past a round number of games.
     expect(card.lines[0]).toMatch(/^(Your 4th meetup this season|That makes \d+ games at the club)\.$/);
     expect(card.lines[1]).toMatch(/^Marcus Bell, who you played today, is coming on \w+ \d+ \w+\.$/);
-    expect(card.lines[2]).toMatch(/Casual meetup: play whoever's free\.$/);
+    expect(card.lines[2]).toMatch(/Social meetup: play whoever's free\.$/);
     expect(card.button).toBe("Count me in");
   });
 

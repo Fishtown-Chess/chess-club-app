@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { AuthContext, type AuthValue, type Session } from "../auth/auth";
 import type { Attendee, Board, BoardPlayer, EventStore, Night, Round, Tonight as TonightData } from "../events/events";
-import { CASUAL_AFTER, CASUAL_NO_BOARD, CASUAL_SOON } from "./casual-night";
+import { CASUAL_AFTER, CASUAL_NO_BOARD } from "./casual-night";
 import { Tonight } from "./Tonight";
 
 const ME = "u-ellie";
@@ -94,7 +94,9 @@ const yourGame = () => screen.getByRole("status", { name: "Your game" });
 describe("a casual night on Tonight", () => {
   it("tells a checked-in player they get a board at the start", async () => {
     await show(casual([]), DURING);
-    expect(screen.getByText(`You're checked in. ${CASUAL_SOON}`)).toBeInTheDocument();
+    expect(
+      screen.getByText("You're checked in. Social meetup: you'll get a board at the start. After your first game, play whoever's free."),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Pairings will show up here/)).toBeNull();
   });
 

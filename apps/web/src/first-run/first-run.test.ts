@@ -78,6 +78,12 @@ describe("how the night works", () => {
     expect(howItWorks({ ...night, rounds: null }, SAME_DAY)[0]).toMatch(/^Today is a few rounds, 10\+0\./);
   });
 
+  it("calls a casual meetup ahead a social meetup, with no rounds or clock to give", () => {
+    const social = { ...night, format: "casual" as const, rounds: null };
+    expect(howItWorks(social, DAYS_BEFORE)[0]).toMatch(/^The next meetup is a social meetup: one board to start, then play whoever's free\./);
+    expect(howItWorks(social, SAME_DAY)[0]).toMatch(/^Today is a social meetup: /);
+  });
+
   it("keeps to the app's voice: no exclamation marks, no em dashes", () => {
     for (const shown of [night, null]) expect([HEADING, ...howItWorks(shown, SAME_DAY)].join(" ")).not.toMatch(/[!—]/);
   });

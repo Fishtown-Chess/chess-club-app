@@ -33,11 +33,11 @@ const CASUAL_STEPS = [
   "Nothing is rated. Your rating gets the night off.",
 ];
 
-/** The two kinds of meetup, each with its steps. */
+/** The two kinds of meetup, each with its steps. The app's words for them are "league" and "social"; the ids are older. */
 const nightKinds = () =>
   [
-    { id: "how-competitive", heading: "A competitive meetup", steps: COMPETITIVE_STEPS },
-    { id: "how-casual", heading: "A casual meetup", steps: findsGamesOn() ? CASUAL_STEPS : CASUAL_STEPS.filter((step) => !FINDING_STEPS.includes(step)) },
+    { id: "how-competitive", heading: "A league meetup", steps: COMPETITIVE_STEPS },
+    { id: "how-casual", heading: "A social meetup", steps: findsGamesOn() ? CASUAL_STEPS : CASUAL_STEPS.filter((step) => !FINDING_STEPS.includes(step)) },
   ] as const;
 
 /** One kind's steps. Numbered in CSS; the role keeps it a list in Safari, which drops it with the list style. */
@@ -91,7 +91,7 @@ export function HowANightWorksQuestions() {
  */
 export function HowANightWorksRow() {
   return (
-    <FoldRow name="How a meetup works" detail="Competitive or casual, step by step.">
+    <FoldRow name="How a meetup works" detail="League or social, step by step.">
       <HowANightWorks />
     </FoldRow>
   );

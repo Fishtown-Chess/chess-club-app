@@ -2750,7 +2750,7 @@ describe("a casual night", () => {
   it("says who is in and pairs everyone with Pair now, and offers no Swiss rounds or results", async () => {
     const made = withCasual(unpaired);
     await show(made);
-    const casual = await screen.findByRole("region", { name: "Casual night" });
+    const casual = await screen.findByRole("region", { name: "Social meetup" });
     expect(casual).toHaveTextContent("5 checked in.");
     expect(casual).toHaveTextContent("gets a board by club rating, by itself");
     expect(screen.queryByRole("button", { name: /^Pair round/ })).toBeNull();
@@ -2762,7 +2762,7 @@ describe("a casual night", () => {
   it("offers no Pair now before the start time: nothing starts early, and the clock pairs then", async () => {
     const later = { ...casualNight, startsAt: new Date(Date.now() + 60 * 60_000).toISOString() };
     await show(withCasual({ ...unpaired, night: later }, later));
-    const casual = await screen.findByRole("region", { name: "Casual night" });
+    const casual = await screen.findByRole("region", { name: "Social meetup" });
     expect(casual).toHaveTextContent("5 checked in.");
     expect(casual).toHaveTextContent("gets a board by club rating, by itself");
     expect(within(casual).queryByRole("button", { name: "Pair now" })).toBeNull();
@@ -2771,7 +2771,7 @@ describe("a casual night", () => {
 
   it("asks for two before it can pair", async () => {
     await show(withCasual({ ...unpaired, attendees: [attendee(ellie, true), attendee(priya, false)] }));
-    const casual = await screen.findByRole("region", { name: "Casual night" });
+    const casual = await screen.findByRole("region", { name: "Social meetup" });
     expect(casual).toHaveTextContent("Two players need to be checked in to pair.");
     expect(within(casual).queryByRole("button", { name: "Pair now" })).toBeNull();
   });
@@ -2779,14 +2779,14 @@ describe("a casual night", () => {
   it("shows where everyone starts and who has no board, then closes with no table", async () => {
     const made = withCasual(paired);
     await show(made);
-    const casual = await screen.findByRole("region", { name: "Casual night" });
+    const casual = await screen.findByRole("region", { name: "Social meetup" });
     expect(casual).toHaveTextContent("Without a board: Walk-in Wes. They play the next person to check in.");
     // What to do about a player who was paired and is not in the room.
     expect(casual).toHaveTextContent("Mark that player as left within 15 minutes of the pairing, and their opponent plays the next arrival.");
     expect(casual).toHaveTextContent("Priya Raman");
     expect(within(casual).queryByRole("button", { name: "Pair now" })).toBeNull();
     const close = screen.getByRole("region", { name: "Close the meetup" });
-    expect(close).toHaveTextContent("A casual meetup has no table to write.");
+    expect(close).toHaveTextContent("A social meetup has no table to write.");
     click("Close the meetup", close);
     const sheet = await screen.findByRole("alertdialog");
     expect(sheet).toHaveTextContent("Close Casual Thursday?");

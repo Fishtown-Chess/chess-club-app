@@ -67,7 +67,7 @@ export function howItWorks(night: Night | null, now: Date, paired = 0): readonly
   let length: string;
   if (ahead === null) length = "A club meetup is a few rounds, one game each round.";
   else if (findsGames(ahead)) length = `${when} is a social meetup: a board to start, then play whoever's free, or let the app find you someone.`;
-  else if (ahead.format === "casual") length = `${when} is a casual meetup: one board to start, then play whoever's free.`;
+  else if (ahead.format === "casual") length = `${when} is a social meetup: one board to start, then play whoever's free.`;
   else if (ahead.format === "ladder") length = `${when} is a Ladder meetup, ${clock(ahead.timeControl)}.`;
   else if (ahead.rounds === null) length = `${when} is a few rounds, ${clock(ahead.timeControl)}.`;
   else length = `${when} is ${plural(ahead.rounds, "round", "rounds")}, ${clock(ahead.timeControl)}.`;
