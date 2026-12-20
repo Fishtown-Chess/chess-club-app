@@ -23,25 +23,10 @@
 import type { PeopleAnswer } from "../../../packages/rules/src/index.ts";
 import { requireStaff, serviceClient, supabaseIdentity } from "../_shared/auth.ts";
 import { sendSoon } from "../_shared/emails.ts";
-import { flagField, HttpError, oneOfField, readBody, serve, uuidField } from "../_shared/http.ts";
+import { flagField, oneOfField, optionalTextField, readBody, serve, textField, uuidField } from "../_shared/http.ts";
 import { writeAs } from "../_shared/writes.ts";
 
 const ACTIONS = ["role", "ban", "lift", "concern"] as const;
-
-/** A field that has to be words. */
-function textField(body: Record<string, unknown>, name: string): string {
-  const value = body[name];
-  if (typeof value !== "string") throw new HttpError("bad-request", `${name} must be text.`);
-  return value;
-}
-
-/** A field that may be left out or null, and is words when it is there. */
-function optionalTextField(body: Record<string, unknown>, name: string): string | null {
-  const value = body[name];
-  if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new HttpError("bad-request", `${name} must be text, or left out.`);
-  return value;
-}
 
 Deno.serve(serve(async (request): Promise<PeopleAnswer> => {
   const admin = serviceClient();
