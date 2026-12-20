@@ -79,10 +79,10 @@ Two layers. Table grants are the ceiling: `anon` has nothing, `authenticated` ha
 | `profiles` | read all but the outside rating; update own (not the outside rating after their first rated game; a name that shows something and isn't another member's) | update anyone's on the same terms, but not their `rating_hidden` or `end_of_night_card` | as organizer | yes |
 | `roles` | read own | read all | change player and organizer rows, never an admin's (through `people` only) | yes |
 | `audit_log` | read rows about them | read | read | n/a |
-| `leagues` | read | update the ones they run | insert, update any, and delete one with no season or night | yes |
-| `league_organizers` | read | for the leagues they run: list an organizer or admin, take one off; a player made a player again comes off every list | as organizer, for any league | yes |
-| `seasons` | read | insert, update; a season with nights keeps its league and its format (`seasons_keep_their_format()`) | as organizer, and delete | yes |
-| `events` | read all but drafts | read drafts; insert; update, but never a closed night, back to draft once paired, or a seated Ladder night out of its season; delete drafts with no round. A new night and a change to its status, start or place through `save-night` only | as organizer, delete any, move a rated night's start | yes |
+| `leagues` | A season made or changed, and a league made or changed with its list of organizers in one write, each written as the organizer or admin who asks. The browser's own write to `seasons`, `leagues` or `league_organizers` is refused. |
+| `league_organizers` | read | for the leagues they run: list an organizer or admin, take one off, with the league and in the same write, through `leagues` only; a player made a player again comes off every list | as organizer, for any league | yes |
+| `seasons` | read | insert, update, through `leagues` only; a season with nights keeps its league and its format (`seasons_keep_their_format()`) | as organizer; delete in the SQL editor | yes |
+| `events` | read all but drafts | read drafts; insert; update, but never a closed night, back to draft once paired, or a seated Ladder night out of its season; delete drafts with no round. A new night, a change to its status, start or place and a draft's deletion through `save-night` only | as organizer, move a rated night's start, and delete a night that is not a draft | yes |
 | `event_signups` | insert (through `sign-up` only) and delete own while open; the database assigns a space or waitlist place | anyone's; `move_up()` | as organizer | only `move_up()` |
 | `event_checkins` | insert own in the window (with a space if the night has a limit), or after it to come back to a night they played and left, or into a space of their own from the start until the night's grace ends, or from then on off the waitlist while a space is free; delete own while open | anyone's, any time, over the limit | as organizer | only over the limit |
 | `event_declines` | own, while open and not checked in | read all; `night_unanswered()` | as organizer | no |
@@ -115,7 +115,7 @@ Anything that decides who plays whom or what the table is runs on the server, as
 | `pair-round` | Pairs the next round (Swiss, from a round robin schedule, or each rating section on its own), settling the round before. On a night in rating sections round 1 is both sections', and from round 2 `section` names whose next round it is. Its code also pairs the round a write finishes. |
 | `report-result` | Any signed-in member: a player's report of their own game, written as them. When it was the last result of its round to count, pairs the next round in the same request, as the night's organizer. |
 | `settle-result` | An organizer's result, sending a game back, Undo, "It stands" and settling a no-show claim, written as the organizer, pairing the next round when the write finishes one. |
-| `save-night` | A night made, its form saved, opened or cancelled, written as the organizer; then sends the calendar emails that queued. |
+| `save-night` | A night made, its form saved, opened or cancelled, or deleted while it is a draft, written as the organizer; then sends the calendar emails that queued. The browser's own deletion of a draft is refused. |
 | `sign-up` | Any signed-in member: a sign-up for a night or a season, written as them; then sends the calendar email it queued. |
 | `unpair-round` | Takes back the latest round while nobody has played on it: on a night in rating sections from round 2, `section`'s; round 1 only while neither section has paired round 2. |
 | `seat-quads` | Seats a Ladder night's quads with every game of the night, or (`undo`) takes the seating back while nobody has played. |
@@ -125,6 +125,7 @@ Anything that decides who plays whom or what the table is runs on the server, as
 | `unsubscribe` | Public: `POST` turns calendar emails off, for the mail app's one-click unsubscribe and the web app's `/unsubscribe` page; `GET` shows a fallback page with a button. |
 | `casual-night` | An organizer who runs the night pairs a casual night's one round, or closes it, written as them. The browser's own call to `pair_casual_night()` or `close_casual_night()` is refused. |
 | `people` | A role, a ban, lifting one and a concern, written as the admin or organizer who asks; a ban then sends the "You're in" emails it queued. The browser's own write to `roles`, `player_bans` or `player_concerns` is refused. |
+| `leagues` | A season made or changed, and a league made or changed with its list of organizers in one write, each written as the organizer or admin who asks. The browser's own write to `seasons`, `leagues` or `league_organizers` is refused. |
 | `emails-due` | Any signed-in member: sends the calendar emails that are due, in the background, and answers `{}`. The web app calls it after a write of the browser's own that can move a waitlist (a sign-up taken back, leaving a season, "Move up"), so the "You're in" email it queued goes at once. |
 | `send-emails` | An organizer's "Send now": sends every calendar email that is due through Resend, twenty at a time until none is left, as `save-night` and `sign-up` do after their writes. Sends nothing, and leaves them queued, without the `RESEND_API_KEY` secret. |
 

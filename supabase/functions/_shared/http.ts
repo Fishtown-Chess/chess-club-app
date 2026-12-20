@@ -96,6 +96,35 @@ export function uuidField(body: Record<string, unknown>, name: string): string {
   return value;
 }
 
+/** A uuid field that may be left out or null, which is none. Anything else that is not a uuid is a 400 naming it. */
+export function optionalUuidField(body: Record<string, unknown>, name: string): string | null {
+  const value = body[name];
+  if (value === undefined || value === null) return null;
+  return uuidField(body, name);
+}
+
+/** A list of uuids, which may be empty, or a 400 naming it. */
+export function uuidListField(body: Record<string, unknown>, name: string): string[] {
+  const value = body[name];
+  if (!Array.isArray(value)) throw new HttpError("bad-request", `${name} must be a list of uuids.`);
+  return value.map((item) => uuidField({ [name]: item }, name));
+}
+
+/** A field that has to be words, or a 400 naming it. */
+export function textField(body: Record<string, unknown>, name: string): string {
+  const value = body[name];
+  if (typeof value !== "string") throw new HttpError("bad-request", `${name} must be text.`);
+  return value;
+}
+
+/** A field that may be left out or null, which is none, and is words when it is there. */
+export function optionalTextField(body: Record<string, unknown>, name: string): string | null {
+  const value = body[name];
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") throw new HttpError("bad-request", `${name} must be text, or left out.`);
+  return value;
+}
+
 /** A yes-or-no field of the body that may be left out, which is a no. Anything but true or false is a 400 naming it. */
 export function flagField(body: Record<string, unknown>, name: string): boolean {
   const value = body[name];
