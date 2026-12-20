@@ -8,7 +8,7 @@
  * - `casual_room_state()` and `casual_room_write()`: the meetup as it stands, and the games a
  *   change in the room made, ended or removed. The Worker has no key to the database of its own.
  *   It calls these with the sign-in of the member whose tap it is answering and with `ROOM_KEY`,
- *   which the database knows only the hash of. So the key opens these two functions and nothing
+ *   which the database knows only the hash of, kept in its Vault. So the key opens these two functions and nothing
  *   else, and only together with a sign-in the database accepts.
  */
 import { Refused, type Database, type GameRow, type MeetupState, type Viewer } from "./room.ts";
@@ -18,7 +18,7 @@ export interface SupabaseEnv {
   SUPABASE_URL: string;
   /** Its public key, the one the site is built with. */
   SUPABASE_ANON_KEY: string;
-  /** The Worker's own key, a secret: a long random string whose SHA-256 the database has (`meetup_room_key`). */
+  /** The Worker's own key, a secret: a long random string whose SHA-256 the project's Vault has (`meetup_room_key_hash`). */
   ROOM_KEY: string;
 }
 

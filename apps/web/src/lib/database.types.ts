@@ -507,20 +507,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"meetup_room_key": {
-                  Row: {
-                    "key_hash": string,"only_row": boolean,"set_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "key_hash": string,"only_row"?: boolean,"set_at"?: string
-                  }
-                  Update: {
-                    "key_hash"?: string,"only_row"?: boolean,"set_at"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
                 },"night_feedback": {
                   Row: {
                     "choice": Database["public"]['Enums']["night_feedback_choice"],"comment": string | null,"event_id": string,"id": string

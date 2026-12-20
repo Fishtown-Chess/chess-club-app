@@ -320,21 +320,10 @@ comment on function public.casual_room_me(uuid) is
 
 -- The Worker has no key to the database of its own. It calls the two functions below with the
 -- sign-in of the member whose tap it is answering, and with a key of its own that it sends as an
--- argument. Only the key's SHA-256 is kept here, in one row that no API role reads. So the key by
--- itself opens nothing, and with a member's sign-in it opens these two functions and no more.
-create table public.meetup_room_key (
-  only_row boolean primary key default true,
-  key_hash text not null,
-  set_at timestamptz not null default now(),
-  constraint meetup_room_key_one_row check (only_row),
-  constraint meetup_room_key_is_a_sha256 check (key_hash ~ '^[0-9a-f]{64}$')
-);
-comment on table public.meetup_room_key is
-  'The SHA-256, in hex, of the key the meetup rooms'' Worker sends with casual_room_state() and casual_room_write(). One row, written when the Worker is deployed; with no row both functions refuse everyone. No API role reads or writes it.';
-alter table public.meetup_room_key enable row level security;
-revoke all on table public.meetup_room_key from public, anon, authenticated;
-create policy "meetup_room_key: nobody through the API" on public.meetup_room_key for select to authenticated using (false);
-
+-- argument. Only the key's SHA-256 is kept, as the Vault secret named meetup_room_key_hash, which
+-- no API role reads and which is written when the Worker is deployed. So the key by itself opens
+-- nothing, and with a member's sign-in it opens these two functions and no more. No table is
+-- added for it.
 create function public.meetup_room_key_is(p_key text)
 returns boolean
 language sql
@@ -343,10 +332,13 @@ security definer
 set search_path = ''
 as $$
   select coalesce(p_key, '') <> ''
-     and exists (select 1 from public.meetup_room_key k where k.key_hash = encode(sha256(convert_to(p_key, 'UTF8')), 'hex'));
+     and exists (
+       select 1 from vault.decrypted_secrets s
+        where s.name = 'meetup_room_key_hash'
+          and s.decrypted_secret = encode(sha256(convert_to(p_key, 'UTF8')), 'hex'));
 $$;
 comment on function public.meetup_room_key_is(text) is
-  'Whether p_key is the meetup rooms'' Worker''s key (meetup_room_key). False while no key is set. For casual_room_state() and casual_room_write(); not callable through the API.';
+  'Whether p_key is the meetup rooms'' Worker''s key: its SHA-256, in hex, is the Vault secret meetup_room_key_hash. False while that secret is not set. For casual_room_state() and casual_room_write(); not callable through the API.';
 
 create function public.casual_room_state(p_event uuid, p_key text)
 returns jsonb
@@ -382,7 +374,7 @@ begin
 end;
 $$;
 comment on function public.casual_room_state(uuid, text) is
-  'For the meetup rooms'' Worker: a night as it stands. {finding, round, boards, here, games}: whether it is an open casual night with a board count that has been paired, its one round, its board count, everyone checked in who is under no ban and not removed (the first to arrive first), and every game of the round, oldest first, with when each ended. Null for no such night. It answers for anyone, so it is refused (42501) without the Worker''s key (meetup_room_key) and a member''s sign-in.';
+  'For the meetup rooms'' Worker: a night as it stands. {finding, round, boards, here, games}: whether it is an open casual night with a board count that has been paired, its one round, its board count, everyone checked in who is under no ban and not removed (the first to arrive first), and every game of the round, oldest first, with when each ended. Null for no such night. It answers for anyone, so it is refused (42501) without the Worker''s key (the Vault secret meetup_room_key_hash) and a member''s sign-in.';
 
 create function public.casual_room_write(p_event uuid, p_games jsonb, p_key text)
 returns jsonb
@@ -434,7 +426,7 @@ begin
 end;
 $$;
 comment on function public.casual_room_write(uuid, jsonb, text) is
-  'For the meetup rooms'' Worker: writes the games a change in the room made, ended or removed, all or none, under the night''s lock. p_games is an array of {id, board, white, black, createdAt, endedAt, endedBy, gone}: gone removes the game (the pairing never happened); otherwise the game is written with that id, or if the night has it already, ended at endedAt by endedBy or on again. Sent twice it changes nothing the second time. FSK03 when the night is not an open casual one with a board count that has been paired. Refused (42501) without the Worker''s key (meetup_room_key) and a member''s sign-in.';
+  'For the meetup rooms'' Worker: writes the games a change in the room made, ended or removed, all or none, under the night''s lock. p_games is an array of {id, board, white, black, createdAt, endedAt, endedBy, gone}: gone removes the game (the pairing never happened); otherwise the game is written with that id, or if the night has it already, ended at endedAt by endedBy or on again. Sent twice it changes nothing the second time. FSK03 when the night is not an open casual one with a board count that has been paired. Refused (42501) without the Worker''s key (the Vault secret meetup_room_key_hash) and a member''s sign-in.';
 
 revoke execute on function public.rounds_a_played_evening_stays() from public, anon, authenticated;
 revoke execute on function public.casual_room_me(uuid) from public, anon;

@@ -316,7 +316,7 @@ update public.club_settings
 
 -- The meetup rooms' Worker's key on a local stack: the SHA-256 of "local-meetup-room-key", which
 -- apps/room/.dev.vars.example has as ROOM_KEY. A hosted project's is written by its deploy.
-insert into public.meetup_room_key (key_hash) values ('94c1b8a2b9fd9385dd2c6165b824f12a27913cd25efbbd102894655e16667481');
+select vault.create_secret('94c1b8a2b9fd9385dd2c6165b824f12a27913cd25efbbd102894655e16667481', 'meetup_room_key_hash', 'SHA-256 of the meetup rooms'' Worker''s key');
 
 drop table seed_games;
 drop table seed_players;
