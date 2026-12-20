@@ -7,9 +7,13 @@ import {
   objectField,
   oneOfField,
   optionalOneOfField,
+  optionalTextField,
+  optionalUuidField,
   readBody,
   serve,
+  textField,
   uuidField,
+  uuidListField,
 } from "./http.ts";
 
 const post = (body: string, method = "POST") =>
@@ -135,4 +139,34 @@ Deno.test("the database's refusal is a 409", async () => {
   );
   assertEquals(response.status, 409);
   assertEquals(await response.json(), { sqlState: "42501", error: "refused", message: "No." });
+});
+
+Deno.test("a uuid that may be left out is none, and a list of uuids may be empty", () => {
+  const id = "0b6a7c1e-2f3d-4a5b-8c9d-0e1f2a3b4c5d";
+  assertEquals(optionalUuidField({ leagueId: id }, "leagueId"), id);
+  assertEquals(optionalUuidField({}, "leagueId"), null);
+  assertEquals(optionalUuidField({ leagueId: null }, "leagueId"), null);
+  assertThrows(() => optionalUuidField({ leagueId: "the club" }, "leagueId"), HttpError, "leagueId must be a uuid.");
+  assertEquals(uuidListField({ organizers: [id, id] }, "organizers"), [id, id]);
+  assertEquals(uuidListField({ organizers: [] }, "organizers"), []);
+  for (const bad of [undefined, null, id, { 0: id }]) {
+    assertThrows(
+      () => uuidListField({ organizers: bad }, "organizers"),
+      HttpError,
+      "organizers must be a list of uuids.",
+    );
+  }
+  assertThrows(() => uuidListField({ organizers: [id, "olu"] }, "organizers"), HttpError, "organizers must be a uuid.");
+});
+
+Deno.test("a field of words, and one that may be left out", () => {
+  assertEquals(textField({ name: "Winter 2027" }, "name"), "Winter 2027");
+  assertEquals(textField({ name: "" }, "name"), "", "what the words may be is the database's to say");
+  for (const bad of [undefined, null, 7, ["Winter"]]) {
+    assertThrows(() => textField({ name: bad }, "name"), HttpError, "name must be text.");
+  }
+  assertEquals(optionalTextField({ place: "Upstairs" }, "place"), "Upstairs");
+  assertEquals(optionalTextField({}, "place"), null);
+  assertEquals(optionalTextField({ place: null }, "place"), null);
+  assertThrows(() => optionalTextField({ place: 7 }, "place"), HttpError, "place must be text, or left out.");
 });

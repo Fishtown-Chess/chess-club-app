@@ -272,25 +272,24 @@ describe("supabaseOrganize", () => {
   it("passes a refusal from the database on", async () => {
     const refused = { message: "new row violates row-level security policy", code: "42501" };
     const fake = fakeClient(() => ({ data: null, error: refused }));
-    await expect(supabaseOrganize(fake.client).createSeason({ name: "S", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" })).rejects.toBe(
+    // Through the leagues function, which passes the database's refusal on with its code.
+    await expect(supabaseOrganize(fake.client).createSeason({ name: "S", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" })).rejects.toMatchObject(
       refused,
     );
   });
 
-  it("deletes a night only while it is a draft", async () => {
-    const fake = fakeClient(() => ({ data: [{ id: "e3" }], error: null }));
+  it("deletes a night only while it is a draft, through save-night", async () => {
+    const fake = fakeClient(() => changed());
     await supabaseOrganize(fake.client).deleteDraft("e3");
-    expect(fake.calls[0]).toEqual({
-      table: "events",
-      steps: [["delete"], ["eq", "id", "e3"], ["eq", "status", "draft"], ["select", "id"]],
-    });
-    // Opened on another phone meanwhile: no row matched, so nothing was deleted.
-    const opened = fakeClient(() => ({ data: [], error: null }));
+    // One call to the function, and no write of the browser's own: the database deletes a draft only.
+    expect(fake.calls).toEqual([{ table: "fn:save-night", steps: [["invoke", { eventId: "e3", deleteDraft: true }]] }]);
+    // Opened on another phone meanwhile: the function says nothing changed, so nothing was deleted.
+    const opened = fakeClient(() => changed(false));
     await expect(supabaseOrganize(opened.client).deleteDraft("e3")).rejects.toBeInstanceOf(StaleError);
   });
 
   it("opens and cancels a night, and saves a season", async () => {
-    const fake = fakeClient((table) => (table === "seasons" ? { data: { id: "s2" }, error: null } : changed()));
+    const fake = fakeClient((table) => (table === "fn:leagues" ? { data: { seasonId: "s2", changed: true }, error: null } : changed()));
     const store = supabaseOrganize(fake.client);
     await store.setNightStatus("e1", "open");
     // Open a draft or a cancelled night; never a closed one. Through save-night, which sends what it queues.
@@ -298,11 +297,23 @@ describe("supabaseOrganize", () => {
     // Cancel an open night only: a draft is deleted, not cancelled.
     await store.setNightStatus("e1", "cancelled");
     expect(fake.calls.at(-1)?.steps[0]).toEqual(["invoke", { eventId: "e1", changes: { status: "cancelled" }, from: ["open"] }]);
+    // A season goes through the leagues function, and its id is the function's answer.
     expect(await store.createSeason({ name: "Season 2", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" })).toBe("s2");
-    expect(fake.calls.at(-1)?.steps[0]).toEqual(["insert", { name: "Season 2", league_id: "l1", starts_on: "2027-01-01", ends_on: "2027-03-31" }]);
+    expect(fake.calls.at(-1)).toEqual({
+      table: "fn:leagues",
+      steps: [["invoke", { action: "season", name: "Season 2", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" }]],
+    });
     // With no league named, the database puts it in the only league: none is sent.
     await store.createSeason({ name: "Season 3", leagueId: null, startsOn: "2027-04-01", endsOn: "2027-06-30" });
-    expect(fake.calls.at(-1)?.steps[0]).toEqual(["insert", { name: "Season 3", starts_on: "2027-04-01", ends_on: "2027-06-30" }]);
+    expect(fake.calls.at(-1)?.steps[0]).toEqual(["invoke", { action: "season", name: "Season 3", startsOn: "2027-04-01", endsOn: "2027-06-30" }]);
+    // A change names the season, and the format only when the form chose one.
+    await store.updateSeason("s2", { name: "Season 2, longer", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-04-30", format: "ladder" });
+    expect(fake.calls.at(-1)?.steps[0]).toEqual([
+      "invoke",
+      { action: "season", seasonId: "s2", name: "Season 2, longer", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-04-30", format: "ladder" },
+    ]);
+    // No write to seasons is the browser's own.
+    expect(fake.calls.filter((call) => call.table === "seasons")).toEqual([]);
   });
 
   it("sets a game's result final, sends one back to no result, and settles a claim through settle-result, each only as the screen saw it", async () => {
