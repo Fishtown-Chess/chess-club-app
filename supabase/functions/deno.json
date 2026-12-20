@@ -9,8 +9,8 @@
   "lock": false,
   "tasks": {
     "test": "deno test --allow-env --allow-net --allow-run=supabase --allow-read",
-    "test:unit": "deno test --allow-env --allow-read _shared night-status pair-round unpair-round seat-quads close-night recompute-standings calendar unsubscribe send-emails report-result settle-result save-night sign-up emails-due casual-night people",
-    "check": "deno check _shared night-status pair-round unpair-round seat-quads close-night recompute-standings calendar unsubscribe send-emails report-result settle-result save-night sign-up emails-due casual-night people scripts tests && deno lint && deno fmt --check",
+    "test:unit": "deno test --allow-env --allow-read _shared night-status pair-round unpair-round seat-quads close-night recompute-standings calendar unsubscribe send-emails report-result settle-result save-night sign-up emails-due casual-night people leagues",
+    "check": "deno check _shared night-status pair-round unpair-round seat-quads close-night recompute-standings calendar unsubscribe send-emails report-result settle-result save-night sign-up emails-due casual-night people leagues scripts tests && deno lint && deno fmt --check",
     "seed-results": "deno run --allow-env --allow-net --allow-run=supabase --allow-read --allow-write=../seeds scripts/seed-results.ts"
   },
   "fmt": {
