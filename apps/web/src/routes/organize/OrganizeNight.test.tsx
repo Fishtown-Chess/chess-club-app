@@ -2847,7 +2847,7 @@ describe("a social meetup that keeps finding games: the organizer's map", () => 
     };
     return { ...made, organize };
   };
-  const theRoom = () => screen.findByRole("region", { name: "Casual night" });
+  const theRoom = () => screen.findByRole("region", { name: "Social meetup" });
 
   it("shows the boards as a map in place of where everyone starts, and who has waited", async () => {
     await show(withRoom());
