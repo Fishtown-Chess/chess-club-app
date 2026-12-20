@@ -284,13 +284,13 @@ Nothing is set on Cloudflare by hand. The Deploy workflow hands the Worker what 
 
 1. The Cloudflare API token in the repository's secrets needs a second permission, "Workers Scripts: Edit". Edit the token in the Cloudflare dashboard; its value does not change.
 2. Make the Worker's own key, a long random string: `openssl rand -hex 32`. Add it in GitHub as the repository secret `ROOM_KEY` (Settings > Secrets and variables > Actions), and keep no other copy.
-3. Run the Deploy workflow, or merge anything. Its "Meetup rooms" job publishes the Worker, gives it the key and the project's two public values, and writes the key's hash to the database. The job's log has the Worker's address, `https://meetup-rooms.<your-subdomain>.workers.dev`.
+3. Run the Deploy workflow, or merge anything. Its "Meetup rooms" job publishes the Worker, gives it the key and the project's two public values, and puts the key's hash in the project's Vault. The job's log has the Worker's address, `https://meetup-rooms.<your-subdomain>.workers.dev`.
 4. Add the repository variable `ROOM_URL` with that address (the Variables tab of the same page), and run Deploy once more. The site is now built to call the Worker.
 5. Check it: `curl -i <the address>/rooms/00000000-0000-4000-8000-000000000000` answers 401. Then make a social meetup in the app: the form now asks "Boards in the room".
 
-**What the key opens.** The Worker has no key to the whole database. It asks the database with the sign-in of the member whose tap it is answering, and adds `ROOM_KEY`. The database keeps only the key's SHA-256 (`meetup_room_key`) and takes it for two functions: reading a meetup's check-ins and games, and writing a social meetup's games while it is open. Someone who got hold of the key would also need a member's sign-in, and could do those two things and nothing else. To change the key, replace the secret and run Deploy: the old one stops working when the job writes the new hash.
+**What the key opens.** The Worker has no key to the whole database. It asks the database with the sign-in of the member whose tap it is answering, and adds `ROOM_KEY`. The database keeps only the key's SHA-256, as the Vault secret `meetup_room_key_hash`, and takes the key for two functions: reading a meetup's check-ins and games, and writing a social meetup's games while it is open. Someone who got hold of the key would also need a member's sign-in, and could do those two things and nothing else. To change the key, replace the secret and run Deploy: the old one stops working when the job writes the new hash.
 
-To turn it off, delete the `ROOM_URL` variable and the `ROOM_KEY` secret and deploy. Meetups that already have a board count go back to being paired once. The Worker keeps nothing after a meetup, so there is nothing to clean up; delete it in the Cloudflare dashboard if you like, and the key's hash with `delete from public.meetup_room_key where true;` in the SQL editor.
+To turn it off, delete the `ROOM_URL` variable and the `ROOM_KEY` secret and deploy. Meetups that already have a board count go back to being paired once. The Worker keeps nothing after a meetup, so there is nothing to clean up; delete it in the Cloudflare dashboard if you like, and the key's hash in the Supabase dashboard's Vault, where it is `meetup_room_key_hash`.
 
 ## Check a deployed edge function answers
 

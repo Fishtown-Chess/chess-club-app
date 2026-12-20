@@ -213,8 +213,8 @@ jobs:
   # The meetup rooms' Worker (apps/room), only for a club that has turned it on: the ROOM_KEY secret
   # is the switch (see the runbook). It goes after the migrations because it calls functions they
   # create. Nobody sets anything on Cloudflare by hand: each deploy hands the Worker its three
-  # secrets from this repository's, and tells the database the SHA-256 of ROOM_KEY, which is all
-  # the database keeps of it. The Worker holds no key that opens the whole database: ROOM_KEY opens
+  # secrets from this repository's, and puts the SHA-256 of ROOM_KEY in the project's Vault, which
+  # is all the database keeps of it. The Worker holds no key that opens the whole database: ROOM_KEY opens
   # two functions, and only with a member's sign-in. The site does not wait for this job: a failure
   # here is reported and the Worker that was there stays.
   rooms:
@@ -249,7 +249,21 @@ jobs:
             exit 1
           fi
           hash="$(printf '%s' "$ROOM_KEY" | sha256sum | cut -d' ' -f1)"
-          printf "insert into public.meetup_room_key (key_hash) values ('%s') on conflict (only_row) do update set key_hash = excluded.key_hash, set_at = now() where public.meetup_room_key.key_hash <> excluded.key_hash;\n" "$hash" > "$RUNNER_TEMP/room-key.sql"
+          # The Vault secret is made the first time and changed after that. The statement is written
+          # with a stand-in, and the hash put in its place, so the shell reads none of it.
+          cat > "$RUNNER_TEMP/room-key.sql" <<'SQL'
+          do $$
+          declare
+            v_id uuid := (select id from vault.secrets where name = 'meetup_room_key_hash');
+          begin
+            if v_id is null then
+              perform vault.create_secret('KEY_HASH', 'meetup_room_key_hash', 'SHA-256 of the meetup rooms'' Worker''s key');
+            else
+              perform vault.update_secret(v_id, 'KEY_HASH');
+            end if;
+          end $$;
+          SQL
+          sed -i "s/KEY_HASH/$hash/g" "$RUNNER_TEMP/room-key.sql"
           # --yes because the CLI asks before changing a hosted project, and a CI run cannot answer.
           supabase db query --remote --yes -f "$RUNNER_TEMP/room-key.sql" > /dev/null
       # The secrets go to wrangler in a file only this job's user reads, and the file goes when the
