@@ -284,7 +284,7 @@ A casual night can be given a number of boards, and then it keeps finding games 
 2. From a checkout, signed in to Cloudflare (`pnpm --filter @fscc/room exec wrangler login`), deploy it once: `pnpm --filter @fscc/room run deploy`. It prints the Worker's address, `https://meetup-rooms.<your-subdomain>.workers.dev`.
 3. Give it its three secrets, each with `pnpm --filter @fscc/room exec wrangler secret put <NAME>`: `SUPABASE_URL` and `SUPABASE_ANON_KEY`, the same two values as the repository's secrets, and `SUPABASE_SERVICE_ROLE_KEY`, from the Supabase dashboard under Project Settings > API keys. The last one can read and write everything, so it goes nowhere else: not in GitHub and not in the site.
 4. In GitHub, add the repository variable `ROOM_URL` with the Worker's address (Settings > Secrets and variables > Actions > Variables), and run the Deploy workflow, or merge anything. From then on every deploy publishes the Worker again and builds the site to call it.
-5. Check it: `curl -i <the address>/rooms/00000000-0000-4000-8000-000000000000` answers 401. Then make a casual meetup in the app: the form now asks "Boards in the room".
+5. Check it: `curl -i <the address>/rooms/00000000-0000-4000-8000-000000000000` answers 401. Then make a social meetup in the app: the form now asks "Boards in the room".
 
 To turn it off, delete the variable and deploy. Meetups that already have a board count go back to being paired once. The Worker keeps nothing after a meetup, so there is nothing to clean up; delete it in the Cloudflare dashboard if you like.
 
