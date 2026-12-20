@@ -12,6 +12,7 @@ import { supabaseClub } from "./club/supabase-club";
 import { supabaseLeagues } from "./leagues/supabase-leagues";
 import { supabaseCameBack } from "./came-back/supabase-came-back";
 import type { Backend } from "./backend";
+import { blogOfThisBuild } from "./blog/posts-in-files";
 import { supabaseEvents } from "./events/supabase-events";
 import { supabaseFeedback } from "./feedback/supabase-feedback";
 import { supabaseFunctions } from "./functions/supabase-functions";
@@ -151,7 +152,8 @@ connect().then(
     root.render(
       <StrictMode>
         <BrowserRouter>
-          <App {...backend} returnError={returnError} />
+          {/* The blog reads the build's own files, whatever the backend is. */}
+          <App {...backend} blog={blogOfThisBuild} returnError={returnError} />
         </BrowserRouter>
         {demo && DemoBar && <DemoBar demo={demo} />}
       </StrictMode>,

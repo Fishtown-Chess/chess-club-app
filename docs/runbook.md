@@ -276,6 +276,30 @@ GoatCounter counts which screens are opened: no cookie, and every id taken out o
 
 The privacy page names GoatCounter by itself once the variable is set. To turn it off, delete the variable and deploy.
 
+## Publish a post on the blog
+
+A post is a file in the club's own folder, `club/posts/`, and publishing it is a pull request in the club's repository. Nothing here touches the database. Until the folder holds a post the app has no blog: no "Blog" link in the menu, the sidebar or the signed-out header, no row on the homepage, and nothing at `/blog`.
+
+1. Add a file to `club/posts/`, named for its day and its address in lower case with hyphens: `2026-12-14-our-first-meetup.md` is dated 14 December 2026 and opens at `/blog/our-first-meetup`. Start it with the header, then write the post in Markdown:
+
+   ```markdown
+   ---
+   title: Our first meetup
+   summary: One line for the list of posts and the homepage.
+   ---
+
+   The first paragraph.
+
+   ## A section
+   ```
+
+2. Keep to the club's copy rules (`design/design-system/README.md`): no emojis, no em dashes, real numbers only, and no venue, day or time that is not confirmed. Never name a person without their yes. Whatever is in a post is public, so nothing for members only goes in one.
+3. A picture goes in `apps/web/public/post-images/` and is written `![What it shows](/post-images/room.jpg)`. No photo of a person without their consent.
+4. `pnpm --filter @fscc/web test scripts/posts.test.ts` checks the file. It names what is wrong: a missing title, HTML typed into the post, a link that is not on this site, `https` or `mailto`, a `#` heading (start sections with `##`).
+5. Open a pull request. Its preview shows the post as it will look, at `/blog`. When it is merged, the deploy puts the post up within a few minutes, newest first, and on the homepage's "From the blog" row.
+
+To change a post, edit its file the same way. To take one down, delete the file. Renaming a file changes the post's address, and the old address then says the post doesn't exist, so leave the name alone once a link is out.
+
 ## Check a deployed edge function answers
 
 A merge to `main` deploys every function. From a machine that can reach supabase.co:

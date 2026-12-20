@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import type { BlogStore, PostSummary } from "../blog/blog";
 import type { EventStore, UpcomingNight } from "../events/events";
 import { LOAD_FAILED } from "../lib/Waiting";
 import { DEFAULT_WORDING } from "../wording/defaults";
@@ -36,11 +37,11 @@ function SignInStandIn() {
   return <output data-testid="from">{JSON.stringify(state)}</output>;
 }
 
-async function show(events: EventStore | null) {
+async function show(events: EventStore | null, blog: BlogStore | null = null) {
   render(
     <MemoryRouter initialEntries={["/"]}>
       <Routes>
-        <Route index element={<Landing events={events} now={() => NOW} />} />
+        <Route index element={<Landing events={events} blog={blog} now={() => NOW} />} />
         <Route path="sign-in" element={<SignInStandIn />} />
       </Routes>
     </MemoryRouter>,
@@ -170,6 +171,44 @@ describe("the homepage", () => {
   it("shows nothing about who: no name but the night's", async () => {
     await show(storeOf(() => Promise.resolve([night()])));
     expect(Object.keys(night()).sort()).toEqual(["coming", "format", "id", "location", "name", "rounds", "spaces", "spacesLeft", "startsAt", "timeControl"]);
+  });
+});
+
+// The blog's newest post, one row under the meetups.
+describe("the homepage's row from the blog", () => {
+  const post = (slug: string, date: string): PostSummary => ({ slug, date, title: `Title of ${slug}`, summary: `What ${slug} says.` });
+  const blogOf = (list: BlogStore["list"]): BlogStore => ({ list, post: () => Promise.resolve(null) });
+  const nights = storeOf(() => Promise.resolve([night()]));
+  const row = () => screen.queryByRole("region", { name: "From the blog" });
+
+  it("is the newest post alone: its title, its day and its one line, leading to the post", async () => {
+    await show(nights, blogOf(() => Promise.resolve([post("newer", "2026-12-14"), post("older", "2026-12-10")])));
+    const links = within(row()!).getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/blog/newer");
+    expect(links[0]).toHaveAccessibleName("Title of newer December 14, 2026. What newer says.");
+  });
+
+  it("comes after the meetups and before the two rows that open", async () => {
+    await show(nights, blogOf(() => Promise.resolve([post("newer", "2026-12-14")])));
+    const after = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(screen.getByRole("region", { name: "Next meetups" }), row()!)).toBe(true);
+    expect(after(row()!, screen.getByText("How a meetup works"))).toBe(true);
+  });
+
+  it("is not there, heading and all, with no post, no blog, or a list that could not be read", async () => {
+    await show(nights, blogOf(() => Promise.resolve([])));
+    expect(row()).toBeNull();
+    cleanup();
+    await show(nights, null);
+    expect(row()).toBeNull();
+    cleanup();
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await show(nights, blogOf(() => Promise.reject(new Error("offline"))));
+    expect(row()).toBeNull();
+    // The meetups are still there: the homepage never waits on the blog.
+    expect(cards()).toHaveLength(1);
+    quiet.mockRestore();
   });
 });
 

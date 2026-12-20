@@ -16,8 +16,8 @@ test("anyone can read how we play and the terms of use, and a link to one rule b
   await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible();
   // The page opens with the club's own line about itself, its first words in bold, whatever they are.
   await expect(page.locator("h1 + p[id] > strong")).toBeVisible();
-  // Signed out, the header has the way in and nothing else.
-  await expect(header(page).getByRole("link")).toHaveText(["Sign in / Sign up"]);
+  // Signed out, the header has the way in and nothing else, but for the blog of a club that has one.
+  await expect(header(page).getByRole("link").filter({ hasNotText: "Blog" })).toHaveText(["Sign in / Sign up"]);
 
   // As the ban screen will link to it: the page is drawn after it arrives, and still goes there.
   await page.goto("/rules#no-outside-help");

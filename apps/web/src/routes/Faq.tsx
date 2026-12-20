@@ -4,6 +4,7 @@ import { ClubPages } from "../terms/ClubPages";
 import { FAQ_PATH } from "../terms/terms";
 import { theWording } from "../wording/wording";
 import { Words } from "../wording/Words";
+import { useScrollToAnchor } from "../terms/useScrollToAnchor";
 import { HowANightWorksQuestions } from "./HowItWorks";
 
 /**
@@ -14,6 +15,8 @@ import { HowANightWorksQuestions } from "./HowItWorks";
  */
 export function Faq() {
   const { state } = useAuth();
+  // A link to one group of questions, /faq#faq-ratings, as the blog's first post has.
+  useScrollToAnchor();
   return (
     <article className="privacy">
       <h1>Questions people ask</h1>

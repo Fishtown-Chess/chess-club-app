@@ -14,7 +14,10 @@ const tracked = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "
   encoding: "utf8",
 })
   .split("\0")
-  .filter((file) => file && existsSync(join(root, file)));
+  .filter((file) => file && existsSync(join(root, file)))
+  // A blog post's links are addresses on the club's site ("/faq"), not files here.
+  // The build checks where they may point (apps/web/scripts/posts.ts).
+  .filter((file) => !file.startsWith("club/posts/"));
 
 const problems = [];
 

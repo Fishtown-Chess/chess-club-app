@@ -7,7 +7,7 @@ import { Faq } from "./Faq";
 
 const CONTACT_EMAIL = DEMO_CLUB.contactEmail;
 
-function show(status: "signed-in" | "signed-out") {
+function show(status: "signed-in" | "signed-out", at = "/faq") {
   const auth: AuthValue = {
     state:
       status === "signed-in"
@@ -21,7 +21,7 @@ function show(status: "signed-in" | "signed-out") {
   };
   return render(
     <AuthContext.Provider value={auth}>
-      <MemoryRouter initialEntries={["/faq"]}>
+      <MemoryRouter initialEntries={[at]}>
         <Faq />
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -97,5 +97,33 @@ describe("questions people ask", () => {
     unmount();
     show("signed-in");
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a link to one group of questions", () => {
+  it("brings that group into view, as the blog's post about the rating sends its reader", () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this);
+    });
+    try {
+      show("signed-out", "/faq#faq-ratings");
+      expect(scrolled.map((element) => element.id)).toEqual(["faq-ratings"]);
+      expect(scrolled[0]).toHaveTextContent("Ratings and the season");
+    } finally {
+      // jsdom has none of its own.
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it("leaves the page where it is with no group named", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      show("signed-out");
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 });
