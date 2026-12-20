@@ -58,11 +58,11 @@ ls /opt/pw-browsers            # chromium-NNNN is what is installed; a failed ru
 ln -s /opt/pw-browsers/chromium-NNNN /opt/pw-browsers/chromium-WANTED
 ln -s /opt/pw-browsers/chromium_headless_shell-NNNN /opt/pw-browsers/chromium_headless_shell-WANTED
 supabase db reset
-eval "$(supabase status -o env --override-name api.url=VITE_SUPABASE_URL --override-name auth.anon_key=VITE_SUPABASE_ANON_KEY --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY | grep -E '^(VITE_|SUPABASE_SERVICE_ROLE_KEY)' | sed 's/^/export /')"
+eval "$(supabase status -o env --override-name api.url=VITE_SUPABASE_URL --override-name auth.anon_key=VITE_SUPABASE_ANON_KEY | grep '^VITE_' | sed 's/^/export /')"
 pnpm --filter @fscc/web e2e --trace off
 ```
 
-The service role key in that line is for the social meetup's test: with it Playwright starts the meetup rooms' Worker (`apps/room`) under `wrangler dev`, and without it that test skips. `wrangler dev` asks Cloudflare for two things the session's network refuses and carries on without them.
+The social meetup's test needs the meetup rooms' Worker (`apps/room`), and Playwright starts it itself under `wrangler dev`, with the local key whose hash the seed has. `wrangler dev` asks Cloudflare for two things the session's network refuses and carries on without them.
 
 `supabase start` brings back the database it had last time, so run `supabase db reset` after pulling new migrations, or the suites fail against the old schema. A reset restarts the functions; give them a few seconds before the first test. A new edge function answers "Function not found" until the stack is stopped and started again (`supabase stop`, then the `supabase start` above and the `docker cp`).
 

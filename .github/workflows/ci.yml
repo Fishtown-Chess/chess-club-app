@@ -68,14 +68,11 @@ jobs:
         with:
           realtime: "true"
 
-      # The build and the tests read the local address and key from these. The third is the local
-      # stack's service role key, the same for everyone who runs it: with it the Playwright config
-      # starts the meetup rooms' Worker (apps/room) for the social meetup's test.
+      # The build and the tests read the local address and key from these.
       - name: Point the build at the stack
         run: |
           supabase status -o env --override-name api.url=VITE_SUPABASE_URL --override-name auth.anon_key=VITE_SUPABASE_ANON_KEY \
-            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
-            | grep -E '^(VITE_SUPABASE_(URL|ANON_KEY)|SUPABASE_SERVICE_ROLE_KEY)=' | tr -d '"' >> "$GITHUB_ENV"
+            | grep -E '^VITE_SUPABASE_(URL|ANON_KEY)=' | tr -d '"' >> "$GITHUB_ENV"
 
       - name: Run Playwright
         run: pnpm --filter @fscc/web e2e

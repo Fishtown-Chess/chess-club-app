@@ -77,7 +77,7 @@ pnpm --filter @fscc/web e2e              # everything
 pnpm --filter @fscc/web e2e rehearsal    # one file
 ```
 
-The signed-in tests need the local stack and `.env.local`, and skip without them. The social meetup that keeps finding games also needs the meetup rooms' Worker, which Playwright starts itself when `SUPABASE_SERVICE_ROLE_KEY` holds the local stack's service role key (`supabase status -o env` prints it as `SERVICE_ROLE_KEY`); without it that one test skips. In CI the Playwright job starts its own stack and never blocks a merge.
+The signed-in tests need the local stack and `.env.local`, and skip without them. The social meetup that keeps finding games also needs the meetup rooms' Worker, which Playwright starts itself beside the app, with the local key whose hash the seed has. In CI the Playwright job starts its own stack and never blocks a merge.
 
 | File | What |
 | --- | --- |

@@ -21,9 +21,7 @@ type Person = { name: string; page: Page };
 
 export function socialMeetup(room: () => Omit<SmallRoom, "players"> & { players: Person[] }) {
   test("a social meetup that keeps finding games: the map, the big screen and who played whom", async () => {
-    // The line is the meetup rooms' Worker's. playwright.config.ts starts it when it has the stack's
-    // service role key, and without it the app has no board count to fill in.
-    test.skip(!process.env.VITE_ROOM_URL, "No meetup rooms: set SUPABASE_SERVICE_ROLE_KEY to the local stack's service role key");
+    // The line is the meetup rooms' Worker's, which playwright.config.ts starts beside the app.
     test.setTimeout(400_000);
     const { organizer, players, stamp, today, startsAt } = room();
     expect(players).toHaveLength(4);

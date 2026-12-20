@@ -7,13 +7,12 @@ import { loadEnv } from "vite";
 const env = loadEnv("production", fileURLToPath(new URL("..", import.meta.url)), "VITE_");
 for (const [name, value] of Object.entries(env)) process.env[name] ??= value;
 
-// The meetup rooms' Worker (apps/room), for the social meetup that keeps finding games. It needs the
-// local stack's service role key, which is no VITE_ setting: `supabase status -o env` prints it as
-// SERVICE_ROLE_KEY, and the README says how it gets here as SUPABASE_SERVICE_ROLE_KEY. With it, the
-// Worker is started beside the app and the build is pointed at it; without it that one test skips.
+// The meetup rooms' Worker (apps/room), for the social meetup that keeps finding games. With the
+// local stack's settings it is started beside the app and the build is pointed at it. Its key is
+// the local one, whose hash supabase/seed.sql has: it opens nothing anywhere else.
 const ROOM_URL = "http://localhost:8787";
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const rooms = Boolean(process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY && serviceRoleKey);
+const ROOM_KEY = "local-meetup-room-key";
+const rooms = Boolean(process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_ANON_KEY);
 if (rooms) process.env.VITE_ROOM_URL = ROOM_URL;
 else delete process.env.VITE_ROOM_URL;
 
@@ -45,7 +44,7 @@ export default defineConfig({
     ...(rooms
       ? [
           {
-            command: `pnpm exec wrangler dev --port 8787 --var SUPABASE_URL:${process.env.VITE_SUPABASE_URL} --var SUPABASE_ANON_KEY:${process.env.VITE_SUPABASE_ANON_KEY} --var SUPABASE_SERVICE_ROLE_KEY:${serviceRoleKey}`,
+            command: `pnpm exec wrangler dev --port 8787 --var SUPABASE_URL:${process.env.VITE_SUPABASE_URL} --var SUPABASE_ANON_KEY:${process.env.VITE_SUPABASE_ANON_KEY} --var ROOM_KEY:${ROOM_KEY}`,
             cwd: "../../room",
             url: `${ROOM_URL}/rooms/00000000-0000-4000-8000-000000000000`,
             reuseExistingServer: !process.env.CI,
