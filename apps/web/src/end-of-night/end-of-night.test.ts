@@ -205,7 +205,7 @@ describe("cardFor", () => {
 
   it("names a casual next night's kind", () => {
     const card = cardFor(played, { ...regular, next: nextNight(coming(), { format: "casual" }) }, ME)!;
-    expect(card.lines).toEqual(["Your 3rd meetup this season.", "Next meetup: Wednesday 25 Nov, 7 PM. Casual meetup: play whoever's free."]);
+    expect(card.lines).toEqual(["Your 3rd meetup this season.", "Next meetup: Wednesday 25 Nov, 7 PM. Social meetup: play whoever's free."]);
   });
 
   it("is not there when the player turned it off", () => {

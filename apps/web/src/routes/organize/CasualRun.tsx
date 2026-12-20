@@ -58,7 +58,7 @@ export function CasualRun({
     <>
       <section className="organize-rounds" aria-labelledby="organize-casual">
         <h2 className="label" id="organize-casual" tabIndex={-1}>
-          Casual night
+          Social meetup
         </h2>
         {round === null ? (
           <>
@@ -101,7 +101,7 @@ export function CasualRun({
         <h2 className="label" id="organize-close">
           Close the meetup
         </h2>
-        <p className="muted">A casual meetup has no table to write. It closes by itself four hours after the start.</p>
+        <p className="muted">A social meetup has no table to write. It closes by itself four hours after the start.</p>
         {close && (
           <button type="button" className="button" disabled={busy !== null} onClick={() => setAsking("close")}>
             Close the meetup
