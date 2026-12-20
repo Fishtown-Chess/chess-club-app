@@ -1,0 +1,22 @@
+{
+  "name": "@fscc/room",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The Cloudflare Worker that holds a social meetup's line while the meetup is on: one Durable Object a meetup, which forgets itself afterwards.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fscc/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4"
+  }
+}

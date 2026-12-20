@@ -321,14 +321,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "address": string | null,"auto_rounds": boolean,"calendar_sequence": number,"checkin_closes_at": string,"checkin_opens_at": string,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["event_format"],"held_sections": (number)[],"id": string,"league_id": string | null,"location": string | null,"name": string,"next_round_held": boolean,"result_confirm_window": string,"season_id": string | null,"settings": NonNullable<Json>,"spaces": number | null,"spaces_grace_minutes": number,"starts_at": string,"status": Database["public"]['Enums']["event_status"],"time_control_increment": number,"time_control_minutes": number,"updated_at": string,"coming_count": number | null,"here_count": number | null,"played_count": number | null
+                    "address": string | null,"auto_rounds": boolean,"boards": number | null,"calendar_sequence": number,"checkin_closes_at": string,"checkin_opens_at": string,"created_at": string,"created_by": string | null,"format": Database["public"]['Enums']["event_format"],"held_sections": (number)[],"id": string,"league_id": string | null,"location": string | null,"name": string,"next_round_held": boolean,"result_confirm_window": string,"season_id": string | null,"settings": NonNullable<Json>,"spaces": number | null,"spaces_grace_minutes": number,"starts_at": string,"status": Database["public"]['Enums']["event_status"],"time_control_increment": number,"time_control_minutes": number,"updated_at": string,"coming_count": number | null,"here_count": number | null,"played_count": number | null
                   }
                   ComputedFields: "coming_count" | "here_count" | "played_count"
                   Insert: {
-                    "address"?: string | null,"auto_rounds"?: boolean,"calendar_sequence"?: number,"checkin_closes_at": string,"checkin_opens_at": string,"created_at"?: string,"created_by"?: string | null,"format": Database["public"]['Enums']["event_format"],"held_sections"?: (number)[],"id"?: string,"league_id"?: string | null,"location"?: string | null,"name": string,"next_round_held"?: boolean,"result_confirm_window"?: string,"season_id"?: string | null,"settings"?: NonNullable<Json>,"spaces"?: number | null,"spaces_grace_minutes"?: number,"starts_at": string,"status"?: Database["public"]['Enums']["event_status"],"time_control_increment"?: number,"time_control_minutes"?: number,"updated_at"?: string
+                    "address"?: string | null,"auto_rounds"?: boolean,"boards"?: number | null,"calendar_sequence"?: number,"checkin_closes_at": string,"checkin_opens_at": string,"created_at"?: string,"created_by"?: string | null,"format": Database["public"]['Enums']["event_format"],"held_sections"?: (number)[],"id"?: string,"league_id"?: string | null,"location"?: string | null,"name": string,"next_round_held"?: boolean,"result_confirm_window"?: string,"season_id"?: string | null,"settings"?: NonNullable<Json>,"spaces"?: number | null,"spaces_grace_minutes"?: number,"starts_at": string,"status"?: Database["public"]['Enums']["event_status"],"time_control_increment"?: number,"time_control_minutes"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"auto_rounds"?: boolean,"calendar_sequence"?: number,"checkin_closes_at"?: string,"checkin_opens_at"?: string,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["event_format"],"held_sections"?: (number)[],"id"?: string,"league_id"?: string | null,"location"?: string | null,"name"?: string,"next_round_held"?: boolean,"result_confirm_window"?: string,"season_id"?: string | null,"settings"?: NonNullable<Json>,"spaces"?: number | null,"spaces_grace_minutes"?: number,"starts_at"?: string,"status"?: Database["public"]['Enums']["event_status"],"time_control_increment"?: number,"time_control_minutes"?: number,"updated_at"?: string
+                    "address"?: string | null,"auto_rounds"?: boolean,"boards"?: number | null,"calendar_sequence"?: number,"checkin_closes_at"?: string,"checkin_opens_at"?: string,"created_at"?: string,"created_by"?: string | null,"format"?: Database["public"]['Enums']["event_format"],"held_sections"?: (number)[],"id"?: string,"league_id"?: string | null,"location"?: string | null,"name"?: string,"next_round_held"?: boolean,"result_confirm_window"?: string,"season_id"?: string | null,"settings"?: NonNullable<Json>,"spaces"?: number | null,"spaces_grace_minutes"?: number,"starts_at"?: string,"status"?: Database["public"]['Enums']["event_status"],"time_control_increment"?: number,"time_control_minutes"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -956,6 +956,15 @@ isOneToOne: false
 "casual_no_show_window":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"casual_room_me":
+{ Args: { "p_event": string }; Returns: Json
+                           },
+"casual_room_state":
+{ Args: { "p_event": string,"p_key": string }; Returns: Json
+                           },
+"casual_room_write":
+{ Args: { "p_event": string,"p_games": Json,"p_key": string }; Returns: Json
+                           },
 "checkin_window_open":
 { Args: { "p_event": string }; Returns: boolean
                            },
@@ -1081,6 +1090,9 @@ isOneToOne: false
                            },
 "lift_ban_as":
 { Args: { "p_actor": string,"p_ban": string }; Returns: Json
+                           },
+"meetup_room_key_is":
+{ Args: { "p_key": string }; Returns: boolean
                            },
 "move_up":
 { Args: { "p_event": string,"p_player": string }; Returns: {
