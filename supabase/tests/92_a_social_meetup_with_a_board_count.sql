@@ -135,26 +135,31 @@ select ok(
   not has_function_privilege('authenticated', 'public.meetup_room_key_is(text)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.meetup_room_key_is(text)', 'EXECUTE'),
   'no API role asks whether a key is the Worker''s');
+select hasnt_table('public', 'meetup_room_key', 'the key''s hash has no table of its own: it is a Vault secret');
 select ok(
-  not has_table_privilege(r, 'public.meetup_room_key', 'SELECT') and not has_table_privilege(r, 'public.meetup_room_key', 'INSERT')
-  and not has_table_privilege(r, 'public.meetup_room_key', 'UPDATE') and not has_table_privilege(r, 'public.meetup_room_key', 'DELETE'),
-  format('%s neither reads nor writes the Worker''s key', r))
+  not has_schema_privilege(r, 'vault', 'USAGE') and not has_table_privilege(r, 'vault.decrypted_secrets', 'SELECT')
+  and not has_table_privilege(r, 'vault.secrets', 'SELECT'),
+  format('%s reads nothing in Vault', r))
   from unnest(array['anon', 'authenticated']) as r;
-select ok((select relrowsecurity from pg_class where oid = 'public.meetup_room_key'::regclass), 'and the table has row level security');
-select is((select array_agg(qual) from pg_policies where schemaname = 'public' and tablename = 'meetup_room_key'), array['false'], 'whose one policy lets nobody in');
 
 -- The Worker's key ------------------------------------------------------------------------------------------
 
 -- With no key set, nobody is the Worker.
-delete from public.meetup_room_key where true;
+delete from vault.secrets where name = 'meetup_room_key_hash';
 select throws_ok(format('select tests.state(%L)', tests.id('e1')), '42501', null, 'with no key set, a member''s sign-in reads no night''s state');
 select throws_ok(format('select tests.state(%L, %L)', tests.id('e1'), ''), '42501', null, 'not with an empty key either');
 
-select throws_ok($$ insert into public.meetup_room_key (key_hash) values ('the key itself') $$, '23514', null, 'what is kept is a SHA-256, never a key');
-insert into public.meetup_room_key (key_hash) values (encode(sha256(convert_to('the key of test 92', 'UTF8')), 'hex'));
+-- Another secret in Vault is not the Worker's key, whatever it holds.
+select vault.create_secret(encode(sha256(convert_to('a key under another name', 'UTF8')), 'hex'), 'another_secret_of_test_92');
 select throws_ok(
-  $$ insert into public.meetup_room_key (only_row, key_hash) values (false, repeat('0', 64)) $$,
-  '23514', null, 'and there is one');
+  format('select tests.state(%L, %L)', tests.id('e1'), 'a key under another name'),
+  '42501', null, 'a hash kept under another name opens nothing');
+
+select vault.create_secret(encode(sha256(convert_to('the key of test 92', 'UTF8')), 'hex'), 'meetup_room_key_hash');
+-- What is kept is the hash: the key itself, sent as its own hash would be, is not it.
+select throws_ok(
+  format('select tests.state(%L, %L)', tests.id('e1'), encode(sha256(convert_to('the key of test 92', 'UTF8')), 'hex')),
+  '42501', null, 'the hash is not the key: whoever read it could not use it');
 
 select throws_ok(format('select tests.state(%L, %L)', tests.id('e1'), 'another key'), '42501', null, 'a member with the wrong key reads no state');
 select throws_ok(

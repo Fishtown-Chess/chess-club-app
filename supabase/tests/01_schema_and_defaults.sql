@@ -15,13 +15,13 @@ select has_table('public', t, 'table ' || t || ' exists')
     'night_feedback', 'night_feedback_done', 'club_notes', 'club_note_dismissals', 'how_they_heard',
     'bye_requests', 'player_bans', 'player_concerns', 'event_declines',
     'season_signups', 'calendar_tokens', 'email_outbox', 'leagues', 'league_organizers', 'first_checkins',
-    'club_settings', 'meetup_room_key'
+    'club_settings'
   ]) as t;
 
 select is(
   (select count(*) from pg_tables where schemaname = 'public'),
-  37::bigint,
-  'no tables beyond the thirty-seven documented in the README'
+  36::bigint,
+  'no tables beyond the thirty-six documented in the README'
 );
 
 -- Row-level security is on everywhere.
