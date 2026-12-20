@@ -66,7 +66,7 @@ export function howItWorks(night: Night | null, now: Date, paired = 0): readonly
   const when = tonight ? "Today" : "The next meetup";
   let length: string;
   if (ahead === null) length = "A club meetup is a few rounds, one game each round.";
-  else if (ahead.format === "casual") length = `${when} is a casual meetup: one board to start, then play whoever's free.`;
+  else if (ahead.format === "casual") length = `${when} is a social meetup: one board to start, then play whoever's free.`;
   else if (ahead.format === "ladder") length = `${when} is a Ladder meetup, ${clock(ahead.timeControl)}.`;
   else if (ahead.rounds === null) length = `${when} is a few rounds, ${clock(ahead.timeControl)}.`;
   else length = `${when} is ${plural(ahead.rounds, "round", "rounds")}, ${clock(ahead.timeControl)}.`;

@@ -75,7 +75,7 @@ function seasonDatesLine(season: Season): string {
 type TextField = Exclude<keyof NightDraft, "format" | "autoRounds" | "accelerated" | "sections">;
 
 /** What the form says under the games for a casual night, in place of how long the rounds take. */
-const CASUAL_NOTE = "Casual: one board each at the start, and a board for whoever checks in later. Then play whoever's free. No set time control: players pick their own speed.";
+const CASUAL_NOTE = "Social: one board each at the start, and a board for whoever checks in later. Then play whoever's free. No set time control: players pick their own speed.";
 /** Under a seated Ladder night's season: why it can't be changed, and what would let it. */
 export const SEATED_SEASON =
   "The quads are seated from this season's ladder, so the meetup stays in it. To move it, take the seating back first, while nobody has played.";
@@ -231,7 +231,7 @@ function NightFields({
                 disabled={roundsPaired > 0}
                 onChange={() => change({ format })}
               />{" "}
-              {format === "casual" ? "Casual" : ladder ? "The Ladder" : "Swiss"}
+              {format === "casual" ? "Social" : ladder ? "The Ladder" : "Swiss"}
             </label>
           ))}
         </div>

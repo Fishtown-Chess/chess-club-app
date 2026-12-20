@@ -154,7 +154,7 @@ export interface DemoControls {
 }
 
 /** What the demo bar changes to make tonight a casual meetup: its name, and no rounds planned, as the night form saves one. */
-const CASUAL_EDITS = { format: "casual" as const, name: "Casual meetup", rounds: null };
+const CASUAL_EDITS = { format: "casual" as const, name: "Social meetup", rounds: null };
 
 /** When a ban the demo bar sets ends: 30 days on, at the start of that day, as the ban sheet would set it. */
 function checkBanEnd(now: Date): string | null {

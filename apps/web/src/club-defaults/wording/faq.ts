@@ -32,7 +32,7 @@ export const faq: FaqWording = {
         },
         {
           asks: "How many rounds are there, and how long is a game?",
-          says: 'The meetup says, for example "5 rounds of Swiss, 10+5". The first number is the minutes each player has on the clock for the whole game. The second is the seconds added to your clock after each move, so 10+0 adds none. A casual meetup sets no time control.',
+          says: 'The meetup says, for example "5 rounds of Swiss, 10+5". The first number is the minutes each player has on the clock for the whole game. The second is the seconds added to your clock after each move, so 10+0 adds none. A social meetup sets no time control.',
         },
         {
           asks: "How am I paired?",
