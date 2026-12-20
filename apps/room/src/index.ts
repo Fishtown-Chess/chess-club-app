@@ -81,24 +81,24 @@ export default {
       const room = env.ROOMS.get(env.ROOMS.idFromName(event));
 
       if (action === undefined && request.method === "GET") {
-        if (!socket) return json(await room.look(event, viewer));
-        return room.fetch(new Request(request.url, { headers: { Upgrade: "websocket", "x-room-event": event, "x-room-viewer": JSON.stringify(viewer) } }));
+        if (!socket) return json(await room.look(event, viewer, token));
+        return room.fetch(new Request(request.url, { headers: { Upgrade: "websocket", "x-room-event": event, "x-room-viewer": JSON.stringify(viewer), "x-room-token": token } }));
       }
       if (request.method !== "POST" || action === undefined) return json({ error: "not found" }, 404);
       const body: unknown = await request.json().catch(() => null);
       if (action === "taps") {
         const tap = readTap(body);
         if (!tap) return json({ error: "not a tap" }, 400);
-        return answered(await room.tap(event, viewer, tap), (tapId) => ({ tap: tapId }));
+        return answered(await room.tap(event, viewer, token, tap), (tapId) => ({ tap: tapId }));
       }
       if (action === "undo") {
         const tapId = (body as { tapId?: unknown } | null)?.tapId;
         if (typeof tapId !== "string") return json({ error: "not a tap" }, 400);
-        return answered(await room.undo(event, viewer, tapId), () => ({ takenBack: true }));
+        return answered(await room.undo(event, viewer, token, tapId), () => ({ takenBack: true }));
       }
       const left = (body as { left?: unknown } | null)?.left;
       if (left !== undefined && !isId(left)) return json({ error: "not a player" }, 400);
-      return answered(await room.sync(event, viewer, left), () => ({ synced: true }));
+      return answered(await room.sync(event, viewer, token, left), () => ({ synced: true }));
     } catch (error) {
       console.error(error);
       return json({ error: "the database could not be reached" }, 503);
