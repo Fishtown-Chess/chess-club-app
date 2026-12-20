@@ -1,6 +1,7 @@
-// The meetup rooms' Worker. It reads three secrets, set once with `wrangler secret put`:
-// SUPABASE_URL and SUPABASE_ANON_KEY, the two public values the site is built with, and
-// SUPABASE_SERVICE_ROLE_KEY. docs/runbook.md has the steps.
+// The meetup rooms' Worker. It reads three secrets, which the deploy hands it from the repository's
+// secrets each time: SUPABASE_URL and SUPABASE_ANON_KEY, the two public values the site is built
+// with, and ROOM_KEY, its own key. It holds no key that opens the whole database. docs/runbook.md
+// has the steps.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "meetup-rooms",

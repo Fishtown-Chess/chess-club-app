@@ -5,9 +5,11 @@
  * - `casual_room_me()`, with the caller's own sign-in: who they are, whether they run the meetup
  *   and whether they see other members. The database checks the sign-in, so a token it does not
  *   accept gets no answer here.
- * - `casual_room_state()` and `casual_room_write()`, with the service key: the meetup as it
- *   stands, and the games a change in the room made, ended or removed. Only the service role may
- *   call either, and the key is a secret of the Worker's.
+ * - `casual_room_state()` and `casual_room_write()`: the meetup as it stands, and the games a
+ *   change in the room made, ended or removed. The Worker has no key to the database of its own.
+ *   It calls these with the sign-in of the member whose tap it is answering and with `ROOM_KEY`,
+ *   which the database knows only the hash of. So the key opens these two functions and nothing
+ *   else, and only together with a sign-in the database accepts.
  */
 import { Refused, type Database, type GameRow, type MeetupState, type Viewer } from "./room.ts";
 
@@ -16,8 +18,8 @@ export interface SupabaseEnv {
   SUPABASE_URL: string;
   /** Its public key, the one the site is built with. */
   SUPABASE_ANON_KEY: string;
-  /** Its service key. A secret: `wrangler secret put SUPABASE_SERVICE_ROLE_KEY`. */
-  SUPABASE_SERVICE_ROLE_KEY: string;
+  /** The Worker's own key, a secret: a long random string whose SHA-256 the database has (`meetup_room_key`). */
+  ROOM_KEY: string;
 }
 
 interface Answer {
@@ -48,16 +50,16 @@ export async function whoIs(env: SupabaseEnv, event: string, token: string): Pro
   return { user: me.user, runs: me.runs === true, sees: me.sees === true };
 }
 
-export function database(env: SupabaseEnv): Database {
-  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+/** The database as the room asks it. `token` is the sign-in of the member the room is answering now. */
+export function database(env: SupabaseEnv, token: () => string): Database {
   return {
     async state(event) {
-      const { status, body } = await rpc(env, "casual_room_state", { p_event: event }, key, key);
+      const { status, body } = await rpc(env, "casual_room_state", { p_event: event, p_key: env.ROOM_KEY }, env.SUPABASE_ANON_KEY, token());
       if (status !== 200 || body === null) throw new Error(`casual_room_state answered ${status}`);
       return body as MeetupState;
     },
     async write(event, games: GameRow[]) {
-      const { status, body } = await rpc(env, "casual_room_write", { p_event: event, p_games: games }, key, key);
+      const { status, body } = await rpc(env, "casual_room_write", { p_event: event, p_games: games, p_key: env.ROOM_KEY }, env.SUPABASE_ANON_KEY, token());
       if (status === 200) return;
       // The database's own refusal: the meetup is no longer finding games, or a game cannot be
       // written as asked. Anything else is the database not answering, and the change waits.

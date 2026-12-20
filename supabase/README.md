@@ -62,6 +62,7 @@ Thirty-six, all in `public`. Column details are in the migrations' `comment on` 
 | What players say | `night_feedback` (no player column), `night_feedback_done`, `club_notes`, `club_note_dismissals` |
 | Audit | `audit_log` |
 | Sending | `email_outbox` (no API role reads it) |
+| Meetup rooms | `meetup_room_key` (one row, the hash of the Worker's key; no API role reads it) |
 | Settings | `club_settings` (one row; no API role reads it): the first-check-in gate, and who the club is. `club_identity()` hands the browser the public part; `club_time_zone()` is the zone `club_day()` and the rating's idle weeks read; the edge functions read the row with the service role (`_shared/club.ts`) |
 
 Derived tables are written only by triggers and the service role. Emails live only in `auth.users`, which no API role can read.
@@ -88,7 +89,7 @@ Two layers. Table grants are the ceiling: `anon` has nothing, `authenticated` ha
 | `event_declines` | own, while open and not checked in | read all; `night_unanswered()` | as organizer | no |
 | `season_signups` | read all; insert (through `sign-up` only) and delete own while the season is not over, which signs them up for or off its nights | read all | as organizer | no |
 | `calendar_tokens` | read own; a new feed token through `rotate_calendar_feed()` | own only | own only | no |
-| `email_outbox`, `first_checkins`, `club_settings` | nothing | nothing | nothing | n/a |
+| `email_outbox`, `first_checkins`, `club_settings`, `meetup_room_key` | nothing | nothing | nothing | n/a |
 | `bye_requests` | read all; own through `request_bye()` / `withdraw_bye()` | anyone checked in, the same way | as organizer | yes |
 | `event_sections`, `event_section_members` | read | read; written only by the functions that seat, pair and take back | as organizer | yes |
 | `rounds`, `games` | read | write, but in a closed night only correct a final result; never forge a report or dispute; swap two players' seats before they play through `swap_players()`; on a night in rating sections every round is one section's. A game of a night that is not closed is written through `settle-result` only | as organizer, and anything in a closed night | yes |
