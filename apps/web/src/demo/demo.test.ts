@@ -1,5 +1,5 @@
 import { pairCasualNight, pairSwissRound } from "@fscc/rules";
-import { StaleError } from "../organize/organize";
+import { checkNight, draftOfNight, StaleError, type OrganizerStore } from "../organize/organize";
 import { SignInError, type Session } from "../auth/auth";
 import {
   type Board,
@@ -63,6 +63,7 @@ async function saveNight(organize: NonNullable<ReturnType<typeof demoOn>["organi
     increment: own.timeControl.increment,
     spaces: null,
     spacesGraceMinutes: 5,
+    boards: null,
   });
 }
 
@@ -459,6 +460,7 @@ describe("the demo backend", () => {
         increment: own.timeControl.increment,
         spaces: null,
         spacesGraceMinutes: 5,
+        boards: null,
       });
       const tonight = (await events!.loadTonight(NOW))!;
       expect(tonight).not.toHaveProperty("spaces");
@@ -1772,6 +1774,7 @@ describe("the demo backend", () => {
 
         spaces: null,
         spacesGraceMinutes: 5,
+        boards: null,
 
       };
 
@@ -2278,6 +2281,110 @@ describe("the demo's casual night and its next round", () => {
     expect(on.boards).toEqual(expected(true));
     expect(off.boards).toEqual(expected(false));
     expect(on.boards).not.toEqual(off.boards);
+  });
+});
+
+describe("the demo organizer's taps at a social meetup that keeps finding games", () => {
+  /** An organizer's demo: a social meetup with this many boards, started with the five in the room. */
+  function running(boards: number) {
+    const on = demoOn();
+    on.demo.signInAs("organizer");
+    on.demo.setCasual(true);
+    on.demo.setBoards(boards);
+    on.demo.startCasual();
+    const load = async () => (await on.events!.loadTonight(new Date()))!;
+    const tap = (...args: Parameters<NonNullable<OrganizerStore["roomTap"]>>) => on.organize!.roomTap!(...args);
+    return { ...on, load, tap };
+  }
+  const playing = (tonight: Tonight) => tonight.rounds[0]!.boards.map((board) => [board.board, board.white.userId, board.black?.userId]);
+
+  it("takes a board count from the meetup's form before the start, and the meetup then keeps finding games", async () => {
+    const on = demoOn();
+    on.demo.signInAs("organizer");
+    on.demo.setCasual(true);
+    const saved = async (boards: string) => {
+      const checked = checkNight({ ...draftOfNight((await on.organize!.loadNight(DEMO_NIGHT_ID))!), boards });
+      if (!checked.ok) throw new Error(JSON.stringify(checked.problems));
+      await on.organize!.updateNight(DEMO_NIGHT_ID, checked.fields);
+      return (await on.organize!.loadNight(DEMO_NIGHT_ID))!.boards;
+    };
+    expect(await saved("12")).toBe(12);
+    expect(await saved("")).toBeNull();
+    expect(await saved("2")).toBe(2);
+    on.demo.startCasual();
+    expect((await on.events!.loadTonight(new Date()))!.looking).toBeDefined();
+  });
+
+  it("ends a game, whose board goes to whoever is next in line, and takes that back", async () => {
+    const on = running(2);
+    const start = await on.load();
+    expect(start.looking).toHaveLength(1);
+    const next = start.looking![0]!.userId;
+    const game = start.rounds[0]!.boards[0]!;
+    const tapId = await on.tap(DEMO_NIGHT_ID, { kind: "end", gameId: game.gameId });
+    expect(tapId).toEqual(expect.any(String));
+    const ended = await on.load();
+    expect(ended.rounds[0]!.boards.map((board) => board.board)).toEqual([2]);
+    expect(ended.looking!.find((wait) => wait.userId === next)).toMatchObject({ board: game.board });
+
+    await on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, tapId!);
+    expect(playing(await on.load())).toEqual(playing(start));
+  });
+
+  it("marks a free board in use, and frees it again", async () => {
+    const on = running(12);
+    expect((await on.load()).inUse).toEqual([]);
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "mark", board: 5 })).toEqual(expect.any(String));
+    expect((await on.load()).inUse).toEqual([5]);
+    // A board with a game on it, or one marked already, is the database's refusal: the room moved.
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "mark", board: 1 })).rejects.toBeInstanceOf(StaleError);
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "mark", board: 5 })).rejects.toBeInstanceOf(StaleError);
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "free", board: 5 })).toEqual(expect.any(String));
+    expect((await on.load()).inUse).toEqual([]);
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "free", board: 5 })).rejects.toBeInstanceOf(StaleError);
+  });
+
+  it("finds a game for a player, takes them out of the line, and seats someone with whoever waits", async () => {
+    const on = running(12);
+    const start = await on.load();
+    // Five are in on twelve boards: two games, and the fifth waits at a board of their own.
+    const first = start.rounds[0]!.boards[0]!;
+    const fifth = start.looking![0]!.userId;
+    // Someone in a game is refused: end it first.
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "find_for", playerId: first.white.userId })).rejects.toBeInstanceOf(StaleError);
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "drop", playerId: fifth })).toEqual(expect.any(String));
+    expect((await on.load()).looking).toEqual([]);
+    // Nobody to take out of the line: nothing changed, so no tap to take back.
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "drop", playerId: fifth })).toBeNull();
+
+    // Ending a game leaves its two players in no game and not looking.
+    await on.tap(DEMO_NIGHT_ID, { kind: "end", gameId: first.gameId });
+    expect((await on.load()).looking).toEqual([]);
+    const waiter = first.white.userId;
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "find_for", playerId: waiter })).toEqual(expect.any(String));
+    expect((await on.load()).looking).toEqual([expect.objectContaining({ userId: waiter, board: first.board })]);
+
+    // A tap that names anyone but the one waiting there is refused, as the database refuses it.
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "seat", board: first.board, playerId: fifth, withId: first.black!.userId })).rejects.toBeInstanceOf(StaleError);
+    expect(await on.tap(DEMO_NIGHT_ID, { kind: "seat", board: first.board, playerId: fifth, withId: waiter })).toEqual(expect.any(String));
+    const seated = (await on.load()).rounds[0]!.boards.find((board) => board.board === first.board)!;
+    expect([seated.white.userId, seated.black?.userId]).toEqual([waiter, fifth]);
+    // Nobody waits at a board with a game on it.
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "seat", board: first.board, playerId: first.black!.userId, withId: waiter })).rejects.toBeInstanceOf(StaleError);
+  });
+
+  it("is an organizer's only, and only at a meetup that keeps finding games", async () => {
+    const on = running(12);
+    on.demo.signInAs("player");
+    await expect(on.tap(DEMO_NIGHT_ID, { kind: "mark", board: 9 })).rejects.toThrow();
+    expect((await on.load()).inUse).toEqual([]);
+
+    const plain = demoOn();
+    plain.demo.signInAs("organizer");
+    plain.demo.setCasual(true);
+    plain.demo.startCasual();
+    await expect(plain.organize!.roomTap!(DEMO_NIGHT_ID, { kind: "mark", board: 9 })).rejects.toBeInstanceOf(StaleError);
+    expect(await plain.events!.loadTonight(new Date())).not.toHaveProperty("inUse");
   });
 });
 

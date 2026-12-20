@@ -557,7 +557,7 @@ export function supabaseEvents(client: Client, rooms: RoomClient | null = null):
       const parts = roundRows.filter((round) => round.number === number);
       return { number, pairing: parts[0]!.pairing, boards: parts.flatMap((round) => boardsOf(round.id)) };
     });
-    const withLooking = room && open ? { looking } : {};
+    const withLooking = room && open ? { looking, inUse: line?.inUse ?? [] } : {};
     return { night, attendees, rounds: paired, final, byeRequests, ...spacesWith(waitlist.map(player)), ...saidNo, ...quadsOf, ...withSections, ...withCounts, ...withLooking };
   }
 

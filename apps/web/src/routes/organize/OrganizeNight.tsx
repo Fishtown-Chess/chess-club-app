@@ -268,7 +268,18 @@ function OrganizeNight({ organize, events, functions, leagues = null, id, now = 
 
       {/* A casual night: check-in, one pairing, the boards, and closing. No results. */}
       {open && details && night.format === "casual" && (
-        <CasualRun night={night} details={details} me={me} now={now()} busy={busy} act={act} organize={organize} asking={asking} setAsking={setAsking}>
+        <CasualRun
+          night={night}
+          details={details}
+          me={me}
+          now={now()}
+          busy={busy}
+          act={act}
+          undoing={undoing}
+          organize={organize}
+          asking={asking}
+          setAsking={setAsking}
+        >
           <CheckIn
             key="checkin"
             night={night}
@@ -279,6 +290,7 @@ function OrganizeNight({ organize, events, functions, leagues = null, id, now = 
             events={events}
             undoing={undoing}
             reload={load}
+            now={now()}
           />
         </CasualRun>
       )}

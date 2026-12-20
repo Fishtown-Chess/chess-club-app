@@ -2,13 +2,15 @@
 // they are coming, who is waiting for a space, and checking in anyone with an account.
 import { useLayoutEffect, useRef, useState } from "react";
 import { DEFAULT_INITIAL_RATING } from "@fscc/rules";
-import { clockTime, type Attendee, type EventStore, type Tonight } from "../../events/events";
+import { clockTime, findsGames, isolateName, type Attendee, type EventStore, type Tonight } from "../../events/events";
 import { spacesFree } from "../../events/spaces";
+import { Tray } from "../../lib/Tray";
 import { StaleError, unansweredLine, type Act, type JustDone, type Member, type OrganizerNight, type OrganizerStore, type Undoing } from "../../organize/organize";
 import { rowOf, withLines, type ListName } from "./checkin-lists";
 import { CheckInWaitlist } from "./CheckInWaitlist";
 import { BannedNote, HiddenNote, Name, Person, type Named } from "./CheckInNames";
 import { RenamePlayer } from "./RenamePlayer";
+import { placeOf } from "./room-map";
 import { UndoLine } from "./UndoLine";
 import { useBanned, useFirstNights, useUnanswered } from "./useCheckInAnswers";
 import { useMemberSearch } from "./useMemberSearch";
@@ -26,6 +28,7 @@ export function CheckIn({
   events,
   undoing,
   reload,
+  now,
 }: {
   night: OrganizerNight;
   details: Tonight;
@@ -36,6 +39,8 @@ export function CheckIn({
   undoing: Undoing;
   /** Looks at the night again: after a name is changed, every board and table shows the new one. */
   reload?: () => Promise<unknown>;
+  /** The time as the page was drawn: at a meetup that keeps finding games, a check-in's line says where the player went. */
+  now?: Date;
 }) {
   /** Who the search found, or that it could not look: an empty list would say nobody has that name. */
   const { query, setQuery, found, setFound, searching, find } = useMemberSearch<Member>((typed) => organize.findMembers(typed));
@@ -52,6 +57,8 @@ export function CheckIn({
   });
   /** The waiting player "Move up" is asking about, in the sheet. */
   const [askingUp, setAskingUp] = useState<string | null>(null);
+  /** A player in a game at a meetup that keeps finding games, whom "Mark as left" is asking about. */
+  const [leaving, setLeaving] = useState<Attendee | null>(null);
   /** The player whose name the sheet is changing. */
   const [renaming, setRenaming] = useState<Named | null>(null);
   const onName = organize.renamePlayer ? (who: Named) => setRenaming(who) : undefined;
@@ -60,6 +67,8 @@ export function CheckIn({
   const left = details.attendees.filter((person) => !person.checkedIn && person.leftAfterRound != null);
   const coming = details.attendees.filter((person) => person.signedUp && !person.checkedIn && person.leftAfterRound == null);
   const underWay = details.rounds.length > 0;
+  // A social meetup with a board count, once it has started: the app finds games all evening.
+  const room = underWay && findsGames(details.night);
   const isHere = (userId: string) => here.some((person) => person.userId === userId);
   const unrated = here.filter((person) => person.ratingGiven === false).length;
   const firstNights = useFirstNights(organize, night, [...here, ...left].map((person) => person.userId));
@@ -89,15 +98,20 @@ export function CheckIn({
       detail: `in:${from}`,
       name: who.displayName,
     });
-  /** The board a player has in the latest round while nobody has given it a result, if any. */
-  const openBoardOf = (userId: string) =>
-    details.rounds
-      .at(-1)
-      ?.boards.find((board) => board.black !== null && board.status === "pending" && (board.white.userId === userId || board.black.userId === userId));
+  const boardOf = (userId: string) =>
+    details.rounds.at(-1)?.boards.find((board) => board.black !== null && (board.white.userId === userId || board.black?.userId === userId));
+  /** The board a player has in the latest round while nobody has given it a result, if any. A social game takes none. */
+  const openBoardOf = (userId: string) => (night.format === "casual" ? undefined : [boardOf(userId)].find((board) => board?.status === "pending"));
   const checkOut = (who: Attendee) => {
     // Someone who leaves in the middle of a game leaves it for the organizer to settle: say so.
     const open = underWay ? openBoardOf(who.userId) : undefined;
-    const gone = open ? `${who.displayName} marked as left. Board ${open.board} still has no result.` : `${who.displayName} marked as left.`;
+    // At a meetup that keeps finding games the store reads only the games on now, and leaving ends theirs.
+    const on = room ? boardOf(who.userId) : undefined;
+    const gone = open
+      ? `${who.displayName} marked as left. Board ${open.board} still has no result.`
+      : on
+        ? `${who.displayName} marked as left. Board ${on.board}'s game is over.`
+        : `${who.displayName} marked as left.`;
     act(`out-${who.userId}`, () => events.undoCheckIn(night.id, who.userId), who.displayName, {
       key: `person-${who.userId}`,
       text: underWay ? gone : `${who.displayName}'s check-in taken back.`,
@@ -106,6 +120,7 @@ export function CheckIn({
     });
   };
   // Those who have left with their game in the latest round still without a result.
+  const leavingPlace = leaving && now ? placeOf(details, leaving.userId, now) : null;
   const leftMidGame = left.flatMap((person) => {
     const open = openBoardOf(person.userId);
     return open ? [{ person, board: open.board }] : [];
@@ -122,7 +137,11 @@ export function CheckIn({
       if (isHere(userId) !== wentIn) throw new StaleError();
       await (wentIn ? events.undoCheckIn(night.id, userId) : events.checkIn(night.id, userId));
     };
-    return <UndoLine key={item.key} item={item} undoing={undoing} busy={busy} run={takeBack} about={item.name ?? ""} listItem />;
+    // A late arrival at a meetup that keeps finding games is in line at once: once the page has looked
+    // again, the line says where, so it can be said out loud.
+    const place = room && wentIn && now ? placeOf(details, userId, now) : null;
+    const said = place ? { ...item, text: item.text.replace(/\.$/, `, and ${place}.`) } : item;
+    return <UndoLine key={item.key} item={said} undoing={undoing} busy={busy} run={takeBack} about={item.name ?? ""} listItem />;
   };
   const waitingDone = undoing.done.filter((item) => item.detail === "in:waiting" && !waitlist.some((person) => `person-${person.userId}` === item.key));
   const hereRows = withLines("here", here, undoing.done);
@@ -181,7 +200,9 @@ export function CheckIn({
                   className="button button-quiet"
                   disabled={busy !== null}
                   aria-label={underWay ? `Mark as left: ${person.displayName}` : `Undo: ${person.displayName}'s check-in`}
-                  onClick={() => checkOut(person)}
+                  // At a meetup that keeps finding games, leaving ends a game Undo can't bring back:
+                  // the page asks first, as it does before any tap that one more can't take back.
+                  onClick={() => (room && boardOf(person.userId) ? setLeaving(person) : checkOut(person))}
                 >
                   {underWay ? "Mark as left" : "Undo"}
                 </button>
@@ -196,11 +217,33 @@ export function CheckIn({
           "Undo takes a check-in back." of no check-in at all. */}
       {hereRows.length > 0 && (
         <p className="small muted">
-          {underWay
-            ? "\"Mark as left\" for anyone who has gone: they aren't paired again, and their games stand. Players can say so from their own phones too."
-            : "Undo takes a check-in back."}
+          {room
+            ? "\"Mark as left\" for anyone who has gone: the app stops finding them games, and any game they're in ends. Players can say so from their own phones too."
+            : underWay
+              ? "\"Mark as left\" for anyone who has gone: they aren't paired again, and their games stand. Players can say so from their own phones too."
+              : "Undo takes a check-in back."}
           {onName && " Tap a name to change it."}
         </p>
+      )}
+      {leaving && (
+        <Tray
+          title="Mark as left"
+          detail={leavingPlace && `${isolateName(leaving.displayName)} ${leavingPlace}.`}
+          onClose={() => setLeaving(null)}
+        >
+          <p>Their game is over once they are marked as left, even if they come back.</p>
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={busy !== null}
+            onClick={() => {
+              setLeaving(null);
+              checkOut(leaving);
+            }}
+          >
+            Mark {isolateName(leaving.displayName)} as left
+          </button>
+        </Tray>
       )}
       {leftRows.length > 0 && (
         <>

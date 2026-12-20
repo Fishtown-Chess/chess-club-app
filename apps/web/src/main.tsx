@@ -117,7 +117,7 @@ async function connect(): Promise<{ backend: Backend; DemoBar: typeof import("./
     profiles: supabaseProfiles(client),
     events: supabaseEvents(client, rooms),
     functions: supabaseFunctions(client),
-    organize: supabaseOrganize(client),
+    organize: supabaseOrganize(client, rooms),
     people: supabasePeople(client),
     feedback: supabaseFeedback(client),
     cameBack: supabaseCameBack(client),

@@ -4,6 +4,7 @@ import type { NightFields } from "./organize";
 import { PairedOnError, StaleError } from "./organize";
 import { NameTakenError } from "../profile/profile";
 import { supabaseOrganize } from "./supabase-organize";
+import { RoomRefusedError, type RoomClient } from "../events/room";
 
 type Step = [string, ...unknown[]];
 type Answer = { data: unknown; error: unknown };
@@ -68,6 +69,7 @@ const fields: NightFields = {
   increment: 0,
   spaces: null,
   spacesGraceMinutes: 5,
+  boards: null,
 };
 
 describe("supabaseOrganize", () => {
@@ -151,6 +153,7 @@ describe("supabaseOrganize", () => {
             time_control_increment: 0,
             spaces: null,
             spaces_grace_minutes: 5,
+            boards: null,
             auto_rounds: true,
             format: "swiss",
             settings: { rounds: 5 },
@@ -188,6 +191,14 @@ describe("supabaseOrganize", () => {
     const update = fake.calls.find((call) => call.table === "fn:save-night");
     const body = has(update!.steps, "invoke")?.[1] as { changes: object };
     expect(body.changes).toMatchObject({ spaces: 16, spaces_grace_minutes: 0 });
+  });
+
+  it("saves a social meetup's board count with the rest of the form, and none to clear it", async () => {
+    const fake = fakeClient((table) => (table === "fn:save-night" ? changed() : { data: { settings: {} }, error: null }));
+    await supabaseOrganize(fake.client).updateNight("e2", { ...fields, format: "casual", seasonId: null, boards: 25 });
+    await supabaseOrganize(fake.client).updateNight("e2", { ...fields, format: "casual", seasonId: null, boards: null });
+    const sent = fake.calls.filter((call) => call.table === "fn:save-night").map((call) => (has(call.steps, "invoke")?.[1] as { changes: { boards?: unknown } }).changes.boards);
+    expect(sent).toEqual([25, null]);
   });
 
   it("keeps whatever else a night's settings hold when its rounds change", async () => {
@@ -661,6 +672,79 @@ describe("a casual night and the next round by itself", () => {
       { table: "fn:casual-night", steps: [["invoke", { eventId: "e1", action: "pair" }]] },
       { table: "fn:casual-night", steps: [["invoke", { eventId: "e1", action: "close" }]] },
     ]);
+  });
+
+  // An organizer's taps at a meetup that keeps finding games go to the meetup's room.
+  /** A Worker that answers `tap`, or refuses with `refuse`, and keeps what it was asked. */
+  function fakeRooms(tap: string | null = "e1.t1", refuse?: Error) {
+    const asked: unknown[] = [];
+    const answer = <T,>(value: T) => (refuse ? Promise.reject(refuse) : Promise.resolve(value));
+    const rooms: RoomClient = {
+      read: () => answer(null),
+      tap: (eventId, call) => {
+        asked.push({ tap: eventId, ...call });
+        return answer(tap);
+      },
+      undo: (tapId) => {
+        asked.push({ undo: tapId });
+        return answer(undefined);
+      },
+      sync: (eventId) => {
+        asked.push({ sync: eventId });
+        return answer(undefined);
+      },
+      watch: () => () => undefined,
+    };
+    return { rooms, asked };
+  }
+
+  it("sends each of an organizer's taps to the room, and answers the tap's id", async () => {
+    const worker = fakeRooms();
+    const store = supabaseOrganize(fakeClient(() => ({ data: null, error: null })).client, worker.rooms);
+    expect(await store.roomTap!("e1", { kind: "seat", board: 7, playerId: "u2", withId: "u5" })).toBe("e1.t1");
+    await store.roomTap!("e1", { kind: "end", gameId: "g3" });
+    await store.roomTap!("e1", { kind: "find_for", playerId: "u4" });
+    await store.roomTap!("e1", { kind: "mark", board: 14 });
+    await store.takeBackRoomTap!("e1", "e1.t1");
+    expect(worker.asked).toEqual([
+      { tap: "e1", kind: "seat", board: 7, playerId: "u2", withId: "u5" },
+      { tap: "e1", kind: "end", gameId: "g3" },
+      { tap: "e1", kind: "find_for", playerId: "u4" },
+      { tap: "e1", kind: "mark", board: 14 },
+      { undo: "e1.t1" },
+    ]);
+  });
+
+  it("answers null for a tap that changed nothing", async () => {
+    const store = supabaseOrganize(fakeClient(() => ({ data: null, error: null })).client, fakeRooms(null).rooms);
+    expect(await store.roomTap!("e1", { kind: "drop", playerId: "u2" })).toBeNull();
+  });
+
+  it("says the room moved when the room refuses a tap or its Undo for that, and passes anything else on", async () => {
+    const client = fakeClient(() => ({ data: null, error: null })).client;
+    for (const code of ["FSK03", "FSK04", "FSK05", "FSK07"]) {
+      const store = supabaseOrganize(client, fakeRooms(null, new RoomRefusedError(code)).rooms);
+      await expect(store.roomTap!("e1", { kind: "free", board: 3 })).rejects.toBeInstanceOf(StaleError);
+      await expect(store.takeBackRoomTap!("e1", "e1.t1")).rejects.toBeInstanceOf(StaleError);
+    }
+    const refused = new RoomRefusedError("42501");
+    await expect(supabaseOrganize(client, fakeRooms(null, refused).rooms).roomTap!("e1", { kind: "free", board: 3 })).rejects.toBe(refused);
+  });
+
+  it("has no taps where the club runs no meetup rooms", () => {
+    const store = supabaseOrganize(fakeClient(() => ({ data: null, error: null })).client);
+    expect("roomTap" in store).toBe(false);
+    expect("takeBackRoomTap" in store).toBe(false);
+  });
+
+  it("tells the room when a social meetup is paired or closed, whether or not the room answers", async () => {
+    const worker = fakeRooms();
+    const store = supabaseOrganize(fakeClient(() => ({ data: { eventId: "e1", changed: true }, error: null })).client, worker.rooms);
+    await store.pairCasualNight!("e1");
+    await store.closeCasualNight!("e1");
+    expect(worker.asked).toEqual([{ sync: "e1" }, { sync: "e1" }]);
+    const down = supabaseOrganize(fakeClient(() => ({ data: { eventId: "e1", changed: true }, error: null })).client, fakeRooms(null, new Error("offline")).rooms);
+    await expect(down.pairCasualNight!("e1")).resolves.toBeUndefined();
   });
 
   it("passes the database's refusal on, with its code", async () => {

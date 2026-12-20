@@ -67,6 +67,8 @@ interface Answers {
   event_section_members?: unknown;
   /** Who is looking for a game, and whose wait a game ended. */
   casual_waits?: unknown;
+  /** The boards marked in use without the app, which those who see members read. */
+  casual_boards_in_use?: unknown;
   /** What the player's taps at a meetup that finds games answer. */
   find_me_a_game?: unknown;
   stop_looking?: unknown;
@@ -1627,6 +1629,16 @@ describe("supabaseEvents, a social meetup that keeps finding games", () => {
     expect(worker.asked).toEqual([{ read: "e1" }]);
   });
 
+  it("reads the boards marked in use without the app from the room", async () => {
+    const tonight = await supabaseEvents(fakeClient(room).client, fakeRooms({ ...view, inUse: [3, 9] }).rooms).loadTonight(NOW);
+    expect(tonight?.inUse).toEqual([3, 9]);
+  });
+
+  it("reads none where no board is marked, or the room has not started", async () => {
+    expect((await supabaseEvents(fakeClient(room).client, fakeRooms().rooms).loadTonight(NOW))?.inUse).toEqual([]);
+    expect((await supabaseEvents(fakeClient(room).client, fakeRooms(null).rooms).loadTonight(NOW))?.inUse).toEqual([]);
+  });
+
   it("shows no line from a room that is of another round, and tells it to look again", async () => {
     // The pairing was taken back and made again: the database has a new round, the room the old one.
     const fake = fakeClient(room);
@@ -1715,6 +1727,7 @@ describe("supabaseEvents, a social meetup that keeps finding games", () => {
     ]);
     expect(tonight?.rounds[0]?.boards[0]).not.toHaveProperty("heldBy");
     expect(tonight).not.toHaveProperty("looking");
+    expect(tonight).not.toHaveProperty("inUse");
     expect(fake.calls).toContainEqual({ table: "games", columns: `${GAMES}, created_at, finalized_at`, in: ["round_id", ["r1"]] });
     expect(worker.asked).toEqual([]);
   });

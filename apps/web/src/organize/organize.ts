@@ -80,6 +80,11 @@ export interface NightFields {
    * 0 to `MAX_SPACES_GRACE_MINUTES`. It only matters on a night with a limit.
    */
   spacesGraceMinutes: number;
+  /**
+   * A social meetup's "Boards in the room": with a number the app keeps finding games
+   * all evening. Null for none, which any other kind of meetup always is.
+   */
+  boards: number | null;
 }
 
 export interface SeasonFields {
@@ -391,6 +396,14 @@ export interface OrganizerStore {
   /** Closes a casual night, with no table to write. Closed already is no failure. */
   closeCasualNight?(eventId: string): Promise<void>;
   /**
+   * Optional: one of an organizer's taps at a social meetup that keeps finding games.
+   * Answers the tap's id, which takeBackRoomTap() takes, or null when the room was already as
+   * the tap would leave it. A tap that no longer fits the room throws StaleError.
+   */
+  roomTap?(eventId: string, tap: OrganizerTap): Promise<string | null>;
+  /** Optional, with roomTap: "Undo", while nobody the tap moved has moved again. Otherwise StaleError. */
+  takeBackRoomTap?(eventId: string, tapId: string): Promise<void>;
+  /**
    * "Hold" (held) and taking it back: the next round waits for the organizer to pair
    * it, or counts down again. On a night in sections from round 2, `section`'s next round.
    * Optional, like the two above.
@@ -454,6 +467,18 @@ export interface OrganizerStore {
 }
 
 /** A player on one of the latest round's boards, as the screen saw it: who, on which game. */
+/**
+ * An organizer's tap at a social meetup that keeps finding games, as the database
+ * names it: find a game for a player, take them out of the line, end a game, seat a player with
+ * whoever waits at a board, mark a free board in use without the app, and free it again.
+ */
+export type OrganizerTap =
+  | { kind: "find_for" | "drop"; playerId: string }
+  | { kind: "end"; gameId: string }
+  /** `withId` is who the organizer saw waiting at the board: anyone else there by now and the tap is refused. */
+  | { kind: "seat"; board: number; playerId: string; withId: string }
+  | { kind: "mark" | "free"; board: number };
+
 export interface Seat {
   gameId: string;
   userId: string;
@@ -602,6 +627,8 @@ export interface NightDraft {
   spaces: string;
   /** "Hold spaces after the start", in minutes, as typed. Asked, and checked, only with a limit. */
   spacesGrace: string;
+  /** A social meetup's "Boards in the room": blank for none. Asked, and checked, only on a social meetup. */
+  boards: string;
 }
 
 export type NightProblem =
@@ -617,6 +644,7 @@ export type NightProblem =
   | "increment"
   | "spaces"
   | "spaces-grace"
+  | "boards"
   | "split-rating"
   | "date-past"
   | "no-such-time"
@@ -661,6 +689,7 @@ export function newNightDraft(now: Date, seasonId: string | null, leagueId: stri
     increment: "0",
     spaces: "",
     spacesGrace: String(DEFAULT_SPACES_GRACE_MINUTES),
+    boards: "",
   };
 }
 
@@ -758,6 +787,7 @@ export function draftOfNight(night: OrganizerNight): NightDraft {
     increment: String(night.timeControl.increment),
     spaces: night.spaces == null ? "" : String(night.spaces),
     spacesGrace: String(night.spacesGraceMinutes ?? DEFAULT_SPACES_GRACE_MINUTES),
+    boards: night.boards == null ? "" : String(night.boards),
   };
 }
 
@@ -774,6 +804,9 @@ export const EVENT_NAME_MAX = 80;
 
 /** The most spaces a night can have, as the database allows. */
 export const MAX_SPACES = 500;
+
+/** The most boards a social meetup can have in its room, as the database allows. */
+export const MAX_BOARDS = 99;
 
 /**
  * The night form's rules, inside what the database accepts: a name of 1 to `EVENT_NAME_MAX` characters,
@@ -836,6 +869,11 @@ export function checkNight(draft: NightDraft, roundsPaired = 0, calendar: NightC
   // the form, so whatever it holds is no problem: the night keeps what it had, or the default.
   const grace = whole(draft.spacesGrace, 0, MAX_SPACES_GRACE_MINUTES);
   if (spacesText !== "" && grace === null) problems.spacesGrace = "spaces-grace";
+  // Only a social meetup has a board count, as the database holds it: on any other
+  // the field is not on the form, so whatever it holds is no problem and none is saved.
+  const boardsText = casual ? draft.boards.trim() : "";
+  const boards = boardsText === "" ? null : whole(boardsText, 1, MAX_BOARDS);
+  if (boardsText !== "" && boards === null) problems.boards = "boards";
   if (Object.keys(problems).length > 0 || rounds === null || minutes === null || increment === null) {
     return { ok: false, problems };
   }
@@ -866,6 +904,7 @@ export function checkNight(draft: NightDraft, roundsPaired = 0, calendar: NightC
       increment,
       spaces,
       spacesGraceMinutes: grace ?? DEFAULT_SPACES_GRACE_MINUTES,
+      boards,
     },
   };
 }

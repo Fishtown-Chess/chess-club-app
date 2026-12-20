@@ -26,6 +26,7 @@ import {
   nightDurationNote,
   spacesNote,
   EVENT_NAME_MAX,
+  MAX_BOARDS,
   MAX_SPACES,
   MAX_SPACES_GRACE_MINUTES,
   SPACES_GRACE_HINT,
@@ -58,6 +59,7 @@ const NIGHT_PROBLEMS: Record<NightProblem, string> = {
   increment: `Seconds a move are a whole number from 0 to ${MAX_TIME_CONTROL_INCREMENT}.`,
   spaces: `Spaces are a whole number from 1 to ${MAX_SPACES}, or blank for no limit.`,
   "spaces-grace": `Minutes to hold spaces are a whole number from 0 to ${MAX_SPACES_GRACE_MINUTES}.`,
+  boards: `Boards are a whole number from 1 to ${MAX_BOARDS}, or blank to pair once at the start.`,
   "split-rating": `The split is a club rating, a whole number from ${SPLIT_RATING_MIN} to ${SPLIT_RATING_MAX}.`,
   "date-past": "That date has passed. Pick today or a day to come.",
   // Said with the time and the day: noSuchTimeLine().
@@ -163,6 +165,7 @@ function NightFields({
   // The grace is asked only of a night with a limit.
   const limited = draft.spaces.trim() !== "";
   const casual = draft.format === "casual";
+  const rooms = organize.roomTap !== undefined;
   // A night in a Ladder season is a Ladder night: quads, and no rounds to plan.
   const ladder = !casual && isLadderSeason(draft.seasonId, seasons);
   const duration = casual ? CASUAL_NOTE : ladder ? LADDER_NOTE : nightDurationNote(draft, { open });
@@ -418,6 +421,23 @@ function NightFields({
             {sectionsHint(draft, roundsPaired)}
           </p>
         </fieldset>
+      )}
+      {/* A social meetup's board count: with one, the app keeps finding games all evening. Asked
+          only where the club runs the meetup rooms that hold the line. */}
+      {casual && rooms && (
+        <Field id="night-boards" label="Boards in the room" problem={problem("boards")}>
+          {input("boards", "text", {
+            inputMode: "numeric",
+            maxLength: "2",
+            autoComplete: "off",
+            "aria-describedby": problems.boards ? "night-boards-problem night-boards-hint" : "night-boards-hint",
+          })}
+        </Field>
+      )}
+      {casual && rooms && (
+        <p className="small muted" id="night-boards-hint">
+          With a number, the app keeps finding games after the first one. Blank, everyone is paired once at the start.
+        </p>
       )}
       {/* How many the venue has room for: blank for no limit. Lowering it bumps nobody. */}
       <Field id="night-spaces" label="Spaces" problem={problem("spaces")}>
