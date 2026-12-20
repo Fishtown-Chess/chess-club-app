@@ -507,6 +507,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"meetup_room_key": {
+                  Row: {
+                    "key_hash": string,"only_row": boolean,"set_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key_hash": string,"only_row"?: boolean,"set_at"?: string
+                  }
+                  Update: {
+                    "key_hash"?: string,"only_row"?: boolean,"set_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"night_feedback": {
                   Row: {
                     "choice": Database["public"]['Enums']["night_feedback_choice"],"comment": string | null,"event_id": string,"id": string
@@ -960,10 +974,10 @@ isOneToOne: false
 { Args: { "p_event": string }; Returns: Json
                            },
 "casual_room_state":
-{ Args: { "p_event": string }; Returns: Json
+{ Args: { "p_event": string,"p_key": string }; Returns: Json
                            },
 "casual_room_write":
-{ Args: { "p_event": string,"p_games": Json }; Returns: Json
+{ Args: { "p_event": string,"p_games": Json,"p_key": string }; Returns: Json
                            },
 "checkin_window_open":
 { Args: { "p_event": string }; Returns: boolean
@@ -1090,6 +1104,9 @@ isOneToOne: false
                            },
 "lift_ban_as":
 { Args: { "p_actor": string,"p_ban": string }; Returns: Json
+                           },
+"meetup_room_key_is":
+{ Args: { "p_key": string }; Returns: boolean
                            },
 "move_up":
 { Args: { "p_event": string,"p_player": string }; Returns: {

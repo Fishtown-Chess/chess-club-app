@@ -13,7 +13,7 @@ pnpm --filter @fscc/room run deploy  # wrangler deploy, needs a Cloudflare sign-
 
 ```bash
 supabase start
-cp apps/room/.dev.vars.example apps/room/.dev.vars   # then paste the two keys from `supabase status -o env`
+cp apps/room/.dev.vars.example apps/room/.dev.vars   # then paste ANON_KEY from `supabase status -o env`
 pnpm --filter @fscc/room dev
 ```
 
@@ -25,7 +25,7 @@ Then add `VITE_ROOM_URL=http://127.0.0.1:8787` to `apps/web/.env.local`. Without
 | --- | --- |
 | `src/room.ts` | `MeetupRoom`: the room itself, with no Cloudflare in it. It reads the night from the database before every tap, applies the rule from `packages/rules` (`casual-room.ts`, `casual-taps.ts`), writes the games the tap made or ended, and keeps the rest in storage. |
 | `src/object.ts` | `MeetupRoomObject`: the Durable Object around it. Storage, the alarm, and the open screens' WebSockets. |
-| `src/supabase.ts` | The three database functions it calls: `casual_room_me` with the member's own sign-in, `casual_room_state` and `casual_room_write` with the service role key. |
+| `src/supabase.ts` | The three database functions it calls: `casual_room_me` with the member's own sign-in, `casual_room_state` and `casual_room_write` with that sign-in and the Worker's own key. |
 | `src/index.ts` | The routes: `GET /rooms/<event>` (the room, or a WebSocket that is sent it after every change) and `POST /rooms/<event>/taps`, `/undo` and `/sync`. |
 
 ## Rules for changing it
@@ -34,4 +34,4 @@ Then add `VITE_ROOM_URL=http://127.0.0.1:8787` to `apps/web/.env.local`. Without
 - **The database is asked first.** Check-ins, the board count, bans and closing live in Postgres, so every tap starts by reading `casual_room_state`. The room never trusts what it remembers about who is there.
 - **A game is written before it is shown.** A change that makes or ends a game is kept as pending, written with `casual_room_write`, which takes the same games twice without harm, and only then becomes the room. A write that fails leaves the room as it was.
 - **Nothing is kept afterwards.** The room forgets itself when the meetup stops finding games, and an alarm clears it 12 hours after its last change whatever happened. Don't add anything that has to outlive the meetup: that belongs in Postgres, behind a migration.
-- **The service role key is a secret of the Worker**, set with `wrangler secret put`. It is never in `wrangler.jsonc`, the repository or the site's build.
+- **The Worker holds no key to the whole database.** It asks the database with the sign-in of the member it is answering, plus `ROOM_KEY`, a secret of its own that opens only `casual_room_state` and `casual_room_write`. The database keeps that key's hash. Anything the Worker needs from the database is a function that checks both.

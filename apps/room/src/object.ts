@@ -24,8 +24,15 @@ async function answer<T>(call: Promise<T>): Promise<Answered<T>> {
 
 export class MeetupRoomObject extends DurableObject<SupabaseEnv> {
   private held: MeetupRoom | undefined;
+  /**
+   * The sign-in of the member being answered, which the database is asked with. The Worker checked
+   * it a moment before every call here. Calls run one at a time, and where two arrive together
+   * either one's sign-in is good for both.
+   */
+  private token = "";
 
-  private room(event: string): MeetupRoom {
+  private room(event: string, token?: string): MeetupRoom {
+    if (token !== undefined) this.token = token;
     const storage = this.ctx.storage;
     this.held ??= new MeetupRoom(
       event,
@@ -39,7 +46,7 @@ export class MeetupRoomObject extends DurableObject<SupabaseEnv> {
         },
         setAlarm: (at) => storage.setAlarm(at),
       },
-      database(this.env),
+      database(this.env, () => this.token),
       { now: () => Date.now(), id: () => crypto.randomUUID() },
       () => this.tell(),
     );
@@ -58,31 +65,32 @@ export class MeetupRoomObject extends DurableObject<SupabaseEnv> {
     }
   }
 
-  tap(event: string, viewer: Viewer, tap: Tap): Promise<Answered<string | null>> {
-    return answer(this.room(event).tap(viewer, tap));
+  tap(event: string, viewer: Viewer, token: string, tap: Tap): Promise<Answered<string | null>> {
+    return answer(this.room(event, token).tap(viewer, tap));
   }
 
-  undo(event: string, viewer: Viewer, tapId: string): Promise<Answered<void>> {
-    return answer(this.room(event).undo(viewer, tapId));
+  undo(event: string, viewer: Viewer, token: string, tapId: string): Promise<Answered<void>> {
+    return answer(this.room(event, token).undo(viewer, tapId));
   }
 
-  sync(event: string, viewer: Viewer, left?: string): Promise<Answered<void>> {
-    return answer(this.room(event).sync(viewer, left));
+  sync(event: string, viewer: Viewer, token: string, left?: string): Promise<Answered<void>> {
+    return answer(this.room(event, token).sync(viewer, left));
   }
 
-  look(event: string, viewer: Viewer): Promise<RoomView | null> {
-    return this.room(event).look(viewer);
+  look(event: string, viewer: Viewer, token: string): Promise<RoomView | null> {
+    return this.room(event, token).look(viewer);
   }
 
-  /** A screen's WebSocket. The Worker has checked the sign-in and says who it is. */
+  /** A screen's WebSocket. The Worker has checked the sign-in, says who it is and passes it on. */
   override async fetch(request: Request): Promise<Response> {
     const event = request.headers.get("x-room-event");
     const viewer = JSON.parse(request.headers.get("x-room-viewer") ?? "null") as Viewer | null;
-    if (!event || !viewer || request.headers.get("Upgrade") !== "websocket") return new Response(null, { status: 400 });
+    const token = request.headers.get("x-room-token");
+    if (!event || !viewer || !token || request.headers.get("Upgrade") !== "websocket") return new Response(null, { status: 400 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment(viewer);
-    pair[1].send(JSON.stringify(await this.room(event).look(viewer)));
+    pair[1].send(JSON.stringify(await this.room(event, token).look(viewer)));
     return new Response(null, { status: 101, webSocket: pair[0], headers: { "Sec-WebSocket-Protocol": "room" } });
   }
 

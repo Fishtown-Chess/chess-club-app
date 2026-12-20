@@ -10,8 +10,9 @@
 #   Cloudflare: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_PAGES_PROJECT, the Pages
 #               project's name (a repository variable, not a secret, with no default: see the
 #               cloudflare-secrets action)
-#   Rooms:      ROOM_URL, the meetup rooms' Worker's address (a repository variable, optional: without
-#               it the Worker is not deployed and the site is built without the board count)
+#   Rooms:      ROOM_KEY, the meetup rooms' Worker's own key (a secret, optional: without it the
+#               Worker is not deployed), and ROOM_URL, its address (a repository variable, optional:
+#               without it the site is built without the board count). See the rooms job
 #   Backup:     BACKUP_AGE_RECIPIENT (a repository variable, not a secret; see backup.yml)
 name: Deploy
 
@@ -38,6 +39,7 @@ jobs:
     outputs:
       supabase: ${{ steps.check.outputs.supabase }}
       cloudflare: ${{ steps.cf.outputs.configured }}
+      rooms: ${{ steps.rooms.outputs.configured }}
     steps:
       # Only for the Cloudflare check below, which is an action in this repository.
       - uses: actions/checkout@v7
@@ -68,6 +70,13 @@ jobs:
           pages-project: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
           skipped-title: Cloudflare deploy skipped
           required: ${{ github.event_name == 'push' }}
+      # The meetup rooms are a club's choice: with no ROOM_KEY there is no Worker to deploy, and
+      # nothing is wrong.
+      - id: rooms
+        env:
+          ROOM_KEY: ${{ secrets.ROOM_KEY }}
+        run: |
+          if [ -n "$ROOM_KEY" ]; then echo "configured=true" >> "$GITHUB_OUTPUT"; else echo "configured=false" >> "$GITHUB_OUTPUT"; fi
       # A merge to main that cannot deploy all of itself deploys none of it, and goes red so the
       # report job below opens an issue. A green run that published nothing would go unnoticed.
       - name: Fail a merge's deploy when a secret is missing
@@ -201,26 +210,67 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
 
-  # The meetup rooms' Worker (apps/room), only for a club that has turned it on: the ROOM_URL
-  # variable is the switch (see the runbook). It goes after the migrations because it calls
-  # functions they create. Its secrets are set on Cloudflare by hand, once, and a deploy keeps them.
-  # The site does not wait for it: a failure here is reported and the Worker that was there stays.
+  # The meetup rooms' Worker (apps/room), only for a club that has turned it on: the ROOM_KEY secret
+  # is the switch (see the runbook). It goes after the migrations because it calls functions they
+  # create. Nobody sets anything on Cloudflare by hand: each deploy hands the Worker its three
+  # secrets from this repository's, and tells the database the SHA-256 of ROOM_KEY, which is all
+  # the database keeps of it. The Worker holds no key that opens the whole database: ROOM_KEY opens
+  # two functions, and only with a member's sign-in. The site does not wait for this job: a failure
+  # here is reported and the Worker that was there stays.
   rooms:
     name: 2c. Meetup rooms
     needs: [preflight, migrate]
-    if: vars.ROOM_URL != '' && needs.preflight.outputs.cloudflare == 'true' && needs.preflight.outputs.supabase == 'true'
+    if: needs.preflight.outputs.rooms == 'true' && needs.preflight.outputs.cloudflare == 'true' && needs.preflight.outputs.supabase == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
     steps:
       - uses: actions/checkout@v7
-      # pnpm, Node from .nvmrc, and pnpm install.
+      # pnpm, Node from .nvmrc, pnpm install, and the Supabase CLI.
       - uses: ./.github/actions/setup
-      - name: Deploy the Worker
-        run: pnpm --filter @fscc/room run deploy
+        with:
+          supabase-cli: "true"
+      - name: Link project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # A short key could be guessed by someone signed in, so it is refused here, before it is used.
+      # The hash is 64 hex digits and nothing else, so it is safe to write into the statement.
+      - name: Tell the database the key's hash
+        env:
+          ROOM_KEY: ${{ secrets.ROOM_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ "${#ROOM_KEY}" -lt 32 ]; then
+            echo "::error title=ROOM_KEY is too short::Make a new one with: openssl rand -hex 32"
+            exit 1
+          fi
+          hash="$(printf '%s' "$ROOM_KEY" | sha256sum | cut -d' ' -f1)"
+          printf "insert into public.meetup_room_key (key_hash) values ('%s') on conflict (only_row) do update set key_hash = excluded.key_hash, set_at = now() where public.meetup_room_key.key_hash <> excluded.key_hash;\n" "$hash" > "$RUNNER_TEMP/room-key.sql"
+          # --yes because the CLI asks before changing a hosted project, and a CI run cannot answer.
+          supabase db query --remote --yes -f "$RUNNER_TEMP/room-key.sql" > /dev/null
+      # The secrets go to wrangler in a file only this job's user reads, and the file goes when the
+      # step ends. Secrets the Worker has that are not in the file are left as they are.
+      - name: Deploy the Worker with its secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          ROOM_KEY: ${{ secrets.ROOM_KEY }}
+          ROOM_URL: ${{ vars.ROOM_URL }}
+        run: |
+          umask 077
+          file="$RUNNER_TEMP/room-secrets.json"
+          trap 'rm -f "$file"' EXIT
+          jq -n '{SUPABASE_URL: env.SUPABASE_URL, SUPABASE_ANON_KEY: env.SUPABASE_ANON_KEY, ROOM_KEY: env.ROOM_KEY}' > "$file"
+          pnpm --filter @fscc/room exec wrangler deploy --secrets-file "$file"
+          if [ -z "$ROOM_URL" ]; then
+            echo "::notice title=One step left::The Worker is deployed, and its address is in this step's log (https://meetup-rooms.<your-subdomain>.workers.dev). Add it as the repository variable ROOM_URL and run Deploy again, so the site is built to call it."
+          fi
 
   web:
     name: 3. Web app
@@ -245,8 +295,8 @@ jobs:
           # and page views. Public values, so variables, not secrets.
           VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           VITE_GOATCOUNTER_URL: ${{ vars.GOATCOUNTER_URL }}
-          # Off until the variable exists: the board count at social meetups, and the Worker
-          # that holds their line.
+          # Off until the variable exists: the board count at social meetups, which the meetup
+          # rooms' Worker holds the line for.
           VITE_ROOM_URL: ${{ vars.ROOM_URL }}
       # Creates the Pages project on the first run, then deploys to its production branch.
       - name: Deploy to Cloudflare Pages

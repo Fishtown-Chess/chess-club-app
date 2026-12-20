@@ -318,14 +318,49 @@ $$;
 comment on function public.casual_room_me(uuid) is
   'For the meetup rooms'' Worker, called with a member''s own sign-in: {user, runs, sees}, who they are, whether they run this night (runs_night()) and whether they read other members'' data (sees_members()). It tells the caller nothing they could not ask already.';
 
-create function public.casual_room_state(p_event uuid)
-returns jsonb
+-- The Worker has no key to the database of its own. It calls the two functions below with the
+-- sign-in of the member whose tap it is answering, and with a key of its own that it sends as an
+-- argument. Only the key's SHA-256 is kept here, in one row that no API role reads. So the key by
+-- itself opens nothing, and with a member's sign-in it opens these two functions and no more.
+create table public.meetup_room_key (
+  only_row boolean primary key default true,
+  key_hash text not null,
+  set_at timestamptz not null default now(),
+  constraint meetup_room_key_one_row check (only_row),
+  constraint meetup_room_key_is_a_sha256 check (key_hash ~ '^[0-9a-f]{64}$')
+);
+comment on table public.meetup_room_key is
+  'The SHA-256, in hex, of the key the meetup rooms'' Worker sends with casual_room_state() and casual_room_write(). One row, written when the Worker is deployed; with no row both functions refuse everyone. No API role reads or writes it.';
+alter table public.meetup_room_key enable row level security;
+revoke all on table public.meetup_room_key from public, anon, authenticated;
+create policy "meetup_room_key: nobody through the API" on public.meetup_room_key for select to authenticated using (false);
+
+create function public.meetup_room_key_is(p_key text)
+returns boolean
 language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(p_key, '') <> ''
+     and exists (select 1 from public.meetup_room_key k where k.key_hash = encode(sha256(convert_to(p_key, 'UTF8')), 'hex'));
+$$;
+comment on function public.meetup_room_key_is(text) is
+  'Whether p_key is the meetup rooms'' Worker''s key (meetup_room_key). False while no key is set. For casual_room_state() and casual_room_write(); not callable through the API.';
+
+create function public.casual_room_state(p_event uuid, p_key text)
+returns jsonb
+language plpgsql
 stable
 security definer
 set search_path = ''
 set timezone = 'UTC'
 as $$
+begin
+  if (select auth.uid()) is null or not public.meetup_room_key_is(p_key) then
+    raise exception 'only the meetup rooms'' Worker asks this' using errcode = '42501';
+  end if;
+  return (
   select jsonb_build_object(
     'finding', e.format = 'casual' and e.status = 'open' and e.boards is not null and r.id is not null,
     'round', r.id,
@@ -343,12 +378,13 @@ as $$
        where g.round_id = r.id), '[]'::jsonb))
     from public.events e
     left join public.rounds r on r.event_id = e.id and r.number = 1
-   where e.id = p_event;
+   where e.id = p_event);
+end;
 $$;
-comment on function public.casual_room_state(uuid) is
-  'For the meetup rooms'' Worker: a night as it stands. {finding, round, boards, here, games}: whether it is an open casual night with a board count that has been paired, its one round, its board count, everyone checked in who is under no ban and not removed (the first to arrive first), and every game of the round, oldest first, with when each ended. Null for no such night. Service role only: it answers for anyone.';
+comment on function public.casual_room_state(uuid, text) is
+  'For the meetup rooms'' Worker: a night as it stands. {finding, round, boards, here, games}: whether it is an open casual night with a board count that has been paired, its one round, its board count, everyone checked in who is under no ban and not removed (the first to arrive first), and every game of the round, oldest first, with when each ended. Null for no such night. It answers for anyone, so it is refused (42501) without the Worker''s key (meetup_room_key) and a member''s sign-in.';
 
-create function public.casual_room_write(p_event uuid, p_games jsonb)
+create function public.casual_room_write(p_event uuid, p_games jsonb, p_key text)
 returns jsonb
 language plpgsql
 security definer
@@ -358,6 +394,10 @@ declare
   v_event public.events%rowtype;
   v_round uuid;
 begin
+  if (select auth.uid()) is null or not public.meetup_room_key_is(p_key) then
+    raise exception 'only the meetup rooms'' Worker writes a room''s games' using errcode = '42501';
+  end if;
+
   -- Under the night's lock, held as a check-in holds it: a close waits for this, or this finds the
   -- night closed.
   select * into v_event from public.events where id = p_event for no key update;
@@ -393,13 +433,14 @@ begin
   return jsonb_build_object('written', jsonb_array_length(p_games));
 end;
 $$;
-comment on function public.casual_room_write(uuid, jsonb) is
-  'For the meetup rooms'' Worker: writes the games a change in the room made, ended or removed, all or none, under the night''s lock. p_games is an array of {id, board, white, black, createdAt, endedAt, endedBy, gone}: gone removes the game (the pairing never happened); otherwise the game is written with that id, or if the night has it already, ended at endedAt by endedBy or on again. Sent twice it changes nothing the second time. FSK03 when the night is not an open casual one with a board count that has been paired. Service role only.';
+comment on function public.casual_room_write(uuid, jsonb, text) is
+  'For the meetup rooms'' Worker: writes the games a change in the room made, ended or removed, all or none, under the night''s lock. p_games is an array of {id, board, white, black, createdAt, endedAt, endedBy, gone}: gone removes the game (the pairing never happened); otherwise the game is written with that id, or if the night has it already, ended at endedAt by endedBy or on again. Sent twice it changes nothing the second time. FSK03 when the night is not an open casual one with a board count that has been paired. Refused (42501) without the Worker''s key (meetup_room_key) and a member''s sign-in.';
 
 revoke execute on function public.rounds_a_played_evening_stays() from public, anon, authenticated;
 revoke execute on function public.casual_room_me(uuid) from public, anon;
 grant execute on function public.casual_room_me(uuid) to authenticated, service_role;
-revoke execute on function public.casual_room_state(uuid) from public, anon, authenticated;
-grant execute on function public.casual_room_state(uuid) to service_role;
-revoke execute on function public.casual_room_write(uuid, jsonb) from public, anon, authenticated;
-grant execute on function public.casual_room_write(uuid, jsonb) to service_role;
+revoke execute on function public.meetup_room_key_is(text) from public, anon, authenticated;
+revoke execute on function public.casual_room_state(uuid, text) from public, anon;
+grant execute on function public.casual_room_state(uuid, text) to authenticated;
+revoke execute on function public.casual_room_write(uuid, jsonb, text) from public, anon;
+grant execute on function public.casual_room_write(uuid, jsonb, text) to authenticated;

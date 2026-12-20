@@ -41,26 +41,32 @@ returns uuid language sql security definer set search_path = '' as $$
 $$;
 grant execute on function tests.game_at(uuid, integer) to authenticated, service_role;
 
--- What the Worker asks, as the Worker: with the service key.
-create or replace function tests.worker(p_call text)
+-- What the Worker asks, as the Worker: with a member's sign-in and its own key. Social 1 is the
+-- member; whose sign-in it is makes no difference to the answer.
+create or replace function tests.worker(p_call text, p_as uuid default tests.id('1'))
 returns jsonb language plpgsql as $$
 declare
   v_answer jsonb;
 begin
-  perform tests.login_service_role();
-  execute 'select ' || p_call into v_answer;
+  perform tests.login_as_browser(p_as);
+  begin
+    execute 'select ' || p_call into v_answer;
+  exception when others then
+    perform tests.logout();
+    raise;
+  end;
   perform tests.logout();
   return v_answer;
 end $$;
 
-create or replace function tests.state(p_event uuid)
+create or replace function tests.state(p_event uuid, p_key text default 'the key of test 92')
 returns jsonb language sql as $$
-  select tests.worker(format('public.casual_room_state(%L)', p_event));
+  select tests.worker(format('public.casual_room_state(%L, %L)', p_event, p_key));
 $$;
 
-create or replace function tests.writes(p_event uuid, p_games jsonb)
+create or replace function tests.writes(p_event uuid, p_games jsonb, p_key text default 'the key of test 92')
 returns jsonb language sql as $$
-  select tests.worker(format('public.casual_room_write(%L, %L)', p_event, p_games));
+  select tests.worker(format('public.casual_room_write(%L, %L, %L)', p_event, p_games, p_key));
 $$;
 
 -- A game as the Worker sends it.
@@ -122,10 +128,48 @@ select ok(
   has_function_privilege('authenticated', 'public.casual_room_me(uuid)', 'EXECUTE') and not has_function_privilege('anon', 'public.casual_room_me(uuid)', 'EXECUTE'),
   'a signed-in member is told who they are; nobody signed out is');
 select ok(
-  has_function_privilege('service_role', sig, 'EXECUTE')
-  and not has_function_privilege('authenticated', sig, 'EXECUTE') and not has_function_privilege('anon', sig, 'EXECUTE'),
-  format('only the service role calls %s', sig))
-  from unnest(array['public.casual_room_state(uuid)', 'public.casual_room_write(uuid, jsonb)']) as sig;
+  has_function_privilege('authenticated', sig, 'EXECUTE') and not has_function_privilege('anon', sig, 'EXECUTE'),
+  format('nobody signed out calls %s', sig))
+  from unnest(array['public.casual_room_state(uuid, text)', 'public.casual_room_write(uuid, jsonb, text)']) as sig;
+select ok(
+  not has_function_privilege('authenticated', 'public.meetup_room_key_is(text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.meetup_room_key_is(text)', 'EXECUTE'),
+  'no API role asks whether a key is the Worker''s');
+select ok(
+  not has_table_privilege(r, 'public.meetup_room_key', 'SELECT') and not has_table_privilege(r, 'public.meetup_room_key', 'INSERT')
+  and not has_table_privilege(r, 'public.meetup_room_key', 'UPDATE') and not has_table_privilege(r, 'public.meetup_room_key', 'DELETE'),
+  format('%s neither reads nor writes the Worker''s key', r))
+  from unnest(array['anon', 'authenticated']) as r;
+select ok((select relrowsecurity from pg_class where oid = 'public.meetup_room_key'::regclass), 'and the table has row level security');
+select is((select array_agg(qual) from pg_policies where schemaname = 'public' and tablename = 'meetup_room_key'), array['false'], 'whose one policy lets nobody in');
+
+-- The Worker's key ------------------------------------------------------------------------------------------
+
+-- With no key set, nobody is the Worker.
+delete from public.meetup_room_key where true;
+select throws_ok(format('select tests.state(%L)', tests.id('e1')), '42501', null, 'with no key set, a member''s sign-in reads no night''s state');
+select throws_ok(format('select tests.state(%L, %L)', tests.id('e1'), ''), '42501', null, 'not with an empty key either');
+
+select throws_ok($$ insert into public.meetup_room_key (key_hash) values ('the key itself') $$, '23514', null, 'what is kept is a SHA-256, never a key');
+insert into public.meetup_room_key (key_hash) values (encode(sha256(convert_to('the key of test 92', 'UTF8')), 'hex'));
+select throws_ok(
+  $$ insert into public.meetup_room_key (only_row, key_hash) values (false, repeat('0', 64)) $$,
+  '23514', null, 'and there is one');
+
+select throws_ok(format('select tests.state(%L, %L)', tests.id('e1'), 'another key'), '42501', null, 'a member with the wrong key reads no state');
+select throws_ok(
+  format('select tests.writes(%L, %L, %L)', tests.id('e1'), '[]'::jsonb, 'another key'),
+  '42501', null, 'and writes no games');
+select throws_ok(
+  format('select public.casual_room_state(%L, %L)', tests.id('e1'), 'the key of test 92'),
+  '42501', null, 'the key without a member''s sign-in opens nothing');
+select throws_ok(
+  format('select public.casual_room_write(%L, %L, %L)', tests.id('e1'), '[]'::jsonb, 'the key of test 92'),
+  '42501', null, 'for reading or for writing');
+select is(
+  tests.worker(format('public.casual_room_state(%L, %L)', tests.id('e1'), 'the key of test 92'), tests.id('8')) ->> 'boards', '3',
+  'with the key, any member''s sign-in will do: the Worker uses the sign-in of whoever tapped');
+
 select ok(
   not has_function_privilege('authenticated', 'public.rounds_a_played_evening_stays()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.rounds_a_played_evening_stays()', 'EXECUTE'),
@@ -227,9 +271,9 @@ select throws_ok(
 
 select tests.login_as_browser(tests.id('1'));
 select throws_ok(
-  format('select public.casual_room_write(%L, %L)', tests.id('e1'), jsonb_build_array(tests.game(tests.id('f6'), 2, '2', '7'))),
-  '42501', null, 'a signed-in player writes no games this way');
-select throws_ok(format('select public.casual_room_state(%L)', tests.id('e1')), '42501', null, 'and does not read the night this way');
+  format('select public.casual_room_write(%L, %L, %L)', tests.id('e1'), jsonb_build_array(tests.game(tests.id('f6'), 2, '2', '7')), 'a guess'),
+  '42501', null, 'a signed-in player who guesses at the key writes no games');
+select throws_ok(format('select public.casual_room_state(%L, null)', tests.id('e1')), '42501', null, 'and reads no night with none');
 select tests.logout();
 
 -- Check-ins at a night with a board count ---------------------------------------------------------------------
