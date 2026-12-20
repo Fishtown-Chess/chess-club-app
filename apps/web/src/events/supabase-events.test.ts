@@ -1,9 +1,10 @@
 import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
-import { CheckInKeptError, ClaimTooSoonError, GameChangedError } from "./events";
+import { CheckInKeptError, ClaimTooSoonError, GameChangedError, RoomTapRefusedError } from "./events";
 import { SeasonOverError, SuspendedError } from "./season";
 import { NightFullError } from "./spaces";
 import { supabaseEvents } from "./supabase-events";
+import { RoomRefusedError, type RoomClient, type RoomView } from "./room";
 
 const NOW = new Date("2026-11-19T23:30:00Z");
 
@@ -31,6 +32,8 @@ interface Answers {
   profiles?: unknown;
   rounds?: unknown;
   games?: unknown;
+  /** The viewer's own games that have ended, asked on their own at an open social meetup. */
+  games_ended?: unknown;
   ratings?: unknown;
   result_submissions?: unknown;
   no_show_claims?: unknown;
@@ -62,6 +65,13 @@ interface Answers {
   /** A Ladder night's quads and who sits in each. */
   event_sections?: unknown;
   event_section_members?: unknown;
+  /** Who is looking for a game, and whose wait a game ended. */
+  casual_waits?: unknown;
+  /** What the player's taps at a meetup that finds games answer. */
+  find_me_a_game?: unknown;
+  stop_looking?: unknown;
+  say_what_i_see?: unknown;
+  take_back_my_tap?: unknown;
 }
 
 /** A stand-in for the Supabase client: just the calls supabase-events.ts makes, recorded. */
@@ -100,6 +110,11 @@ function fakeClient(answers: Answers = {}) {
             call.maybeSingle = true;
             return byEq();
           },
+          // Narrowed once more in PostgREST's own words: who is looking, and whose wait a game ended.
+          or: (filter: string) => {
+            call.or = filter;
+            return byEq();
+          },
           // Narrowed once more, to one row: a player's check-in, read after a delete removed nothing.
           eq: (column2: string, value2: string) => ({
             maybeSingle: () => {
@@ -123,6 +138,13 @@ function fakeClient(answers: Answers = {}) {
             call.is = [c, v];
             return answer(table);
           },
+          not: (c: string, operator: string, v: unknown) => ({
+            or: (filter: string) => {
+              call.not = [c, operator, v];
+              call.or = filter;
+              return answer(`${table}_ended`);
+            },
+          }),
           eq: (c: string, v: unknown) => {
             call.eq = [c, v];
             return answer(table);
@@ -191,7 +213,7 @@ describe("supabaseEvents.loadTonight", () => {
     expect(fake.calls[0]).toEqual({
       table: "events",
       columns:
-        "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, result_confirm_window",
+        "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, boards, result_confirm_window",
       or: 'status.eq.open,and(status.eq.cancelled,starts_at.gt."2026-11-19T23:30:00.000Z"),and(status.eq.closed,starts_at.gt."2026-11-19T17:30:00.000Z")',
       order: ["starts_at", { ascending: true }],
       limit: 20,
@@ -1188,7 +1210,7 @@ describe("supabaseEvents, a closed night and the nights before", () => {
       {
         table: "events",
         columns:
-          "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, result_confirm_window",
+          "id, name, status, format, starts_at, checkin_opens_at, checkin_closes_at, location, address, settings, time_control_minutes, time_control_increment, spaces, spaces_grace_minutes, auto_rounds, next_round_held, held_sections, calendar_sequence, league_id, boards, result_confirm_window",
         eq: ["status", "closed"],
         order: ["starts_at", { ascending: false }],
         limit: 100,
@@ -1512,5 +1534,262 @@ describe("the homepage's next nights", () => {
     const error = { message: "permission denied", code: "42501" };
     const fake = fakeClient({ upcoming_nights: { data: null, error } });
     await expect(supabaseEvents(fake.client).loadUpcoming!()).rejects.toBe(error);
+  });
+});
+
+describe("supabaseEvents, a social meetup that keeps finding games", () => {
+  const GAMES = "id, round_id, board, white_id, black_id, result, result_status, result_submitted_at, section_id";
+  const roomEvent = { ...eventRow, format: "casual", settings: {}, boards: 12 };
+  const game = (id: string, board: number, white: string, black: string, createdAt: string, endedAt: string | null = null) => ({
+    id,
+    round_id: "r1",
+    board,
+    white_id: white,
+    black_id: black,
+    result: null,
+    result_status: "pending",
+    created_at: createdAt,
+    finalized_at: endedAt,
+  });
+  const STARTED = "2026-11-20T00:00:00+00:00";
+  const SENT = "2026-11-20T00:40:00+00:00";
+  const room = {
+    events: { data: [roomEvent], error: null },
+    viewer: "u1",
+    event_checkins: { data: ["u1", "u2", "u3", "u4", "u5", "u6"].map((user_id) => ({ user_id })), error: null },
+    rounds: { data: [{ id: "r1", number: 1, pairing: "casual", section_id: null, created_at: STARTED }], error: null },
+    games: { data: [game("g9", 7, "u2", "u1", SENT), game("g2", 2, "u3", "u4", STARTED)], error: null },
+    profiles: { data: ["u1", "u2", "u3", "u4", "u5", "u6"].map((id) => ({ id, display_name: `Player ${id}` })), error: null },
+  };
+
+  // The room as the Worker shows it: u2 was waiting at board 7 when u1 was sent there, u5 waits at
+  // board 4 and u6 is next in line for a board.
+  const view: RoomView = {
+    rev: 3,
+    round: "r1",
+    looking: [
+      { userId: "u5", board: 4, since: "2026-11-20T00:35:00+00:00" },
+      { userId: "u6", board: null, since: "2026-11-20T00:41:00+00:00" },
+    ],
+    inUse: [],
+    heldBy: { g9: "u2" },
+  };
+  /** A Worker that answers `seen`, and keeps what it was asked. */
+  function fakeRooms(seen: RoomView | null = view, refuse?: unknown) {
+    const asked: unknown[] = [];
+    const watchers: (() => void)[] = [];
+    const stopped: string[] = [];
+    const answer = <T,>(value: T) => (refuse === undefined ? Promise.resolve(value) : Promise.reject(refuse instanceof Error ? refuse : new Error("refused", { cause: refuse })));
+    const rooms: RoomClient = {
+      read: (eventId) => {
+        asked.push({ read: eventId });
+        return answer(seen);
+      },
+      tap: (eventId, tap) => {
+        asked.push({ tap: eventId, ...tap });
+        return answer(tap.kind === "stop" ? null : "e1.t1");
+      },
+      undo: (tapId) => {
+        asked.push({ undo: tapId });
+        return answer(undefined);
+      },
+      sync: (eventId, left) => {
+        asked.push(left === undefined ? { sync: eventId } : { sync: eventId, left });
+        return answer(undefined);
+      },
+      watch: (eventId, changed) => {
+        asked.push({ watch: eventId });
+        watchers.push(changed);
+        return () => stopped.push(eventId);
+      },
+    };
+    return { rooms, asked, watchers, stopped };
+  }
+
+  it("reads the number of boards, the games that are on, who was already at each board and who is looking", async () => {
+    const fake = fakeClient(room);
+    const worker = fakeRooms();
+    const tonight = await supabaseEvents(fake.client, worker.rooms).loadTonight(NOW);
+    expect(tonight?.night.boards).toBe(12);
+    expect(tonight?.rounds).toHaveLength(1);
+    expect(tonight?.rounds[0]?.boards.map((board) => [board.board, board.gameId, board.pairedAt, board.heldBy])).toEqual([
+      // The first pairing: both were sent to the board.
+      [2, "g2", STARTED, null],
+      // Found later: u2 was waiting at board 7, and u1 was sent there. Its own time, not the round's.
+      [7, "g9", SENT, "u2"],
+    ]);
+    expect(tonight?.looking).toEqual([
+      { userId: "u5", board: 4, since: "2026-11-20T00:35:00+00:00" },
+      { userId: "u6", board: null, since: "2026-11-20T00:41:00+00:00" },
+    ]);
+    // Only the games with no end, and the line from the room: what a phone reads stays small all evening.
+    expect(fake.calls).toContainEqual({ table: "games", columns: `${GAMES}, created_at, finalized_at`, in: ["round_id", ["r1"]], is: ["finalized_at", null] });
+    expect(worker.asked).toEqual([{ read: "e1" }]);
+  });
+
+  it("shows no line from a room that is of another round, and tells it to look again", async () => {
+    // The pairing was taken back and made again: the database has a new round, the room the old one.
+    const fake = fakeClient(room);
+    const worker = fakeRooms({ ...view, round: "r0" });
+    const tonight = await supabaseEvents(fake.client, worker.rooms).loadTonight(NOW);
+    expect(tonight?.looking).toEqual([]);
+    expect(tonight?.rounds[0]?.boards.map((board) => board.heldBy)).toEqual([null, null]);
+    expect(worker.asked).toEqual([{ read: "e1" }, { sync: "e1" }]);
+  });
+
+  it("asks for no reports, claims, disputes or rating moves: a social game has none", async () => {
+    const fake = fakeClient(room);
+    await supabaseEvents(fake.client, fakeRooms().rooms).loadTonight(NOW);
+    const tables = fake.calls.map((call) => (call as { table?: string }).table);
+    for (const table of ["result_submissions", "no_show_claims", "result_flags", "rating_history", "audit_log"]) expect(tables).not.toContain(table);
+  });
+
+  it("reads who is looking when no game is on", async () => {
+    const fake = fakeClient({ ...room, games: { data: [], error: null } });
+    const tonight = await supabaseEvents(fake.client, fakeRooms().rooms).loadTonight(NOW);
+    expect(tonight?.rounds).toEqual([{ number: 1, pairing: "casual", boards: [] }]);
+    expect(tonight?.looking).toHaveLength(2);
+  });
+
+  it("shows nobody looking while the room says the meetup is not finding games yet", async () => {
+    const tonight = await supabaseEvents(fakeClient(room).client, fakeRooms(null).rooms).loadTonight(NOW);
+    expect(tonight?.looking).toEqual([]);
+    expect(tonight?.rounds[0]?.boards.map((board) => board.heldBy)).toEqual([null, null]);
+  });
+
+  it("fails when it cannot read who is looking, as for every other read of the meetup", async () => {
+    const offline = new Error("The meetup room answered 503.");
+    await expect(supabaseEvents(fakeClient(room).client, fakeRooms(view, offline).rooms).loadTonight(NOW)).rejects.toBe(offline);
+  });
+
+  it("without the meetup rooms' Worker a board count is left out, and the meetup is one paired once", async () => {
+    const fake = fakeClient(room);
+    const tonight = await supabaseEvents(fake.client).loadTonight(NOW);
+    expect(tonight?.night.boards).toBeNull();
+    expect(tonight).not.toHaveProperty("looking");
+    const store = supabaseEvents(fake.client);
+    await expect(store.roomTap?.("e1", { kind: "stop" })).rejects.toMatchObject({ code: "FSK03" });
+    await expect(store.takeBackTap?.("e1.t1")).rejects.toMatchObject({ code: "FSK03" });
+  });
+
+  it("opens the room's socket once a watched meetup is seen to find games, and closes it with the watch", async () => {
+    const worker = fakeRooms();
+    const fake = fakeClient(room);
+    // The night's own channel, which this test does not listen to.
+    const channel = { on: () => channel, subscribe: () => channel };
+    Object.assign(fake.client, { channel: () => channel, realtime: { setAuth: () => new Promise(() => undefined) }, removeChannel: () => Promise.resolve("ok") });
+    const store = supabaseEvents(fake.client, worker.rooms);
+    const changed = vi.fn();
+    const stop = store.watchNight!("e1", { changed, joined: () => undefined });
+    expect(worker.watchers).toHaveLength(0);
+    await store.loadTonight(NOW);
+    await store.loadTonight(NOW);
+    expect(worker.watchers).toHaveLength(1);
+    worker.watchers[0]!();
+    expect(changed).toHaveBeenCalledTimes(1);
+    stop();
+    expect(worker.stopped).toEqual(["e1"]);
+  });
+
+  it("tells the room of a check-in and of one taken back, at a meetup it has seen finding games", async () => {
+    const worker = fakeRooms();
+    const fake = fakeClient(room);
+    const store = supabaseEvents(fake.client, worker.rooms);
+    await store.checkIn("e1", "u1");
+    expect(worker.asked).toEqual([]);
+    await store.loadTonight(NOW);
+    await store.checkIn("e1", "u1");
+    await store.undoCheckIn("e1", "u1");
+    expect(worker.asked.slice(1)).toEqual([{ sync: "e1" }, { sync: "e1", left: "u1" }]);
+  });
+
+  it("reads every game of a closed meetup, and nobody looking", async () => {
+    const played = [game("g1", 7, "u1", "u3", STARTED, "2026-11-20T00:30:00+00:00"), game("g9", 7, "u2", "u1", SENT, "2026-11-20T02:00:00+00:00")];
+    const fake = fakeClient({ ...room, events: { data: [{ ...roomEvent, status: "closed" }], error: null }, games: { data: played, error: null } });
+    // Later that evening: a closed meetup stays on the screen for six hours from its start.
+    const worker = fakeRooms();
+    const tonight = await supabaseEvents(fake.client, worker.rooms).loadTonight(new Date("2026-11-20T02:30:00Z"));
+    expect(tonight?.rounds[0]?.boards.map((board) => [board.gameId, board.pairedAt])).toEqual([
+      ["g1", STARTED],
+      ["g9", SENT],
+    ]);
+    expect(tonight?.rounds[0]?.boards[0]).not.toHaveProperty("heldBy");
+    expect(tonight).not.toHaveProperty("looking");
+    expect(fake.calls).toContainEqual({ table: "games", columns: `${GAMES}, created_at, finalized_at`, in: ["round_id", ["r1"]] });
+    expect(worker.asked).toEqual([]);
+  });
+
+  it("reads a social meetup with no board count as it always has, without the games a board count cleared on the day ended", async () => {
+    const fake = fakeClient({ ...room, events: { data: [{ ...roomEvent, boards: null }], error: null } });
+    const worker = fakeRooms();
+    const tonight = await supabaseEvents(fake.client, worker.rooms).loadTonight(NOW);
+    expect(tonight?.night.boards).toBeNull();
+    expect(tonight).not.toHaveProperty("looking");
+    expect(tonight?.rounds[0]?.boards[0]).toMatchObject({ pairedAt: STARTED });
+    expect(tonight?.rounds[0]?.boards[0]).not.toHaveProperty("heldBy");
+    // Only a meetup that had a board count has games that ended: they are not on the boards.
+    expect(fake.calls).toContainEqual({ table: "games", columns: GAMES, in: ["round_id", ["r1"]], is: ["finalized_at", null] });
+    expect(worker.asked).toEqual([]);
+  });
+
+  it("tells a player who left after a game that ended that they left, so they can come back by themselves", async () => {
+    const away = { data: ["u2", "u3", "u4", "u5", "u6"].map((user_id) => ({ user_id })), error: null };
+    const ended = { data: [{ round_id: "r1", white_id: "u1", black_id: "u5" }], error: null };
+    const fake = fakeClient({ ...room, event_checkins: away, games: { data: [game("g2", 2, "u3", "u4", STARTED)], error: null }, games_ended: ended });
+    const tonight = await supabaseEvents(fake.client, fakeRooms().rooms).loadTonight(NOW);
+    expect(tonight?.attendees.find((person) => person.userId === "u1")).toMatchObject({ checkedIn: false, leftAfterRound: 1 });
+    // Asked for the viewer alone: what a phone reads every few seconds stays the games that are on.
+    expect(fake.calls).toContainEqual({
+      table: "games",
+      columns: "round_id, white_id, black_id",
+      in: ["round_id", ["r1"]],
+      not: ["finalized_at", "is", null],
+      or: "white_id.eq.u1,black_id.eq.u1",
+    });
+    // A player who is checked in is not asked about.
+    const here = fakeClient(room);
+    await supabaseEvents(here.client, fakeRooms().rooms).loadTonight(NOW);
+    expect(here.calls.filter((call) => (call as { table?: string }).table === "games")).toHaveLength(1);
+  });
+
+  it("sends each tap to the room, and answers the tap's id or nothing when nothing changed", async () => {
+    const worker = fakeRooms();
+    const store = supabaseEvents(fakeClient({}).client, worker.rooms);
+    expect(await store.roomTap?.("e1", { kind: "find", endingGameId: "g9" })).toBe("e1.t1");
+    expect(await store.roomTap?.("e1", { kind: "find", endingGameId: null })).toBe("e1.t1");
+    expect(await store.roomTap?.("e1", { kind: "stop" })).toBeNull();
+    await store.roomTap?.("e1", { kind: "say", seen: "in_use" });
+    await store.roomTap?.("e1", { kind: "say", seen: "nobody" });
+    await store.takeBackTap?.("e1.t1");
+    expect(worker.asked).toEqual([
+      { tap: "e1", kind: "find", endingGameId: "g9" },
+      { tap: "e1", kind: "find", endingGameId: null },
+      { tap: "e1", kind: "stop" },
+      { tap: "e1", kind: "in_use" },
+      { tap: "e1", kind: "nobody" },
+      { undo: "e1.t1" },
+    ]);
+  });
+
+  it.each(["FSK03", "FSK04", "FSK05", "FSK06", "FSK08", "FSK09", "FSK10", "42501"])("says the room changed when the room refuses a tap with %s", async (code) => {
+    const store = supabaseEvents(fakeClient({}).client, fakeRooms(view, new RoomRefusedError(code)).rooms);
+    for (const attempt of [store.roomTap?.("e1", { kind: "find", endingGameId: null }), store.takeBackTap?.("e1.t1")]) {
+      const error: unknown = await attempt?.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(RoomTapRefusedError);
+      expect(error).toMatchObject({ code });
+    }
+  });
+
+  it("passes any other failure of a tap on as it is", async () => {
+    const offline = new Error("Failed to fetch");
+    const store = supabaseEvents(fakeClient({}).client, fakeRooms(view, offline).rooms);
+    await expect(store.roomTap?.("e1", { kind: "stop" })).rejects.toBe(offline);
+    await expect(store.takeBackTap?.("e1.t1")).rejects.toBe(offline);
+    // A refusal the screens have no words for is passed on too.
+    const odd = new RoomRefusedError("FSK07");
+    await expect(supabaseEvents(fakeClient({}).client, fakeRooms(view, odd).rooms).roomTap?.("e1", { kind: "stop" })).rejects.toBe(odd);
   });
 });

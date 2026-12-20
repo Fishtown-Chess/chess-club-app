@@ -1,7 +1,21 @@
 // The demo's night as the screens read it (see demo.ts): the made-up room with whatever the
 // people the demo has been looked at as have done on top, tonight's rounds, and the past nights.
-import { nightSections, pairCasualNight, seatLateArrivals } from "@fscc/rules";
-import { GameChangedError, type Attendee, type FinalResult, type Night, type Round, type Tonight } from "../events/events";
+import {
+  FIND_GAP_MS,
+  closeRoom,
+  endGame,
+  findMeAGame,
+  leaveRoom,
+  nightSections,
+  pairCasualNight,
+  playerTap,
+  seatLateArrivals,
+  startRoom,
+  tooSoonToEnd,
+  whereIs,
+  type CasualRoom,
+} from "@fscc/rules";
+import { GameChangedError, RoomTapRefusedError, type Attendee, type FinalResult, type Night, type RoomTap, type Round, type Tonight } from "../events/events";
 import { organizerChange } from "../events/organizer-change";
 import type { Season } from "../events/season";
 import { DEFAULT_SPACES_GRACE_MINUTES, spacesFree, spacesReleaseAt, type Spaces } from "../events/spaces";
@@ -15,6 +29,7 @@ import {
   demoSeason,
   finalOf,
   pastGameId,
+  roomGameId,
   type DemoBoard,
   type DemoRound,
 } from "./demo-night";
@@ -86,6 +101,14 @@ export function demoTonight(store: DemoStore) {
         for (const id of board.black === null ? [board.white] : [board.white, board.black]) lastRoundOf.set(id, round.number);
       }
     }
+    // At a meetup that keeps finding games the round holds only the games on now. Whether the viewer,
+    // not checked in, played one that has ended is asked on its own, as the Supabase store asks it.
+    const viewer = store.viewerId();
+    const away = viewer !== null && !attendees.some((row) => row.userId === viewer && row.checkedIn);
+    for (const game of away ? (roomNow()?.games ?? []) : []) {
+      if (game.endedAt === null || (game.white !== viewer && game.black !== viewer)) continue;
+      for (const id of [game.white, game.black]) if (!lastRoundOf.has(id)) lastRoundOf.set(id, 1);
+    }
     for (const row of attendees) row.leftAfterRound = row.checkedIn ? null : (lastRoundOf.get(row.userId) ?? null);
     for (const [userId, round] of lastRoundOf) {
       if (attendees.some((row) => row.userId === userId)) continue;
@@ -119,15 +142,124 @@ export function demoTonight(store: DemoStore) {
     rematch: false,
   });
 
+  /** Tonight is a social meetup that keeps finding games: the demo bar gave it a board count. */
+  const findsGamesNow = () => isCasual() && typeof store.state.nightEdits.boards === "number";
+
+  /** Its room once it has started and while it is open; null for any other night. */
+  const roomNow = (): CasualRoom | null => (findsGamesNow() && store.state.rounds.length > 0 && !store.state.closedResults ? store.state.room : null);
+
+  /** Keeps the room, and the games that are on as the one round the screens and the organizer's page read. */
+  function setRoom(room: CasualRoom) {
+    const boards = room.games
+      .filter((game) => game.endedAt === null)
+      .sort((a, b) => a.board - b.board)
+      .map((game) => ({ ...casualBoard({ board: game.board, white: game.white, black: game.black }), roomGame: game.id }));
+    store.change({ room, rounds: [{ number: 1, pairing: "casual", boards }] }, false);
+  }
+
+  /** Applies one of the room rule's moves. False when the meetup has no room, or the move changed nothing. */
+  function inRoom(move: (room: CasualRoom, now: string) => CasualRoom): boolean {
+    const room = roomNow();
+    const next = room && move(room, new Date().toISOString());
+    if (!room || !next || next === room) return false;
+    setRoom(next);
+    return true;
+  }
+
   /**
    * Pairs a casual night's one round for whoever is checked in, as pair_casual_night() does, with
    * the same rules code. Does nothing once it is paired. The demo keeps no check-in times: the
-   * list's order stands in for them, the last the latest.
+   * list's order stands in for them, the last the latest. With a board count the room starts
+   *: no more games than boards, and whoever is left over next in line. Those first games are made a
+   * minute old: "Find me a game" does not end a younger one, and nobody trying the demo waits a
+   * minute for its first tap to do something.
    */
   function pairCasualStart() {
     if (store.state.rounds.length > 0) return;
     const here = checkedInIds().map((id, index) => ({ id, rating: demoRating(id), checkedInAt: new Date(index * 60_000).toISOString() }));
+    const { boards } = store.state.nightEdits;
+    if (findsGamesNow() && typeof boards === "number") return setRoom(startRoom(here, boards, new Date(Date.now() - FIND_GAP_MS).toISOString()));
     store.change({ rounds: [{ number: 1, pairing: "casual", boards: pairCasualNight(here).boards.map(casualBoard) }] }, false);
+  }
+
+  /** The viewer's taps, for "Undo": the room before each and as it left it. Not kept across a reload. */
+  const taps = new Map<string, { by: string; at: number; before: CasualRoom; after: CasualRoom; takenBack: boolean }>();
+
+  /**
+   * A player's tap at a meetup that keeps finding games, as the meetup's room answers it, with the
+   * same rules code: the tap's id, or null when nothing changed.
+   */
+  function roomTap(userId: string, tap: RoomTap, now: Date): string | null {
+    const room = roomNow();
+    if (!room) throw new RoomTapRefusedError("FSK03", "this night is not finding games");
+    if (!checkedInIds().includes(userId)) throw new RoomTapRefusedError("FSK04", "you are not checked in");
+    // The room's own number for the game the tap names; 0, which no game has, for one it does not know.
+    const ending = tap.kind === "find" && tap.endingGameId !== null ? (room.games.find((game) => roomGameId(game.id) === tap.endingGameId)?.id ?? 0) : null;
+    const tapped = playerTap(room, userId, tap.kind === "find" ? { kind: "find", ending } : tap.kind === "stop" ? { kind: "stop" } : { kind: tap.seen }, now.toISOString());
+    if ("refused" in tapped) throw new RoomTapRefusedError(tapped.refused);
+    const next = tapped.room;
+    if (next === room) return null;
+    setRoom(next);
+    const id = crypto.randomUUID();
+    taps.set(id, { by: userId, at: now.getTime(), before: room, after: next, takenBack: false });
+    return id;
+  }
+
+  /** "Undo", as take_back_my_tap() answers it: for 30 seconds, while the room is as the tap left it. */
+  function takeBackTap(userId: string, tapId: string, now: Date) {
+    const tap = taps.get(tapId);
+    if (!tap || tap.by !== userId) throw new RoomTapRefusedError("42501", "that tap is not yours to take back");
+    if (tap.takenBack) return;
+    if (!roomNow()) throw new RoomTapRefusedError("FSK03", "this night is not finding games");
+    if (now.getTime() - tap.at > 30_000) throw new RoomTapRefusedError("FSK05", "that was more than 30 seconds ago");
+    // shortcut: any change to the room since refuses the Undo; the database refuses only when someone the tap moved has tapped or left. Upgrade if the demo should show an Undo that still lands after another board's tap.
+    if (store.state.room !== tap.after) throw new RoomTapRefusedError("FSK05", "the room has moved on since");
+    setRoom(tap.before);
+    tap.takenBack = true;
+  }
+
+  /** Someone leaves such a meetup, or an organizer marks them as left. False for any other night. */
+  function leaveRoomNow(userId: string, byOrganizer: boolean): boolean {
+    if (!roomNow()) return false;
+    inRoom((room, now) => leaveRoom(room, userId, now, byOrganizer));
+    return true;
+  }
+
+  /** Closing ends every game and every wait (rule 10). The boards as they stood stay on the closed night's page. */
+  function closeRoomNow() {
+    const room = roomNow();
+    if (room) store.change({ room: closeRoom(room, new Date().toISOString()) }, false);
+  }
+
+  /**
+   * Who the demo strip has ask for a game: someone checked in who is not the viewer and not looking
+   * already, one in no game before one whose game it would end. Not one paired in the last minute,
+   * whose game the tap would not end. Null when there is nobody.
+   */
+  function nextToWantAGame(): string | null {
+    const room = roomNow();
+    if (!room) return null;
+    const now = new Date().toISOString();
+    const others = checkedInIds().filter((id) => id !== store.viewerId() && whereIs(room, id, now).kind !== "waiting" && !tooSoonToEnd(room, id, now));
+    return others.find((id) => whereIs(room, id, now).kind === "idle") ?? others[0] ?? null;
+  }
+
+  /** The game the demo strip ends: the oldest one that is on and not the viewer's. Null when there is none. */
+  function gameToEnd(): number | null {
+    const viewer = store.viewerId();
+    return roomNow()?.games.find((game) => game.endedAt === null && game.white !== viewer && game.black !== viewer)?.id ?? null;
+  }
+
+  /** "Someone wants a game", from the demo strip: they tap "Find me a game". */
+  function someoneWantsAGame() {
+    const who = nextToWantAGame();
+    if (who !== null) inRoom((room, now) => findMeAGame(room, who, now));
+  }
+
+  /** "A game ends", from the demo strip: neither player is in a game, and the board goes to the line. */
+  function aGameEnds() {
+    const game = gameToEnd();
+    if (game !== null) inRoom((room, now) => endGame(room, game, now));
   }
 
   /**
@@ -136,6 +268,8 @@ export function demoTonight(store: DemoStore) {
    * list's order stands in for them, with `latest`, who has just checked in, the last.
    */
   function seatLateArrival(latest?: string) {
+    // At a meetup that keeps finding games a late arrival is in line the moment they check in.
+    if (roomNow()) return void (latest !== undefined && inRoom((room, now) => findMeAGame(room, latest, now)));
     const [round] = store.state.rounds;
     if (round?.pairing !== "casual") return;
     const seated = new Set(round.boards.flatMap((board) => [board.white, board.black]));
@@ -335,7 +469,9 @@ export function demoTonight(store: DemoStore) {
         // it's wrong for every round of an open night.
         const seen = (everyRound || round.number === latest) && yours;
         const open = pastNightId === null && !store.state.closedResults;
-        const gameId = gameIdOf(round.number, board.board, round.section);
+        // A game the room found: its own id and time, and who was already at the board.
+        const found = pastNightId === null && board.roomGame !== undefined ? store.state.room?.games.find((game) => game.id === board.roomGame) : undefined;
+        const gameId = found ? roomGameId(found.id) : gameIdOf(round.number, board.board, round.section);
         // As the Supabase store reads them: for tonight's latest round, once the game is counted.
         const counted = pastNightId === null && (everyRound || round.number === latest) ? ratings.changes.get(gameId) : undefined;
         return {
@@ -347,7 +483,8 @@ export function demoTonight(store: DemoStore) {
           result: board.result,
           status: board.status,
           // When its round was paired: a player's no-show claim opens five minutes on.
-          ...(pastNightId === null && round.pairedAt ? { pairedAt: round.pairedAt } : {}),
+          ...(found ? { pairedAt: found.createdAt } : pastNightId === null && round.pairedAt ? { pairedAt: round.pairedAt } : {}),
+          ...(found && open ? { heldBy: found.from.find((wait) => wait.board === found.board)?.player ?? null } : {}),
           // As the database has it for everyone: when the report was made.
           ...(board.status === "submitted" && board.reportedAt ? { reportedAt: board.reportedAt } : {}),
           reportedBy: open && yours ? board.reportedBy : null,
@@ -400,11 +537,17 @@ export function demoTonight(store: DemoStore) {
       here: attendees.filter((person) => person.checkedIn).length,
       waiting: spaces?.waiting.length ?? 0,
     };
+    // Who is looking for a game, the longest wait first, at a meetup that keeps finding them.
+    const room = roomNow();
+    const looking = room
+      ? { looking: [...room.waits].sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.seq - b.seq).map((wait) => ({ userId: wait.player, board: wait.board, since: wait.since })) }
+      : {};
     return {
       night: seen,
       attendees,
       rounds: roundsNow(),
       final,
+      ...looking,
       byeRequests: store.state.byeRequests,
       ...(night.status === "open" && viewer !== null ? { counts } : {}),
       ...(spaces ? { spaces } : {}),
@@ -454,6 +597,14 @@ export function demoTonight(store: DemoStore) {
     pairCasualStart,
     seatLateArrival,
     freeNoShowsOpponent,
+    roomTap,
+    takeBackTap,
+    leaveRoomNow,
+    closeRoomNow,
+    nextToWantAGame,
+    gameToEnd,
+    someoneWantsAGame,
+    aGameEnds,
     ladderPastNightNow,
     attend,
     attendeesNow,

@@ -94,6 +94,12 @@ export interface Night {
   sequence?: number;
   /** The league the night is in: its season's, or for a night in no season the one it was made in. Null for none; left out where it was not read. */
   leagueId?: string | null;
+  /**
+   * A social meetup's "Boards in the room": how many numbered boards are set up.
+   * With a number the app keeps finding games after the first pairing. Null, or left out where it
+   * was not read, for a meetup that pairs once and steps back.
+   */
+  boards?: number | null;
 }
 
 export interface Attendee {
@@ -220,9 +226,16 @@ export interface Board {
   /**
    * When the board's round was paired, by the database's clock (on a night in sections, its
    * section's round): a player can say their opponent isn't here from NO_SHOW_CLAIM_WAIT_MINUTES
-   * after. Left out where it was not read.
+   * after. At a social meetup that keeps finding games it is when this game was
+   * made. Left out where it was not read.
    */
   pairedAt?: string;
+  /**
+   * At a social meetup that keeps finding games: who was already waiting at this
+   * board when the game was made, so their opponent was sent to them. Null when both were sent to
+   * it: the first pairing, or two people who were next in line. Left out on any other night.
+   */
+  heldBy?: string | null;
   /**
    * When the report that stands was made (ISO timestamp): a reported result stands by itself the
    * night's window after it, and the player's card counts down to that.
@@ -398,6 +411,56 @@ export interface Tonight {
    * out where it was not read.
    */
   counts?: NightCounts;
+  /**
+   * At a social meetup that keeps finding games, while it is open: who is looking
+   * for a game now. Left out on any other night.
+   */
+  looking?: Looking[];
+}
+
+/** A social meetup that keeps finding games: one with a number under "Boards in the room". */
+export const findsGames = (night: Pick<Night, "format" | "boards">): boolean => night.format === "casual" && typeof night.boards === "number";
+
+/**
+ * Someone looking for a game at a social meetup that keeps finding them. A store
+ * gives them in the line's order, the longest wait first: the start puts several people in line in
+ * the same instant, and the database, not the clock, says who is ahead of whom.
+ */
+export interface Looking {
+  userId: string;
+  /** The board they wait at; null when no board is free and they are next in line for one. */
+  board: number | null;
+  /** When they began to wait (ISO timestamp). */
+  since: string;
+}
+
+/** A player's own tap at a social meetup that keeps finding games. */
+export type RoomTap =
+  /** "Find me a game". `endingGameId` is the game they are in, which ends; null when they are in none. */
+  | { kind: "find"; endingGameId: string | null }
+  /** "Stop looking". */
+  | { kind: "stop" }
+  /** What they find at the board the app pointed them at: nobody, or a game already on it. */
+  | { kind: "say"; seen: "nobody" | "in_use" };
+
+/**
+ * A tap the room refused because it is not where the screen saw it: the
+ * meetup closed or stopped finding games (FSK03), the player is no longer checked in (FSK04), it is
+ * too late or the room has moved on (FSK05), there is nothing to say that about (FSK06). Or one of
+ * the two limits on one player: "Find me a game" would end a game made less than a minute ago
+ * (FSK08), or they have said a game is already on at three boards (FSK09) or nobody is here
+ * of three pairings (FSK10). Not a lost
+ * connection: the screen loads the meetup again and shows where things stand.
+ */
+export class RoomTapRefusedError extends Error {
+  constructor(
+    /** The database's own code. */
+    readonly code: string,
+    message = "The room changed before this got there.",
+  ) {
+    super(message);
+    this.name = "RoomTapRefusedError";
+  }
 }
 
 /** A night's numbers, with no names: how many have a space, how many are checked in, how many wait. */
@@ -559,6 +622,19 @@ export interface EventStore {
   requestBye?(eventId: string, userId: string, round: number): Promise<void>;
   /** Optional: takes a requested bye back, until its round is paired. Throws ByeRefusedError after. */
   withdrawBye?(eventId: string, userId: string, round: number): Promise<void>;
+  /**
+   * Optional: the signed-in player's tap at a social meetup that keeps finding games.
+   * Answers the tap's id, which takeBackTap() takes, or null when the tap changed nothing:
+   * sent twice, or about a game that had ended by then. Throws RoomTapRefusedError when the
+   * database says no. A store without it shows the meetup as one that pairs once.
+   */
+  roomTap?(eventId: string, tap: RoomTap): Promise<string | null>;
+  /**
+   * Optional, with roomTap: "Undo". The database takes a tap back for 30 seconds, while nobody it
+   * moved has tapped or left since; after that it throws RoomTapRefusedError. A tap taken back
+   * already is no failure.
+   */
+  takeBackTap?(tapId: string): Promise<void>;
   /**
    * Optional: calls back when something changed and the screen should load again. The demo uses it
    * for its controls. Without it the screen loads again on a timer and when the player comes back.

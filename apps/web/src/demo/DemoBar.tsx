@@ -30,6 +30,16 @@ const SPACES: readonly { value: number | null; label: string }[] = [
 ];
 const spacesValue = (spaces: number | null) => (spaces === null ? "none" : String(spaces));
 
+/**
+ * What the demo bar offers for a casual meetup's board count: none, which pairs once
+ * and steps back; fewer boards than the room needs, so someone is next in line; and plenty.
+ */
+const BOARDS: readonly { value: number | null; label: string }[] = [
+  { value: null, label: "Pairs once" },
+  { value: 2, label: "2 boards, a full room" },
+  { value: 12, label: "12 boards, room to spare" },
+];
+
 interface Props {
   demo: DemoControls;
   /**
@@ -56,7 +66,7 @@ export function DemoBar({ demo, reload = hardReload }: Props) {
   // get() hands back the same object until the demo changes, so it can be the snapshot itself.
   const subscribe = useCallback((listener: () => void) => demo.subscribe(listener), [demo]);
   const snapshot = useCallback(() => demo.get(), [demo]);
-  const { signedInAs, googleOn, linkWaitingFor, codeWaiting, night, nextRound, roundToPlay, roomCanReport, canClose, opponent, canAskAboutTerms, suspension, spaces, casual, casualCanStart, lateArrival, canTakeMyRole, ladder } =
+  const { signedInAs, googleOn, linkWaitingFor, codeWaiting, night, nextRound, roundToPlay, roomCanReport, canClose, opponent, canAskAboutTerms, suspension, spaces, casual, casualCanStart, lateArrival, boards, boardsCanChange, canWantAGame, canEndAGame, canTakeMyRole, ladder } =
     useSyncExternalStore(subscribe, snapshot);
   // A limit an organizer set in the night form is one of the choices too.
   const spacesChoices = SPACES.some((choice) => choice.value === spaces) ? SPACES : [{ value: spaces, label: `${spaces} spaces` }, ...SPACES];
@@ -138,9 +148,38 @@ export function DemoBar({ demo, reload = hardReload }: Props) {
             {casual ? "Make it a Swiss meetup" : "Make it a social meetup"}
           </button>
         )}
+        {/* With a board count the app keeps finding games after the start. Set before it starts. */}
+        {casual && (
+          <>
+            <label htmlFor="demo-boards">Boards</label>
+            <select
+              id="demo-boards"
+              value={spacesValue(boards)}
+              disabled={!boardsCanChange}
+              onChange={(event) => demo.setBoards(event.target.value === "none" ? null : Number(event.target.value))}
+            >
+              {BOARDS.map(({ value, label }) => (
+                <option key={spacesValue(value)} value={spacesValue(value)}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         {casualCanStart && (
           <button type="button" onClick={() => demo.startCasual()}>
             Start the meetup
+          </button>
+        )}
+        {/* What the rest of the room does at a meetup that keeps finding games, so a player's card can be seen in each state. */}
+        {canWantAGame && (
+          <button type="button" onClick={() => demo.someoneWantsAGame()}>
+            Someone wants a game
+          </button>
+        )}
+        {canEndAGame && (
+          <button type="button" onClick={() => demo.aGameEnds()}>
+            A game ends
           </button>
         )}
         {lateArrival !== null && (
