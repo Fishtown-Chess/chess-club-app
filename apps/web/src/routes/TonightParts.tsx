@@ -11,7 +11,7 @@ import type { Action } from "./useTonightActions";
  * A short list hides at least this many names. The button is a row as tall as a name, so hiding
  * one name saves nothing: nobody taps "Show all 6" to see one more.
  */
-const WORTH_HIDING = 2;
+export const WORTH_HIDING = 2;
 
 /**
  * Who is here, or coming. A standing request to sit a round out is said quietly beside the name,
@@ -76,7 +76,7 @@ export function People({
  * Leaving partway through the night: the player takes their own check-in back, so the next
  * round is paired without them. Asks first. The games they played stand and count.
  */
-export function Leaving({ round, busy, leave }: { round: number; busy: Action | null; leave: () => void }) {
+export function Leaving({ round, busy, leave, question: asks }: { round: number; busy: Action | null; leave: () => void; /** In place of the round's question, where the meetup has no rounds. */ question?: string }) {
   const [asking, setAsking] = useState(false);
   // The question takes the keyboard and a screen reader when it appears, as the report and dispute
   // questions do, and "Go back" gives it back to "I'm leaving".
@@ -110,7 +110,7 @@ export function Leaving({ round, busy, leave }: { round: number; busy: Action | 
         onBack={() => ask(false)}
       >
         <p className="game-question" tabIndex={-1} ref={question}>
-          Leave after round {round}? You won&apos;t be paired again, and your games count.
+          {asks ?? `Leave after round ${round}? You won't be paired again, and your games count.`}
         </p>
       </Confirm>
     </div>

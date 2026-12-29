@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import type { Database } from "../lib/database.types";
 import { supabaseLeagues } from "./supabase-leagues";
@@ -26,11 +26,23 @@ function fakeClient(answer: (table: string, steps: Step[]) => Answer = () => ({ 
         },
       },
     );
-  const client = { from: (table: string) => chain(table, []) } as unknown as SupabaseClient<Database>;
+  // The leagues function: recorded as `fn:<name>`, with the body as its one
+  // step, and answered the same way; an error with a code comes back as the function passes the
+  // database's refusal on.
+  const functions = {
+    invoke: (name: string, options: { body: unknown }) => {
+      const steps: Step[] = [["invoke", options.body]];
+      calls.push({ table: `fn:${name}`, steps });
+      const result = answer(`fn:${name}`, steps);
+      const refused = result.error as { code?: string; message?: string } | null;
+      if (!refused) return Promise.resolve(result);
+      const body = JSON.stringify({ error: "refused", sqlState: refused.code, message: refused.message });
+      return Promise.resolve({ data: null, error: new FunctionsHttpError(new Response(body, { status: 409 })) });
+    },
+  };
+  const client = { from: (table: string) => chain(table, []), functions } as unknown as SupabaseClient<Database>;
   return { client, calls };
 }
-
-const has = (steps: Step[], name: string) => steps.filter(([step]) => step === name);
 
 const CLUB = { id: "l1", name: "Rookwood Chess Club", slug: "rookwood-chess-club", place: null, description: null };
 const KIDS = { id: "l2", name: "Saturday kids' league", slug: "saturday-kids-league", place: "The back room", description: "Saturday mornings." };
@@ -153,41 +165,50 @@ describe("supabaseLeagues", () => {
     expect(none.calls).toHaveLength(1);
   });
 
-  it("makes a league, which takes its slug from the database, and lists who runs it", async () => {
-    const fake = fakeClient((table, steps) =>
-      table === "leagues" ? { data: KIDS, error: null } : has(steps, "select").length > 0 ? { data: [], error: null } : { data: null, error: null },
-    );
+  it("makes a league and its list of organizers in one call, and takes its slug from the database", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true, league: KIDS }, error: null }));
     const made = await supabaseLeagues(fake.client).createLeague({ name: "Saturday kids' league", place: "The back room", description: "Saturday mornings.", organizers: ["u-priya"] });
     expect(made).toEqual(KIDS);
-    expect(fake.calls[0]?.steps[0]).toEqual(["insert", { name: "Saturday kids' league", place: "The back room", description: "Saturday mornings." }]);
-    expect(fake.calls.at(-1)).toEqual({ table: "league_organizers", steps: [["insert", [{ league_id: "l2", user_id: "u-priya" }]]] });
+    // One call to the function, and no write of the browser's own to either table.
+    expect(fake.calls).toEqual([
+      {
+        table: "fn:leagues",
+        steps: [["invoke", { action: "league", name: "Saturday kids' league", place: "The back room", description: "Saturday mornings.", organizers: ["u-priya"] }]],
+      },
+    ]);
   });
 
-  it("changes a league and only who runs it that differs", async () => {
-    const fake = fakeClient((table, steps) => {
-      if (table === "leagues") return { data: [{ id: "l2" }], error: null };
-      if (has(steps, "select").length > 0) return { data: [{ user_id: "u-priya" }, { user_id: "u-jamal" }], error: null };
-      return { data: null, error: null };
-    });
+  it("changes a league and who runs it in one call", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true, league: { ...KIDS, name: "Kids", place: null, description: null } }, error: null }));
     await supabaseLeagues(fake.client).updateLeague("l2", { name: "Kids", place: null, description: null, organizers: ["u-priya", "u-marcus"] });
-    expect(fake.calls[0]?.steps).toEqual([["update", { name: "Kids", place: null, description: null }], ["eq", "id", "l2"], ["select", "id"]]);
-    expect(fake.calls.slice(2).map((call) => call.steps)).toEqual([
-      [["delete"], ["eq", "league_id", "l2"], ["in", "user_id", ["u-jamal"]]],
-      [["insert", [{ league_id: "l2", user_id: "u-marcus" }]]],
+    // The whole list goes: the database adds and takes off what differs, in the same transaction.
+    expect(fake.calls).toEqual([
+      {
+        table: "fn:leagues",
+        steps: [["invoke", { action: "league", leagueId: "l2", name: "Kids", place: null, description: null, organizers: ["u-priya", "u-marcus"] }]],
+      },
     ]);
   });
 
   it("says a change the policies left out was refused, so the form asks about the role", async () => {
-    const fake = fakeClient(() => ({ data: [], error: null }));
+    const fake = fakeClient(() => ({ data: { changed: false, league: null }, error: null }));
     await expect(supabaseLeagues(fake.client).updateLeague("l2", { name: "Kids", place: null, description: null, organizers: [] })).rejects.toMatchObject({
       code: "42501",
     });
   });
 
+  it("says so when a league that was made is not answered", async () => {
+    const fake = fakeClient(() => ({ data: { changed: false, league: null }, error: null }));
+    await expect(supabaseLeagues(fake.client).createLeague({ name: "Kids", place: null, description: null, organizers: [] })).rejects.toThrow("The league was not made.");
+  });
+
   it("passes a refusal from the database on", async () => {
     const refused = { message: "There is already a league called Kids. Give this one a name of its own.", code: "FSN01" };
     const fake = fakeClient(() => ({ data: null, error: refused }));
-    await expect(supabaseLeagues(fake.client).createLeague({ name: "kids", place: null, description: null, organizers: [] })).rejects.toBe(refused);
+    // A write comes back through the function with the database's code and words.
+    await expect(supabaseLeagues(fake.client).createLeague({ name: "kids", place: null, description: null, organizers: [] })).rejects.toMatchObject(refused);
+    await expect(supabaseLeagues(fake.client).updateLeague("l2", { name: "kids", place: null, description: null, organizers: [] })).rejects.toMatchObject(refused);
+    // A read is still the browser's own.
     await expect(supabaseLeagues(fake.client).loadLeagues()).rejects.toBe(refused);
   });
 });

@@ -40,6 +40,7 @@ async function sectionedDemo() {
     increment: own.timeControl.increment,
     spaces: null,
     spacesGraceMinutes: 5,
+    boards: null,
   });
   return { ...backend, room, split };
 }

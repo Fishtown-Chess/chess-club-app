@@ -218,7 +218,15 @@ export interface DemoBoard {
    * players' cards say an organizer changed is worked out from these.
    */
   staffMoves?: StaffMove[];
+  /**
+   * At a social meetup that keeps finding games: the room's game this board shows.
+   * A board has one game after another there, so the game's id comes from it, not from the board.
+   */
+  roomGame?: number;
 }
+
+/** A game's id at a social meetup that keeps finding games: the room's own number for it. */
+export const roomGameId = (game: number): string => `demo-room-game-${game}`;
 
 /** A round the demo has paired. */
 export interface DemoRound {

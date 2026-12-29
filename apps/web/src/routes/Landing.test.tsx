@@ -154,11 +154,11 @@ describe("the homepage", () => {
       fireEvent(row, new Event("toggle"));
       return within(row);
     };
-    expect(screen.queryByRole("region", { name: "A competitive meetup" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "A league meetup" })).toBeNull();
     const how = opened("How a meetup works");
-    expect(how.getByText("Competitive or casual, step by step.")).toBeInTheDocument();
-    expect(how.getByRole("region", { name: "A competitive meetup" })).toBeInTheDocument();
-    expect(how.getByRole("region", { name: "A casual meetup" })).toBeInTheDocument();
+    expect(how.getByText("League or social, step by step.")).toBeInTheDocument();
+    expect(how.getByRole("region", { name: "A league meetup" })).toBeInTheDocument();
+    expect(how.getByRole("region", { name: "A social meetup" })).toBeInTheDocument();
     const who = opened("Who we are");
     expect(who.getByText("What the club is, and what this app does for it.")).toBeInTheDocument();
     expect(who.getByText("Rookwood Chess Club meets to play chess in person.")).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe("how a night works", () => {
     showPage("how");
     expect(screen.getByRole("heading", { level: 1, name: "How a meetup works" })).toBeInTheDocument();
     expect(screen.getByText("Two kinds of meetup. Each one says which it is.")).toBeInTheDocument();
-    const competitive = within(screen.getByRole("region", { name: "A competitive meetup" })).getAllByRole("listitem");
+    const competitive = within(screen.getByRole("region", { name: "A league meetup" })).getAllByRole("listitem");
     expect(competitive.map((step) => step.textContent)).toEqual([
       "Sign up here.",
       "Show up at the venue and check in on your phone.",
@@ -232,9 +232,22 @@ describe("how a night works", () => {
       "Next round. Repeat until there isn't one.",
       "Go home with season points, a club rating that moved one way or the other, and possibly bragging rights with friends and family.",
     ]);
-    const casual = within(screen.getByRole("region", { name: "A casual meetup" })).getAllByRole("listitem");
-    expect(casual).toHaveLength(6);
+    // Without the meetup rooms the app finds nobody a game, and the steps don't say it does.
+    const plain = within(screen.getByRole("region", { name: "A social meetup" })).getAllByRole("listitem");
+    expect(plain).toHaveLength(6);
+    expect(plain.map((step) => step.textContent).join(" ")).not.toMatch(/Find me a game|I'm leaving/);
+    cleanup();
+    vi.stubEnv("VITE_ROOM_URL", "https://rooms.rookwood.example.com");
+    showPage("how");
+    const casual = within(screen.getByRole("region", { name: "A social meetup" })).getAllByRole("listitem");
+    vi.unstubAllEnvs();
+    expect(casual).toHaveLength(8);
     expect(casual[1]).toHaveTextContent("Show up and check in on your phone.");
+    // The app finds a game for whoever asks, and stops when they go.
+    expect(casual[4]).toHaveTextContent(
+      "Nobody free? Tap Find me a game. The app sends you to someone who's waiting, or gives you a board to wait at, or a place in line for the next one free.",
+    );
+    expect(casual[6]).toHaveTextContent("Heading home? Tap I'm leaving, so the app stops finding you games.");
     // True of a casual night, and of the club's rating (Glicko-2, not Elo).
     expect(casual.at(-1)).toHaveTextContent("Nothing is rated. Your rating gets the night off.");
     expect(document.body).not.toHaveTextContent(/\bElo\b/);

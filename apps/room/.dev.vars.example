@@ -1,0 +1,7 @@
+# Copy to .dev.vars (which git ignores) for `pnpm --filter @fscc/room dev`.
+# The address and the public key are the local stack's: `supabase status -o env` prints them as
+# API_URL and ANON_KEY. ROOM_KEY is the Worker's own key, and this one is the local stack's: the
+# seed has its hash. It opens nothing anywhere else.
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=
+ROOM_KEY=local-meetup-room-key

@@ -179,6 +179,7 @@ const draft = (part: Partial<NightDraft> = {}): NightDraft => ({
   increment: "0",
   spaces: "",
   spacesGrace: "5",
+  boards: "",
   ...part,
 });
 
@@ -206,6 +207,8 @@ describe("the night form", () => {
       // No limit unless the organizer gives one.
       spaces: "",
       spacesGrace: "5",
+      // No board count: a social meetup pairs once at the start unless one is typed.
+      boards: "",
     });
     expect(newNightDraft(new Date("2026-11-20T03:00:00Z"), null).seasonId).toBe("");
     // In the league given.
@@ -244,8 +247,10 @@ describe("the night form", () => {
       increment: "5",
       spaces: "",
       spacesGrace: "5",
+      boards: "",
     });
     expect(draftOfNight({ ...night, spaces: 16 }).spaces).toBe("16");
+    expect(draftOfNight({ ...night, format: "casual", boards: 12 }).boards).toBe("12");
     expect(draftOfNight({ ...night, leagueId: "l2" }).leagueId).toBe("l2");
   });
 
@@ -269,6 +274,7 @@ describe("the night form", () => {
         increment: 0,
         spaces: null,
         spacesGraceMinutes: 5,
+        boards: null,
       },
     });
     expect(checkNight(draft())).toMatchObject({ ok: true, fields: { seasonId: "s1", location: "The back room" } });
@@ -287,6 +293,22 @@ describe("the night form", () => {
     expect(leagueOf({ format: "casual", seasonId: "s1", leagueId: "l2" })).toBe("l2");
     // A season the form did not read says nothing: the database puts the night in its season's league.
     expect(checkNight(draft({ seasonId: "s9", leagueId: "l2" }))).toMatchObject({ ok: true, fields: { leagueId: null } });
+  });
+
+  it("saves a social meetup's board count: blank for none, or a whole number from 1 to 99", () => {
+    const boardsOf = (part: Partial<NightDraft>) => {
+      const checked = checkNight(draft({ format: "casual", ...part }));
+      return checked.ok ? checked.fields.boards : checked.problems;
+    };
+    expect(boardsOf({ boards: "" })).toBeNull();
+    expect(boardsOf({ boards: "  " })).toBeNull();
+    expect(boardsOf({ boards: " 25 " })).toBe(25);
+    expect(boardsOf({ boards: "1" })).toBe(1);
+    expect(boardsOf({ boards: "99" })).toBe(99);
+    for (const typed of ["0", "100", "12.5", "twelve", "-3"]) expect(boardsOf({ boards: typed })).toEqual({ boards: "boards" });
+    // Only a social meetup finds games: any other saves none, whatever the field held, as the database holds it.
+    expect(boardsOf({ format: "swiss", boards: "25" })).toBeNull();
+    expect(boardsOf({ format: "swiss", boards: "twelve" })).toBeNull();
   });
 
   it("says what is wrong with each field, inside what the database accepts", () => {

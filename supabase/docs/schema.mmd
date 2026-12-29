@@ -82,6 +82,7 @@ erDiagram
         text location "nullable"
         jsonb settings "rounds, for a Swiss night"
         int spaces "nullable; 1 to 500"
+        smallint boards "nullable; a casual night's boards in the room"
         int calendar_sequence "the database's"
         uuid created_by FK
     }
@@ -140,7 +141,7 @@ erDiagram
     games {
         uuid id PK
         uuid round_id FK
-        smallint board "unique per round"
+        smallint board "one unfinished game a board per round"
         uuid section_id FK "nullable"
         game_kind kind "regular | tiebreak | casual"
         boolean rated "= kind is regular"

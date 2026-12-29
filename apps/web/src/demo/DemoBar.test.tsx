@@ -279,10 +279,11 @@ describe("the demo bar's casual meetup", () => {
   it("makes tonight a casual meetup with nothing paired, and a Swiss one again", async () => {
     const { bar, demo, events } = show();
     act(() => demo.signInAs("player"));
-    fireEvent.click(button(bar, "Make it a casual meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
     expect(demo.get()).toMatchObject({ casual: true, ladder: false, night: "open", lateArrival: null });
     const tonight = (await events.loadTonight(NOW))!;
     expect(tonight.night.format).toBe("casual");
+    expect(tonight.night.name).toBe("Social meetup");
     expect(tonight.rounds).toEqual([]);
     // A casual meetup is not also a Ladder one: that button goes while it is casual.
     expect(bar.queryByRole("button", { name: "Make it a Ladder meetup" })).not.toBeInTheDocument();
@@ -296,7 +297,7 @@ describe("the demo bar's casual meetup", () => {
   it("starts it for whoever is in, then pairs each late arrival with whoever has no board", async () => {
     const { bar, demo, events } = show();
     act(() => demo.signInAs("player"));
-    fireEvent.click(button(bar, "Make it a casual meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
     // Nobody arrives late before the start: there is nothing to be late for.
     expect(bar.queryByRole("button", { name: /arrives late$/ })).not.toBeInTheDocument();
 
@@ -321,5 +322,58 @@ describe("the demo bar's casual meetup", () => {
     expect(two.rounds[0]!.boards.slice(0, start.rounds[0]!.boards.length)).toEqual(start.rounds[0]!.boards);
     const seated = two.rounds[0]!.boards.flatMap((board) => [board.white.userId, board.black!.userId]);
     expect(new Set(seated).size).toBe(seated.length);
+  });
+});
+
+describe("the demo bar's meetup that keeps finding games", () => {
+  const NOW = new Date();
+  const button = (bar: ReturnType<typeof show>["bar"], name: string | RegExp) => bar.getByRole("button", { name });
+
+  it("offers a board count on a casual meetup, until it starts", async () => {
+    const { bar, demo, events } = show();
+    act(() => demo.signInAs("player"));
+    expect(bar.queryByLabelText("Boards")).not.toBeInTheDocument();
+    fireEvent.click(button(bar, "Make it a social meetup"));
+    const boards = bar.getByLabelText<HTMLSelectElement>("Boards");
+    expect(boards).toHaveValue("none");
+    expect([...boards.options].map((option) => option.text)).toEqual(["Pairs once", "2 boards, a full room", "12 boards, room to spare"]);
+
+    fireEvent.change(boards, { target: { value: "2" } });
+    expect(demo.get().boards).toBe(2);
+    expect((await events.loadTonight(NOW))!.night.boards).toBe(2);
+
+    fireEvent.click(button(bar, "Start the meetup"));
+    expect(bar.getByLabelText("Boards")).toBeDisabled();
+    expect(bar.getByLabelText("Boards")).toHaveValue("2");
+  });
+
+  it("has someone ask for a game and a game end, only at a meetup that finds games", async () => {
+    const { bar, demo, events } = show();
+    act(() => demo.signInAs("player"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
+    fireEvent.click(button(bar, "Start the meetup"));
+    // Paired once, with no board count: nothing more for the strip to move.
+    expect(bar.queryByRole("button", { name: "Someone wants a game" })).not.toBeInTheDocument();
+    expect(bar.queryByRole("button", { name: "A game ends" })).not.toBeInTheDocument();
+
+    fireEvent.click(button(bar, "Make it a Swiss meetup"));
+    fireEvent.click(button(bar, "Make it a social meetup"));
+    fireEvent.change(bar.getByLabelText("Boards"), { target: { value: "2" } });
+    fireEvent.click(button(bar, "Start the meetup"));
+    // Five are in: two games on two boards, and one next in line.
+    const start = (await events.loadTonight(NOW))!;
+    expect(start.rounds[0]!.boards).toHaveLength(2);
+    expect(start.looking).toHaveLength(1);
+
+    fireEvent.click(button(bar, "A game ends"));
+    const ended = (await events.loadTonight(NOW))!;
+    // Its board went to the one in line, who waits there for the next person.
+    expect(ended.rounds[0]!.boards).toHaveLength(1);
+    expect(ended.looking).toEqual([expect.objectContaining({ board: expect.any(Number) as number })]);
+
+    fireEvent.click(button(bar, "Someone wants a game"));
+    const asked = (await events.loadTonight(NOW))!;
+    expect(asked.rounds[0]!.boards).toHaveLength(2);
+    expect(asked.looking).toEqual([]);
   });
 });

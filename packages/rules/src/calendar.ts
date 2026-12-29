@@ -63,7 +63,8 @@ export function describeNight(night: Pick<CalendarNight, "format" | "rounds" | "
   const speed = timeControlText(night.timeControl);
   if (night.format === "ladder") return `The Ladder, ${speed}`;
   // A casual night: one board each at the start, unrated, then whoever's free.
-  // It sets no time control, so it says nothing of one.
+  // It sets no time control, so it says nothing of one. This line sits under the meetup's own
+  // name, so it keeps "Casual" where the app's other words say "social".
   if (night.format === "casual") return "Casual meetup, unrated";
   if (night.rounds === null) return `Swiss, ${speed}`;
   return `${night.rounds} ${night.rounds === 1 ? "round" : "rounds"} of Swiss, ${speed}`;

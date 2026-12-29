@@ -5,6 +5,7 @@
 import { DEFAULT_INITIAL_RATING, sectionFor, type NightSection } from "@fscc/rules";
 import {
   clockTime,
+  findsGames,
   isRequestedBye,
   phaseOf,
   resultLabel,
@@ -35,6 +36,11 @@ export type ScreenPhase =
    * every result is final, so a result that can still be disputed is never taken down as if settled.
    */
   | { kind: "playing"; round: Round }
+  /**
+   * An open social meetup that keeps finding games, once it has started: the map of
+   * its boards, as the organizer's phone has it. `round` holds the games on now.
+   */
+  | { kind: "room"; round: Round }
   /** Every board of the round has a final result and there are rounds to come: the standings. */
   | { kind: "between-rounds"; round: Round }
   /** Every board of the last round has a final result: the standings, until an organizer closes the night. */
@@ -48,6 +54,7 @@ export function screenPhase(tonight: Tonight): ScreenPhase {
   if (night.status === "closed") return { kind: "closed" };
   const round = rounds.at(-1);
   if (!round) return { kind: "before-round-1" };
+  if (findsGames(night)) return { kind: "room", round };
   if (night.format === "ladder") return { kind: "quads" };
   // Not over while a reported result is still inside its window (rule 3): pairing the next
   // round, or the window passing, makes it final.
@@ -139,10 +146,15 @@ export function screenUnsettled(board: Board): "waiting" | "disputed" | null {
 /** The few words at the top right: which round, or where the night is instead. */
 export function screenRound(tonight: Tonight, phase: ScreenPhase): string {
   const ladder = tonight.night.format === "ladder";
+  // A social meetup has no rounds, results or table.
+  const social = tonight.night.format === "casual";
   if (phase.kind === "cancelled") return "Cancelled";
-  if (phase.kind === "closed") return ladder ? "Final tables" : "Final table";
-  if (phase.kind === "before-round-1") return ladder ? "Before seating" : "Before round 1";
+  if (phase.kind === "closed") return social ? "Over" : ladder ? "Final tables" : "Final table";
+  if (phase.kind === "before-round-1") return social ? "Before the start" : ladder ? "Before seating" : "Before round 1";
   if (phase.kind === "quads") return count(tonight.quads?.length ?? 0, "quad", "quads");
+  if (phase.kind === "room") return count(gamesOf(phase.round).length, "game on", "games on");
+  // One with no board count pairs once at the start and then steps back.
+  if (social) return "Under way";
   const of = tonight.night.rounds === null ? "" : ` of ${tonight.night.rounds}`;
   return `Round ${phase.round.number}${of}`;
 }
@@ -161,16 +173,22 @@ export function screenDetail(tonight: Tonight, phase: ScreenPhase): string | nul
       return `${quads.filter((quad) => quad.done).length} of ${count(quads.length, "quad", "quads")} finished`;
     }
     case "playing": {
+      // A social game has no result, so it is never finished as a round's is.
+      if (tonight.night.format === "casual") return null;
       // Finished as roundIsOver() counts it: reported or settled. A disputed board is still open.
       const games = gamesOf(phase.round);
       const done = games.filter((board) => board.status === "submitted" || board.status === "final").length;
       return `${done} of ${count(games.length, "board", "boards")} finished`;
     }
+    case "room": {
+      const waiting = tonight.looking?.length ?? 0;
+      return waiting === 0 ? null : `${waiting} waiting`;
+    }
     case "between-rounds":
     case "last-round-over":
       return "Every board finished";
     case "closed":
-      return tonight.final === null ? null : count(tonight.final.length, "player", "players");
+      return tonight.final === null || tonight.night.format === "casual" ? null : count(tonight.final.length, "player", "players");
   }
 }
 
@@ -190,6 +208,7 @@ export function screenNotice(tonight: Tonight, phase: ScreenPhase, now: Date): s
         return `Check-in is open until ${clockTime(night.checkinClosesAt)}. Check in on your phone when you're in the room.`;
       }
       if (night.format === "ladder") return "Check-in has closed. Not on the list? Find an organizer. Quads show up here when they're seated.";
+      if (night.format === "casual") return "Check-in has closed. Not on the list? Find an organizer. Games show up here when the meetup starts.";
       return "Check-in has closed. Not on the list? Find an organizer. Pairings show up here when round 1 starts.";
     }
     case "quads":
@@ -197,10 +216,14 @@ export function screenNotice(tonight: Tonight, phase: ScreenPhase, now: Date): s
         ? "Every quad has finished. The tables are final when an organizer closes the meetup."
         : "Find your quad and its boards. Each quad plays at its own pace: report each result on your phone.";
     case "playing":
+      // A social meetup with no board count, after its first games: the guide's words.
+      if (night.format === "casual") return "After your first game, play whoever's free, at whichever board opens up.";
       // Every board has a result, and one is a report from before reports were final at once still waiting: it is
       // final in a moment. A disputed one is final, and is shown with the standings, dimmed.
       if (roundIsOver(phase.round)) return `Round ${phase.round.number}'s results are in. A dimmed one can still change.`;
       return `Round ${phase.round.number} is being played. When your game is over, report the result on your phone.`;
+    case "room":
+      return "Want a game? Sit at a free board, or tap Find me a game on your phone.";
     // Every board has a result, but nobody may be pairing yet, and some of the results can still be
     // disputed: say only what is so, and what comes next.
     case "between-rounds":
@@ -208,6 +231,7 @@ export function screenNotice(tonight: Tonight, phase: ScreenPhase, now: Date): s
     case "last-round-over":
       return "That was the last round. The table is final when an organizer closes the meetup.";
     case "closed":
+      if (night.format === "casual") return "This meetup is over. Who played whom is on the meetup's page in the app.";
       return night.format === "ladder" && closedQuads(tonight).length > 0
         ? "This meetup is over. Here is how each quad finished."
         : "This meetup is over. Here is how it finished.";
@@ -366,6 +390,15 @@ export function fitRows(length: number, maxColumns: number, spare = 0): Fit {
   const perPage = Math.max(1, Math.ceil(length / pages));
   const { tier, columns } = layout(perPage) ?? { tier: TIERS[TIERS.length - 1]!, columns: maxColumns };
   return { tier, columns, rows: Math.ceil(perPage / columns), perPage, pages };
+}
+
+/**
+ * How the map of a social meetup's boards is laid out: as many tiles across as down,
+ * or one more across, so 25 boards are five rows of five. One page, whatever the count.
+ */
+export function fitTiles(length: number): { columns: number; rows: number } {
+  const columns = Math.max(1, Math.ceil(Math.sqrt(length)));
+  return { columns, rows: Math.max(1, Math.ceil(length / columns)) };
 }
 
 /** Which page a turn of the screen shows: they come round in order, for ever. */

@@ -296,6 +296,11 @@ export const through = {
   signUpForSeason: (someone: Person, seasonId: string) => call("sign-up", { token: someone.token, body: { seasonId } }),
   // A role, a ban, lifting one and a concern, through the people function.
   people: (someone: Person, body: Record<string, unknown>) => call("people", { token: someone.token, body }),
+  // A season, or a league with who runs it, through the leagues function.
+  leagues: (someone: Person, body: Record<string, unknown>) => call("leagues", { token: someone.token, body }),
+  // A draft deleted, through save-night.
+  deleteDraft: (someone: Person, eventId: string) =>
+    call("save-night", { token: someone.token, body: { eventId, deleteDraft: true } }),
 };
 
 /** The SQLSTATE of a refusal from `through`, or null when it went through. */

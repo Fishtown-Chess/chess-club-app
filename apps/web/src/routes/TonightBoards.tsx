@@ -1,6 +1,7 @@
 // The round's boards on the Tonight screen: every board of the latest round, folded
 // behind one row while the player's own game is on, the rounds before, and the table so far.
 import { roundWaitsOnLine, stillToPlay, waitingOnTheRound, type Round, type Tonight, type YourRound } from "../events/events";
+import { ON_THE_BOARDS } from "./find-a-game";
 import { NightStandingsSoFar, RoundBoards } from "./NightTables";
 
 /**
@@ -23,6 +24,8 @@ interface BoardsProps {
   /** Every game of the round has its result. */
   over: boolean;
   casual: boolean;
+  /** A social meetup that keeps finding games: the list is the games on now, not a round. */
+  room?: boolean;
   userId: string;
 }
 
@@ -34,7 +37,10 @@ interface BoardsProps {
  * Between rounds, for someone with no board, and when theirs is the only one, they are open
  * too, with no line: nobody there is waiting on a board.
  */
-export function CurrentRoundBoards({ tonight, current, yours, over, casual, userId }: BoardsProps) {
+export function CurrentRoundBoards({ tonight, current, yours, over, casual, room = false, userId }: BoardsProps) {
+  // Nobody is playing: a heading over an empty list would say nothing.
+  if (room && current.boards.length === 0) return null;
+  const title = room ? ON_THE_BOARDS : `Round ${current.number}`;
   // The player's own section on a night in sections: the board they are on says it.
   const mine = current.boards.find((board) => board.white.userId === userId || board.black?.userId === userId);
   const waitsOn = waitingOnTheRound(yours, over) && !casual ? roundWaitsOnLine(current, mine?.section) : null;
@@ -42,7 +48,7 @@ export function CurrentRoundBoards({ tonight, current, yours, over, casual, user
     return (
       <details className="earlier all-boards">
         <summary className="label">{allBoards(current)}</summary>
-        <RoundBoards tonight={tonight} round={current} me={userId} title={`Round ${current.number}`} />
+        <RoundBoards tonight={tonight} round={current} me={userId} title={title} />
       </details>
     );
   }
@@ -53,8 +59,8 @@ export function CurrentRoundBoards({ tonight, current, yours, over, casual, user
           {waitsOn}
         </p>
       )}
-      <h2 className="label">{casual ? "Where everyone starts" : `Round ${current.number}, all boards`}</h2>
-      <RoundBoards tonight={tonight} round={current} me={userId} title={`Round ${current.number}`} />
+      <h2 className="label">{room ? ON_THE_BOARDS : casual ? "Where everyone starts" : `Round ${current.number}, all boards`}</h2>
+      <RoundBoards tonight={tonight} round={current} me={userId} title={title} />
     </>
   );
 }

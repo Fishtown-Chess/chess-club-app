@@ -4,7 +4,7 @@ import { useContext, useEffect, useMemo, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { useAuth } from "../auth/auth";
 import { canOrganize } from "../auth/roles";
-import { clockTime, forPlayers, phaseOf, roundIsOver, waitingByes, waitingOnTheRound, yourEarlierGames, yourRound, yourSectionLine, type EventStore, type Tonight as TonightData,
+import { clockTime, findsGames, forPlayers, phaseOf, roundIsOver, waitingByes, waitingOnTheRound, yourEarlierGames, yourRound, yourSectionLine, type EventStore, type Tonight as TonightData,
   yourPart,
 } from "../events/events";
 import { holdsSpaceInGrace, yourSpace } from "../events/spaces";
@@ -25,6 +25,8 @@ import { FirstSteps } from "../first-run/FirstSteps";
 import { changedLines, takenBackNote, takenBackShows } from "./your-game";
 import { CASUAL_SOON } from "./casual-night";
 import { CasualCard } from "./CasualNight";
+import { FindAGame } from "./FindAGame";
+import { BACK_IN_ROOM, FINDS_SOON, LEAVE_ROOM, LEFT_ROOM, seatOf } from "./find-a-game";
 import { NextRound } from "./NextRound";
 import { YourEarlierGames, YourGame } from "./YourGame";
 import { LADDER_LATE, LADDER_SOON, quadOf, yourLadderGame, yourLadderGames } from "../ladder/ladder";
@@ -260,8 +262,14 @@ export function Tonight({ events, cards = null, leagues = null, now = realNow }:
   const phase = phaseOf(night, now());
   // A casual night: one board each at the start, and no results, table or byes.
   const casual = night.format === "casual";
+  // With a board count it keeps finding games after the start, where the store
+  // can send a player's taps. Their seat, once it is paired: a game, a wait, or neither.
+  const roomTap = events.roomTap?.bind(events);
+  const takeBackTap = events.takeBackTap?.bind(events);
+  const finds = findsGames(night) && roomTap !== undefined && takeBackTap !== undefined;
+  const seat = finds ? seatOf(tonight, userId, now()) : null;
   // Once a Ladder night is seated, a player in no quad came in after it.
-  const soon = casual ? CASUAL_SOON : ladder ? (rounds.length > 0 ? LADDER_LATE : LADDER_SOON) : PAIRINGS_SOON;
+  const soon = casual ? (finds ? FINDS_SOON : CASUAL_SOON) : ladder ? (rounds.length > 0 ? LADDER_LATE : LADDER_SOON) : PAIRINGS_SOON;
   const current = ownPart.rounds.at(-1) ?? null;
   // On a Ladder night the player not in a quad has no board tonight: seated before they came in.
   const yours = ladder ? (ladderGame ?? (current ? { kind: "not-checked-in" as const, round: current.number } : null)) : yourRound(tonight, userId);
@@ -312,8 +320,9 @@ export function Tonight({ events, cards = null, leagues = null, now = realNow }:
   // Requests still waiting for their rounds, for the lists of who is here.
   const sittingOut = new Map(waitingByes(tonight).map((request) => [request.userId, request.round]));
   const leftAfter = !checkedIn ? (mine?.leftAfterRound ?? null) : null;
-  const leftBase = leftAfter === null ? null : `You left after round ${leftAfter}. Your games count.`;
-  const leftLine = leftBase === null ? null : `${leftBase} ${BACK_IN_LINE}`;
+  // At a meetup that keeps finding games there are no rounds to speak of, and nothing counts.
+  const leftBase = leftAfter === null ? null : findsGames(night) ? LEFT_ROOM : `You left after round ${leftAfter}. Your games count.`;
+  const leftLine = leftBase === null ? null : `${leftBase} ${findsGames(night) ? BACK_IN_ROOM : BACK_IN_LINE}`;
   // A player who left can come back by themselves while the night is open.
   const backIn = leftLine !== null && night.status === "open" && button("check-in", "I'm back in", "Checking you back in", true);
   const opens = clockTime(night.checkinOpensAt);
@@ -364,7 +373,8 @@ export function Tonight({ events, cards = null, leagues = null, now = realNow }:
         </p>
       )}
 
-      {playingTonight && casual && <CasualCard tonight={tonight} userId={userId} />}
+      {seat && roomTap && takeBackTap && <FindAGame events={{ roomTap, takeBackTap }} eventId={night.id} seat={seat} reload={load} />}
+      {!seat && playingTonight && casual && <CasualCard tonight={tonight} userId={userId} />}
 
       {playingTonight && !casual && (
         <YourGame
@@ -435,7 +445,7 @@ export function Tonight({ events, cards = null, leagues = null, now = realNow }:
       )}
 
       {playingTonight && checkedIn && current && night.status === "open" && partDone && (
-        <Leaving round={current.number} busy={busy} leave={() => void act("leave")} />
+        <Leaving round={current.number} busy={busy} leave={() => void act("leave")} {...(seat ? { question: LEAVE_ROOM } : {})} />
       )}
 
       {!playingTonight && !spaced && (
@@ -479,7 +489,7 @@ export function Tonight({ events, cards = null, leagues = null, now = realNow }:
       {yourSection && <p className="muted">{yourSection}</p>}
 
       {current && phase !== "cancelled" && !ladder && (
-        <TonightBoards tonight={tonight} current={current} yours={yours} over={over} casual={casual} userId={userId} withoutCurrent={waitingOnRound} />
+        <TonightBoards tonight={tonight} current={current} yours={yours} over={over} casual={casual} room={finds} userId={userId} withoutCurrent={waitingOnRound} />
       )}
       {/* The other quads, top first, for anyone looking round the room. */}
       {ladder &&

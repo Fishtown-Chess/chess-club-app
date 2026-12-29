@@ -111,6 +111,7 @@ describe("the demo's leagues", () => {
       increment: 0,
       spaces: null,
       spacesGraceMinutes: 5,
+      boards: null,
     };
     const casual = await organize!.createNight(night);
     expect((await organize!.loadNight(casual))!.leagueId).toBe(DEMO_KIDS_LEAGUE_ID);

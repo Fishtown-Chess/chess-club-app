@@ -21,6 +21,7 @@ import { CloseNight } from "./CloseNight";
 import { LadderRun } from "./LadderRun";
 import { NightActions } from "./NightActions";
 import {
+  CASUAL_CLOSED,
   closedAfter,
   describeHold,
   earlierDisputes,
@@ -220,8 +221,14 @@ function OrganizeNight({ organize, events, functions, leagues = null, id, now = 
         tabIndex={-1}
         ref={statusRef}
       >
-        {night.status === "closed" && `${closedAfter(details?.rounds.length ?? 0, night.rounds)} `}
-        {STATUS_LINES[night.status]}
+        {night.status === "closed" && night.format === "casual" ? (
+          CASUAL_CLOSED
+        ) : (
+          <>
+            {night.status === "closed" && `${closedAfter(details?.rounds.length ?? 0, night.rounds)} `}
+            {STATUS_LINES[night.status]}
+          </>
+        )}
       </p>
       {/* How fresh the page is, and a way to look again. When a look fails the strip at the
           bottom of the screen says so, where it is always in view, so this line leaves that out. */}
@@ -268,7 +275,18 @@ function OrganizeNight({ organize, events, functions, leagues = null, id, now = 
 
       {/* A casual night: check-in, one pairing, the boards, and closing. No results. */}
       {open && details && night.format === "casual" && (
-        <CasualRun night={night} details={details} me={me} now={now()} busy={busy} act={act} organize={organize} asking={asking} setAsking={setAsking}>
+        <CasualRun
+          night={night}
+          details={details}
+          me={me}
+          now={now()}
+          busy={busy}
+          act={act}
+          undoing={undoing}
+          organize={organize}
+          asking={asking}
+          setAsking={setAsking}
+        >
           <CheckIn
             key="checkin"
             night={night}
@@ -279,6 +297,7 @@ function OrganizeNight({ organize, events, functions, leagues = null, id, now = 
             events={events}
             undoing={undoing}
             reload={load}
+            now={now()}
           />
         </CasualRun>
       )}

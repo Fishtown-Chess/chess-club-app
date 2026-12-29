@@ -12,18 +12,33 @@ import type { Database, Json } from "../lib/database.types";
 import { besideName } from "../events/events";
 import { NameTakenError } from "../profile/profile";
 import { NIGHT_COLUMNS, settingsObject, toNight, type NightRow } from "../events/night-row";
-import { PairedOnError, StaleError, type Member, type NightFields, type OrganizerNight, type OrganizerStore, type SeasonFields } from "./organize";
+import { PairedOnError, StaleError, type Member, type NightFields, type OrganizerNight, type OrganizerStore, type OrganizerTap, type SeasonFields } from "./organize";
 import { latestSettled, type SettledAuditRow } from "./settled";
-import type { CasualNightAnswer, SaveNightAnswer, SettleResultAnswer } from "@fscc/rules";
+import type { CasualNightAnswer, SaveNightAnswer, SeasonAnswer, SettleResultAnswer } from "@fscc/rules";
 import { sendEmailsDue } from "../functions/emails-due";
 import { DatabaseRefusal, writeThrough } from "../functions/write-through";
+import { RoomRefusedError, type RoomClient } from "../events/room";
 
 type Client = SupabaseClient<Database>;
+
+/**
+ * The room is not where the organizer's screen saw it: the meetup stopped finding
+ * games (FSK03), the player left (FSK04), the tap is too late to take back (FSK05), or it no longer
+ * fits the board (FSK07). The page says so and shows the room as it stands.
+ */
+const ROOM_MOVED = new Set(["FSK03", "FSK04", "FSK05", "FSK06", "FSK07"]);
+
+async function roomMoved<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    throw error instanceof RoomRefusedError && ROOM_MOVED.has(error.code) ? new StaleError() : error;
+  }
+}
 
 /** A night's columns, with the season the organizer put it in. */
 const ORGANIZER_NIGHT_COLUMNS = `${NIGHT_COLUMNS}, season_id` as const;
 
-const toOrganizerNight = (row: NightRow & { season_id: string | null }): OrganizerNight => ({ ...toNight(row), seasonId: row.season_id });
 
 /**
  * The league a season or night is saved with: the one given, or none named, which
@@ -45,6 +60,7 @@ const nightRow = (fields: NightFields) => ({
   time_control_increment: fields.increment,
   spaces: fields.spaces,
   spaces_grace_minutes: fields.spacesGraceMinutes,
+  boards: fields.boards,
   auto_rounds: fields.autoRounds,
 });
 
@@ -85,6 +101,18 @@ const settle = (client: Client, body: Record<string, unknown>) => writeThrough<S
 
 /** save-night, as the organizer: it sends the calendar emails the write queued. */
 const saveNight = (client: Client, body: Record<string, unknown>) => writeThrough<SaveNightAnswer>(client, "save-night", body);
+/** The leagues function, for a season: written as the organizer, who the database then judges. */
+const saveSeason = (client: Client, body: Record<string, unknown>) => writeThrough<SeasonAnswer>(client, "leagues", { action: "season", ...body });
+
+/** A season's form as the leagues function reads it. The league and the format are left out when the form had none. */
+const seasonBody = (fields: SeasonFields) => ({
+  name: fields.name,
+  ...(fields.leagueId ? { leagueId: fields.leagueId } : {}),
+  startsOn: fields.startsOn,
+  endsOn: fields.endsOn,
+  ...(fields.format ? { format: fields.format } : {}),
+});
+
 /** Game ids a request filters on at once, to keep its address short: 30 boards and 5 rounds is 150. */
 const IDS_AT_ONCE = 50;
 
@@ -97,7 +125,19 @@ const unknownName = (userId: string) => `Someone (${userId.slice(0, 8)})`;
 /** `%` and `_` in a name are letters to look for, not wildcards. */
 const literal = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-export function supabaseOrganize(client: Client): OrganizerStore {
+/**
+ * `rooms` is the meetup rooms' Worker. Without it no meetup keeps finding games: a meetup's board
+ * count is left out, the form does not ask for one, and the store has no taps.
+ */
+export function supabaseOrganize(client: Client, rooms: RoomClient | null = null): OrganizerStore {
+  const toOrganizerNight = (row: NightRow & { season_id: string | null }): OrganizerNight => {
+    const night = toNight(row);
+    return { ...(rooms === null && typeof night.boards === "number" ? { ...night, boards: null } : night), seasonId: row.season_id };
+  };
+  // The pairing, the close and the board count are the database's. The room hears of each at its
+  // next tap in any case; told now, every screen shows it at once.
+  const tellRoom = (eventId: string) => void rooms?.sync(eventId).catch(() => undefined);
+
   return {
     async loadNights() {
       // How many are coming, here and played on each night come in the same request: three
@@ -144,11 +184,13 @@ export function supabaseOrganize(client: Client): OrganizerStore {
       stillAsSeenThrough(
         await saveNight(client, { eventId: id, changes: { ...nightRow(fields), format: fields.format, settings }, from: ["draft", "open"] }),
       );
+      tellRoom(id);
     },
 
     async deleteDraft(id) {
-      // The policy lets organizers delete drafts only; the filter makes a night opened meanwhile a refusal.
-      stillAsSeen(await client.from("events").delete().eq("id", id).eq("status", "draft").select("id"));
+      // Through save-night. The database deletes a draft only, so a night
+      // opened meanwhile is left, and that is said as the screen being out of date.
+      stillAsSeenThrough(await saveNight(client, { eventId: id, deleteDraft: true }));
     },
 
     async setNightStatus(id, status) {
@@ -159,38 +201,18 @@ export function supabaseOrganize(client: Client): OrganizerStore {
     },
 
     async createSeason(fields) {
-      const inserted = await client
-        .from("seasons")
-        .insert({
-          name: fields.name,
-          ...leagueOf(fields),
-          starts_on: fields.startsOn,
-          ends_on: fields.endsOn,
-          ...(fields.format ? { format: fields.format } : {}),
-        })
-        .select("id")
-        .single();
-      if (inserted.error) throw inserted.error;
-      return inserted.data.id;
+      // Through the leagues function. A league or a format left out is the database's to choose:
+      // the only league, and Swiss.
+      const made = await saveSeason(client, seasonBody(fields));
+      return made.seasonId;
     },
 
     async updateSeason(id, fields: SeasonFields) {
-      // An update the policies do not allow is no error to PostgREST: it just changes no rows. A season
-      // has no state to race on, so that is the policies saying no, most likely to an organizer an
-      // admin has made a player again: said as a guarded write is, so the form asks about the role.
-      stillAsSeen(
-        await client
-          .from("seasons")
-          .update({
-            name: fields.name,
-            ...leagueOf(fields),
-            starts_on: fields.startsOn,
-            ends_on: fields.endsOn,
-            ...(fields.format ? { format: fields.format } : {}),
-          })
-          .eq("id", id)
-          .select("id"),
-      );
+      // A change the policies do not allow changes no row, which the function answers as nothing
+      // changed. A season has no state to race on, so that is the policies saying no, most likely to
+      // an organizer an admin has made a player again: said as a guarded write is, so the form asks
+      // about the role.
+      stillAsSeenThrough(await saveSeason(client, { seasonId: id, ...seasonBody(fields) }));
     },
 
     async findMembers(query) {
@@ -265,11 +287,22 @@ export function supabaseOrganize(client: Client): OrganizerStore {
     // own call is refused. A refusal by the database comes back as its own error, code and all.
     async pairCasualNight(eventId) {
       await writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: "pair" });
+      tellRoom(eventId);
     },
 
     async closeCasualNight(eventId) {
       await writeThrough<CasualNightAnswer>(client, "casual-night", { eventId, action: "close" });
+      tellRoom(eventId);
     },
+
+    // An organizer's taps at a meetup that keeps finding games. The room holds the rule, and
+    // refuses a tap it has moved past. A club with no rooms has no taps.
+    ...(rooms
+      ? {
+          roomTap: (eventId: string, tap: OrganizerTap) => roomMoved(rooms.tap(eventId, tap)),
+          takeBackRoomTap: (_eventId: string, tapId: string) => roomMoved(rooms.undo(tapId)),
+        }
+      : {}),
 
     // "Hold": the triggers clear or set the due time to match.
     async holdNextRound(eventId, held, section) {

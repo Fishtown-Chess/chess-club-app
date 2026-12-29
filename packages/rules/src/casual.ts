@@ -33,7 +33,7 @@ export interface CasualPairing {
 }
 
 /** Ids in the database's order for uuids: lowercase hex, compared as text. */
-const byId = (a: string, b: string) => Number(a > b) - Number(a < b);
+export const byId = (a: string, b: string) => Number(a > b) - Number(a < b);
 
 /** Pairs a casual night's one round. Fewer than two players gives no boards. */
 export function pairCasualNight(players: readonly CasualPlayer[]): CasualPairing {

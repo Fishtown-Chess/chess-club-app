@@ -1,5 +1,5 @@
 // What a closed night's page offers: its final table, on the big screen too, working the
-// table and the season out again by hand, and correcting a result.
+// table and the season out again by hand, and correcting a result. A casual night's: who played whom.
 import type { RefObject } from "react";
 import { Link } from "react-router";
 import type { Tonight } from "../../events/events";
@@ -41,6 +41,14 @@ export function ClosedNightTools({
   undoing: Undoing;
   now: Date;
 }) {
+  // A casual night wrote no table and has no result to correct.
+  if (night.format === "casual") {
+    return (
+      <p>
+        <Link to={`/nights/${night.id}`}>See who played whom</Link>
+      </p>
+    );
+  }
   return (
     <>
       <p>

@@ -159,16 +159,21 @@ describe("the season", () => {
     const table = { ...winterTable, standings: [...winterTable.standings, standing(DMITRI, "Dmitri Volkov", 12)] };
     const scrolled = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrolled;
-    at(`/season/winter?player=${DMITRI}`, store({ loadSeason: () => Promise.resolve(table) }));
-    const link = await screen.findByRole("link", { name: "Dmitri Volkov" });
-    const row = link.closest("tr")!;
-    expect(row).toHaveAttribute("aria-current", "true");
-    expect(row).toHaveClass("marked");
-    expect(scrolled).toHaveBeenCalledWith({ block: "center" });
-    // Only that row.
-    expect(rows().filter((other) => other.getAttribute("aria-current") === "true")).toEqual([row]);
-    // jsdom has none of its own: take the stand-in away again.
-    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    try {
+      at(`/season/winter?player=${DMITRI}`, store({ loadSeason: () => Promise.resolve(table) }));
+      const link = await screen.findByRole("link", { name: "Dmitri Volkov" });
+      const row = link.closest("tr")!;
+      expect(row).toHaveAttribute("aria-current", "true");
+      expect(row).toHaveClass("marked");
+      // The scroll is an effect, and the row can be in the page a moment before it runs.
+      await waitFor(() => expect(scrolled).toHaveBeenCalledWith({ block: "center" }));
+      // Only that row.
+      expect(rows().filter((other) => other.getAttribute("aria-current") === "true")).toEqual([row]);
+    } finally {
+      // jsdom has none of its own: take the stand-in away again, passed or not. Left behind, it
+      // hides the one the tests further down put on Element, and they fail too.
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it("marks nothing for an address that names no player", async () => {

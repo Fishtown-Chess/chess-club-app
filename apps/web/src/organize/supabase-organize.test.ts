@@ -4,6 +4,7 @@ import type { NightFields } from "./organize";
 import { PairedOnError, StaleError } from "./organize";
 import { NameTakenError } from "../profile/profile";
 import { supabaseOrganize } from "./supabase-organize";
+import { RoomRefusedError, type RoomClient } from "../events/room";
 
 type Step = [string, ...unknown[]];
 type Answer = { data: unknown; error: unknown };
@@ -68,6 +69,7 @@ const fields: NightFields = {
   increment: 0,
   spaces: null,
   spacesGraceMinutes: 5,
+  boards: null,
 };
 
 describe("supabaseOrganize", () => {
@@ -151,6 +153,7 @@ describe("supabaseOrganize", () => {
             time_control_increment: 0,
             spaces: null,
             spaces_grace_minutes: 5,
+            boards: null,
             auto_rounds: true,
             format: "swiss",
             settings: { rounds: 5 },
@@ -188,6 +191,14 @@ describe("supabaseOrganize", () => {
     const update = fake.calls.find((call) => call.table === "fn:save-night");
     const body = has(update!.steps, "invoke")?.[1] as { changes: object };
     expect(body.changes).toMatchObject({ spaces: 16, spaces_grace_minutes: 0 });
+  });
+
+  it("saves a social meetup's board count with the rest of the form, and none to clear it", async () => {
+    const fake = fakeClient((table) => (table === "fn:save-night" ? changed() : { data: { settings: {} }, error: null }));
+    await supabaseOrganize(fake.client).updateNight("e2", { ...fields, format: "casual", seasonId: null, boards: 25 });
+    await supabaseOrganize(fake.client).updateNight("e2", { ...fields, format: "casual", seasonId: null, boards: null });
+    const sent = fake.calls.filter((call) => call.table === "fn:save-night").map((call) => (has(call.steps, "invoke")?.[1] as { changes: { boards?: unknown } }).changes.boards);
+    expect(sent).toEqual([25, null]);
   });
 
   it("keeps whatever else a night's settings hold when its rounds change", async () => {
@@ -261,25 +272,24 @@ describe("supabaseOrganize", () => {
   it("passes a refusal from the database on", async () => {
     const refused = { message: "new row violates row-level security policy", code: "42501" };
     const fake = fakeClient(() => ({ data: null, error: refused }));
-    await expect(supabaseOrganize(fake.client).createSeason({ name: "S", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" })).rejects.toBe(
+    // Through the leagues function, which passes the database's refusal on with its code.
+    await expect(supabaseOrganize(fake.client).createSeason({ name: "S", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" })).rejects.toMatchObject(
       refused,
     );
   });
 
-  it("deletes a night only while it is a draft", async () => {
-    const fake = fakeClient(() => ({ data: [{ id: "e3" }], error: null }));
+  it("deletes a night only while it is a draft, through save-night", async () => {
+    const fake = fakeClient(() => changed());
     await supabaseOrganize(fake.client).deleteDraft("e3");
-    expect(fake.calls[0]).toEqual({
-      table: "events",
-      steps: [["delete"], ["eq", "id", "e3"], ["eq", "status", "draft"], ["select", "id"]],
-    });
-    // Opened on another phone meanwhile: no row matched, so nothing was deleted.
-    const opened = fakeClient(() => ({ data: [], error: null }));
+    // One call to the function, and no write of the browser's own: the database deletes a draft only.
+    expect(fake.calls).toEqual([{ table: "fn:save-night", steps: [["invoke", { eventId: "e3", deleteDraft: true }]] }]);
+    // Opened on another phone meanwhile: the function says nothing changed, so nothing was deleted.
+    const opened = fakeClient(() => changed(false));
     await expect(supabaseOrganize(opened.client).deleteDraft("e3")).rejects.toBeInstanceOf(StaleError);
   });
 
   it("opens and cancels a night, and saves a season", async () => {
-    const fake = fakeClient((table) => (table === "seasons" ? { data: { id: "s2" }, error: null } : changed()));
+    const fake = fakeClient((table) => (table === "fn:leagues" ? { data: { seasonId: "s2", changed: true }, error: null } : changed()));
     const store = supabaseOrganize(fake.client);
     await store.setNightStatus("e1", "open");
     // Open a draft or a cancelled night; never a closed one. Through save-night, which sends what it queues.
@@ -287,11 +297,23 @@ describe("supabaseOrganize", () => {
     // Cancel an open night only: a draft is deleted, not cancelled.
     await store.setNightStatus("e1", "cancelled");
     expect(fake.calls.at(-1)?.steps[0]).toEqual(["invoke", { eventId: "e1", changes: { status: "cancelled" }, from: ["open"] }]);
+    // A season goes through the leagues function, and its id is the function's answer.
     expect(await store.createSeason({ name: "Season 2", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" })).toBe("s2");
-    expect(fake.calls.at(-1)?.steps[0]).toEqual(["insert", { name: "Season 2", league_id: "l1", starts_on: "2027-01-01", ends_on: "2027-03-31" }]);
+    expect(fake.calls.at(-1)).toEqual({
+      table: "fn:leagues",
+      steps: [["invoke", { action: "season", name: "Season 2", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-03-31" }]],
+    });
     // With no league named, the database puts it in the only league: none is sent.
     await store.createSeason({ name: "Season 3", leagueId: null, startsOn: "2027-04-01", endsOn: "2027-06-30" });
-    expect(fake.calls.at(-1)?.steps[0]).toEqual(["insert", { name: "Season 3", starts_on: "2027-04-01", ends_on: "2027-06-30" }]);
+    expect(fake.calls.at(-1)?.steps[0]).toEqual(["invoke", { action: "season", name: "Season 3", startsOn: "2027-04-01", endsOn: "2027-06-30" }]);
+    // A change names the season, and the format only when the form chose one.
+    await store.updateSeason("s2", { name: "Season 2, longer", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-04-30", format: "ladder" });
+    expect(fake.calls.at(-1)?.steps[0]).toEqual([
+      "invoke",
+      { action: "season", seasonId: "s2", name: "Season 2, longer", leagueId: "l1", startsOn: "2027-01-01", endsOn: "2027-04-30", format: "ladder" },
+    ]);
+    // No write to seasons is the browser's own.
+    expect(fake.calls.filter((call) => call.table === "seasons")).toEqual([]);
   });
 
   it("sets a game's result final, sends one back to no result, and settles a claim through settle-result, each only as the screen saw it", async () => {
@@ -650,6 +672,79 @@ describe("a casual night and the next round by itself", () => {
       { table: "fn:casual-night", steps: [["invoke", { eventId: "e1", action: "pair" }]] },
       { table: "fn:casual-night", steps: [["invoke", { eventId: "e1", action: "close" }]] },
     ]);
+  });
+
+  // An organizer's taps at a meetup that keeps finding games go to the meetup's room.
+  /** A Worker that answers `tap`, or refuses with `refuse`, and keeps what it was asked. */
+  function fakeRooms(tap: string | null = "e1.t1", refuse?: Error) {
+    const asked: unknown[] = [];
+    const answer = <T,>(value: T) => (refuse ? Promise.reject(refuse) : Promise.resolve(value));
+    const rooms: RoomClient = {
+      read: () => answer(null),
+      tap: (eventId, call) => {
+        asked.push({ tap: eventId, ...call });
+        return answer(tap);
+      },
+      undo: (tapId) => {
+        asked.push({ undo: tapId });
+        return answer(undefined);
+      },
+      sync: (eventId) => {
+        asked.push({ sync: eventId });
+        return answer(undefined);
+      },
+      watch: () => () => undefined,
+    };
+    return { rooms, asked };
+  }
+
+  it("sends each of an organizer's taps to the room, and answers the tap's id", async () => {
+    const worker = fakeRooms();
+    const store = supabaseOrganize(fakeClient(() => ({ data: null, error: null })).client, worker.rooms);
+    expect(await store.roomTap!("e1", { kind: "seat", board: 7, playerId: "u2", withId: "u5" })).toBe("e1.t1");
+    await store.roomTap!("e1", { kind: "end", gameId: "g3" });
+    await store.roomTap!("e1", { kind: "find_for", playerId: "u4" });
+    await store.roomTap!("e1", { kind: "mark", board: 14 });
+    await store.takeBackRoomTap!("e1", "e1.t1");
+    expect(worker.asked).toEqual([
+      { tap: "e1", kind: "seat", board: 7, playerId: "u2", withId: "u5" },
+      { tap: "e1", kind: "end", gameId: "g3" },
+      { tap: "e1", kind: "find_for", playerId: "u4" },
+      { tap: "e1", kind: "mark", board: 14 },
+      { undo: "e1.t1" },
+    ]);
+  });
+
+  it("answers null for a tap that changed nothing", async () => {
+    const store = supabaseOrganize(fakeClient(() => ({ data: null, error: null })).client, fakeRooms(null).rooms);
+    expect(await store.roomTap!("e1", { kind: "drop", playerId: "u2" })).toBeNull();
+  });
+
+  it("says the room moved when the room refuses a tap or its Undo for that, and passes anything else on", async () => {
+    const client = fakeClient(() => ({ data: null, error: null })).client;
+    for (const code of ["FSK03", "FSK04", "FSK05", "FSK07"]) {
+      const store = supabaseOrganize(client, fakeRooms(null, new RoomRefusedError(code)).rooms);
+      await expect(store.roomTap!("e1", { kind: "free", board: 3 })).rejects.toBeInstanceOf(StaleError);
+      await expect(store.takeBackRoomTap!("e1", "e1.t1")).rejects.toBeInstanceOf(StaleError);
+    }
+    const refused = new RoomRefusedError("42501");
+    await expect(supabaseOrganize(client, fakeRooms(null, refused).rooms).roomTap!("e1", { kind: "free", board: 3 })).rejects.toBe(refused);
+  });
+
+  it("has no taps where the club runs no meetup rooms", () => {
+    const store = supabaseOrganize(fakeClient(() => ({ data: null, error: null })).client);
+    expect("roomTap" in store).toBe(false);
+    expect("takeBackRoomTap" in store).toBe(false);
+  });
+
+  it("tells the room when a social meetup is paired or closed, whether or not the room answers", async () => {
+    const worker = fakeRooms();
+    const store = supabaseOrganize(fakeClient(() => ({ data: { eventId: "e1", changed: true }, error: null })).client, worker.rooms);
+    await store.pairCasualNight!("e1");
+    await store.closeCasualNight!("e1");
+    expect(worker.asked).toEqual([{ sync: "e1" }, { sync: "e1" }]);
+    const down = supabaseOrganize(fakeClient(() => ({ data: { eventId: "e1", changed: true }, error: null })).client, fakeRooms(null, new Error("offline")).rooms);
+    await expect(down.pairCasualNight!("e1")).resolves.toBeUndefined();
   });
 
   it("passes the database's refusal on, with its code", async () => {

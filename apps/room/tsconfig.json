@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["@cloudflare/workers-types"],
+    // packages/rules names its .ts files in imports so Deno can load it as written.
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src"]
+}

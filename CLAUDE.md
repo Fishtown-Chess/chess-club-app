@@ -7,6 +7,7 @@ Guidance for agents (and a quick start for people) working in this repository. T
 The app that runs a chess club's weekly night: accounts, check-in, Swiss pairings, results, standings and a Glicko-2 club rating. A pnpm monorepo:
 
 - `apps/web`: React + Vite + TypeScript, static on Cloudflare Pages. [README](apps/web/README.md)
+- `apps/room`: an optional Cloudflare Worker, one Durable Object for each social meetup's line. [README](apps/room/README.md)
 - `packages/rules`: pure TypeScript rules, shared by the browser and the edge functions. [README](packages/rules/README.md)
 - `supabase/`: Postgres migrations with RLS, pgTAP tests, Deno edge functions. [README](supabase/README.md)
 - `docs/runbook.md`: admin jobs on the hosted project.
@@ -61,6 +62,8 @@ eval "$(supabase status -o env --override-name api.url=VITE_SUPABASE_URL --overr
 pnpm --filter @fscc/web e2e --trace off
 ```
 
+The social meetup's test needs the meetup rooms' Worker (`apps/room`), and Playwright starts it itself under `wrangler dev`, with the local key whose hash the seed has. `wrangler dev` asks Cloudflare for two things the session's network refuses and carries on without them.
+
 `supabase start` brings back the database it had last time, so run `supabase db reset` after pulling new migrations, or the suites fail against the old schema. A reset restarts the functions; give them a few seconds before the first test. A new edge function answers "Function not found" until the stack is stopped and started again (`supabase stop`, then the `supabase start` above and the `docker cp`).
 
 If a suite could not be run, say so in the PR rather than claiming it passed.
@@ -69,6 +72,7 @@ If a suite could not be run, say so in the PR rather than claiming it passed.
 
 - **The server decides.** Who plays whom, results, standings and ratings are decided in Postgres or the edge functions, never the browser. The browser may preview with the same `packages/rules` code.
 - **Every database change**: a migration that sorts after everything on `main`, RLS and a pgTAP test for every policy, nothing granted to `anon`, `where true` on any intentionally unfiltered UPDATE/DELETE, `search_path` on security definers, then `pnpm db:types`. Details in [supabase/README.md](supabase/README.md#changing-the-schema).
+- **A meetup's line is not in the database.** Who is looking for a game at a social meetup with a board count is held by the Worker in `apps/room` and forgotten when the meetup closes; the rule is in `packages/rules` only. Games are still rows. Nothing that has to outlive the meetup goes in the room.
 - **Rules changes come with tests**; coverage in `packages/rules` stays at 100%.
 - **Two copies on purpose**: the rating formula (SQL and `glicko2.ts`), casual pairing, and bye limits exist on both sides. Change both together.
 - **Web features** follow the pattern in [apps/web/README.md](apps/web/README.md#how-the-code-is-laid-out): pure module, Supabase store, demo store, screen. A store method missing from the demo fails typecheck.

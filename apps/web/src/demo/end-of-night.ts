@@ -30,7 +30,7 @@ function demoNextNight(now: Date): Night {
   return {
     ...tonight,
     id: DEMO_NEXT_NIGHT_ID,
-    name: "Casual night",
+    name: "Social meetup",
     format: "casual",
     rounds: null,
     spaces: null,

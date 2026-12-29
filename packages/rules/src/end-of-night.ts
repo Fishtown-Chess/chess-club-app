@@ -34,7 +34,7 @@ export interface NextNight {
   day: string;
   /** The start, worded in the club's time: "7 PM", "7:30 PM". */
   time: string;
-  /** A casual night says so in words. */
+  /** A casual night says so in words, as a "social meetup". */
   casual: boolean;
   you: NextNightPlace;
 }
@@ -115,7 +115,7 @@ export function nextNightLine(next: NextNight | null): { line: string; button: E
   if (next === null) {
     return { line: "The next meetup isn't open yet. It shows up here when an organizer opens it.", button: null };
   }
-  const kind = next.casual ? " Casual meetup: play whoever's free." : "";
+  const kind = next.casual ? " Social meetup: play whoever's free." : "";
   const when = `Next meetup: ${next.day}, ${next.time}.${kind}`;
   switch (next.you.kind) {
     case "in":

@@ -31,3 +31,7 @@ playwright-report/
 
 # Claude Code's working copies of other branches
 .claude/worktrees/
+
+# the meetup rooms' Worker: local secrets and wrangler's local state
+.dev.vars
+.wrangler/

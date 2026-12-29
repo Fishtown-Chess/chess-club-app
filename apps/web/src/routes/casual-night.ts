@@ -4,7 +4,7 @@
 import { isolateName, type Tonight } from "../events/events";
 
 /** What a player is told before the night is paired, once they are checked in. */
-export const CASUAL_SOON = "Casual meetup: you'll get a board at the start. After your first game, play whoever's free.";
+export const CASUAL_SOON = "Social meetup: you'll get a board at the start. After your first game, play whoever's free.";
 
 /** Said under the board: there is nothing to report. */
 export const CASUAL_AFTER = "After this game, play whoever's free. There's nothing to report.";

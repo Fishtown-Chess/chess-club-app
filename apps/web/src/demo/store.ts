@@ -1,6 +1,7 @@
 // What the demo keeps (see demo.ts): one state for the whole tab, saved to the tab's storage on
 // every change, and the listeners told about it. The fake services all read and write this.
 import type { Session } from "../auth/auth";
+import type { CasualRoom } from "@fscc/rules";
 import type { HeardSource } from "../came-back/heard";
 import { canOrganize, isAdmin, type Role } from "../auth/roles";
 import type { ByeRequest, Night } from "../events/events";
@@ -50,6 +51,12 @@ export interface Saved {
    */
   notComing: string[];
   /** The rounds an organizer has paired tonight. Moving the night with the demo bar starts it afresh. */
+  /**
+   * A social meetup that keeps finding games: its room, from the start on. The games
+   * that are on are kept in `rounds` too, as its one round, which is what says the meetup has started:
+   * a room left over from an earlier start counts for nothing.
+   */
+  room: CasualRoom | null;
   rounds: DemoRound[];
   /** Requested byes asked for tonight, kept as the database keeps them: after their round is paired too. */
   byeRequests: ByeRequest[];
@@ -62,7 +69,7 @@ export interface Saved {
   /** Seasons an organizer has made in the demo. */
   madeSeasons: Season[];
   /** What an organizer changed about the demo's own night: its name, place, rounds and time control. */
-  nightEdits: Partial<Pick<Night, "name" | "location" | "address" | "rounds" | "timeControl" | "spaces" | "spacesGraceMinutes" | "format" | "autoRounds" | "accelerated" | "splitRating" | "nextRoundHeld" | "heldSections">>;
+  nightEdits: Partial<Pick<Night, "name" | "location" | "address" | "rounds" | "timeControl" | "spaces" | "spacesGraceMinutes" | "format" | "autoRounds" | "accelerated" | "splitRating" | "nextRoundHeld" | "heldSections" | "boards">>;
   /** What an organizer changed about the demo's own season. */
   seasonEdits: Partial<Pick<Season, "name" | "startsOn" | "endsOn" | "leagueId">>;
   /** What an organizer changed about the kids' league's season. */
@@ -102,6 +109,7 @@ const fresh = (): Saved => ({
   feedTokens: {},
   notComing: [],
   rounds: [],
+  room: null,
   byeRequests: [],
   closedResults: null,
   ladderNight: null,

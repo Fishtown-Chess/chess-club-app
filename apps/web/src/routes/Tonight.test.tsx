@@ -193,7 +193,7 @@ describe("the night itself", () => {
     expect(within(fold()).queryByRole("list", { hidden: true })).toBeNull();
     fold().open = true; // jsdom doesn't toggle a <details> on a click
     fireEvent(fold(), new Event("toggle"));
-    expect(within(fold()).getByRole("region", { name: "A casual meetup" })).toBeInTheDocument();
+    expect(within(fold()).getByRole("region", { name: "A social meetup" })).toBeInTheDocument();
     view.unmount();
     await show(null, BEFORE);
     expect(fold().open).toBe(false);

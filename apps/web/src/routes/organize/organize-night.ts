@@ -4,6 +4,7 @@ import type { NightSectionStatus } from "@fscc/rules";
 import {
   byeRefusedNote,
   ByeRefusedError,
+  findsGames,
   nightInSection,
   pairsBySection,
   resultNote,
@@ -37,6 +38,9 @@ export const STATUS_LINES: Record<OrganizerNight["status"], string> = {
   // After how many rounds it closed comes first: closedAfter().
   closed: "The final table and the season points are written. A result found wrong can still be corrected below.",
 };
+
+/** A closed casual night's line, in place of the two above: nothing was written when it closed. */
+export const CASUAL_CLOSED = "Closed. A social meetup has no results and no table: it keeps who played whom.";
 
 /** How far a closed night got, which may be short of what was planned: "Closed after 3 of 5 rounds." */
 export function closedAfter(played: number, planned: number | null): string {
@@ -273,6 +277,9 @@ export function phaseOf(night: OrganizerNight, details: Tonight, canClose: boole
   // is a round in play, and the last round is settled once every section has played it.
   const latest = latestRounds(details);
   if (latest.length === 0) return "before-round-1";
+  // A meetup that keeps finding games has no round to wait between: its games come
+  // and go all evening, and the page must not move, or stop taking taps, each time none is on.
+  if (findsGames(details.night)) return "round-in-play";
   const over = latest.every(({ round }) => roundIsOver(round) && round.boards.every((board) => !board.noShowClaim));
   if (!over) return "round-in-play";
   const reached = Math.min(...latest.map(({ round }) => round.number));

@@ -33,6 +33,8 @@ pnpm --filter rules rating-cases  # regenerate the shared rating cases
 | `swiss/settings.ts` | Rounds (default 5, max 9), time controls, and whether a night is accelerated. |
 | `swiss/sections.ts` | A night in two rating sections: the split, who is in which section, `pairSectionedRound()` pairing each as a Swiss of its own, and `sectionedNightResults()` tabling each. |
 | `casual.ts` | `pairCasualNight()`. |
+| `casual-room.ts` | A social meetup that keeps finding games: the room, `findMeAGame()` and the other moves, each answering a new room. The only copy of this rule: the meetup rooms' Worker (`apps/room`) and the demo both run it. |
+| `casual-taps.ts` | The taps as whoever holds the room answers them: `playerTap()`, `organizerTap()` and `takeBack()` for "Undo", with the code for a tap that is refused. |
 | `time-odds.ts` | `timeOddsFor()`: suggests time odds when two paired players are far apart. A suggestion only. |
 | `glicko2.ts` | The club rating: one game, idle weeks, starting points, a full replay. |
 | `season.ts` | Season scoring rules: 10 a win, 6 a draw, 2 a loss. |

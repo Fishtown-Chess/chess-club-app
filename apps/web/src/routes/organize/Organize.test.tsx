@@ -332,6 +332,7 @@ describe("the night form", () => {
       increment: 0,
       spaces: null,
       spacesGraceMinutes: 5,
+      boards: null,
     });
   });
 
@@ -376,7 +377,7 @@ describe("the night form", () => {
     await screen.findByLabelText("Name");
     type("Name", "Casual Thursday");
     fireEvent.click(screen.getByRole("checkbox", { name: "Accelerated pairings for a big room" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Casual" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Social" }));
     expect(screen.queryByRole("checkbox", { name: "Accelerated pairings for a big room" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     expect(await screen.findByText("/organize/nights/e9")).toBeInTheDocument();
@@ -939,13 +940,13 @@ describe("the night form's kind of night and its rounds", () => {
     type("Name", "Casual Thursday");
     expect(screen.getByLabelText("Rounds")).toBeInTheDocument();
     expect(screen.getByLabelText("Season")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Casual" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Social" }));
     expect(screen.queryByLabelText("Rounds")).toBeNull();
     expect(screen.queryByLabelText("Season")).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Start the next round by itself" })).toBeNull();
     expect(screen.queryByRole("note", { name: "No season" })).toBeNull();
     expect(
-      screen.getByText("Casual: one board each at the start, and a board for whoever checks in later. Then play whoever's free. No set time control: players pick their own speed."),
+      screen.getByText("Social: one board each at the start, and a board for whoever checks in later. Then play whoever's free. No set time control: players pick their own speed."),
     ).toBeInTheDocument();
     // No time control to set on a casual night.
     expect(screen.queryByLabelText("Minutes")).toBeNull();
@@ -953,6 +954,37 @@ describe("the night form's kind of night and its rounds", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     expect(await screen.findByText("/organize/nights/e9")).toBeInTheDocument();
     expect(organize.createNight).toHaveBeenCalledWith(expect.objectContaining({ name: "Casual Thursday", format: "casual", seasonId: null }));
+  });
+
+  it("asks a social meetup how many boards are in the room, and saves the count", async () => {
+    // A club that runs the meetup rooms: its store has the organizer's taps.
+    const organize = organizerStore({ roomTap: vi.fn(() => Promise.resolve(null)) });
+    show("/organize/nights/new", organize);
+    await screen.findByLabelText("Name");
+    type("Name", "Social Sunday");
+    // A Swiss night has no board count.
+    expect(screen.queryByLabelText("Boards in the room")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Social" }));
+    expect(field("Boards in the room")).toHaveValue("");
+    expect(field("Boards in the room")).toHaveAccessibleDescription(
+      "With a number, the app keeps finding games after the first one. Blank, everyone is paired once at the start.",
+    );
+    type("Boards in the room", "0");
+    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+    expect(screen.getByText("Boards are a whole number from 1 to 99, or blank to pair once at the start.")).toBeInTheDocument();
+    expect(field("Boards in the room")).toHaveAttribute("aria-invalid", "true");
+    expect(organize.createNight).not.toHaveBeenCalled();
+    type("Boards in the room", "25");
+    fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
+    expect(await screen.findByText("/organize/nights/e9")).toBeInTheDocument();
+    expect(organize.createNight).toHaveBeenCalledWith(expect.objectContaining({ format: "casual", boards: 25 }));
+  });
+
+  it("does not ask for a board count where the club runs no meetup rooms", async () => {
+    show("/organize/nights/new", organizerStore());
+    await screen.findByLabelText("Name");
+    fireEvent.click(screen.getByRole("radio", { name: "Social" }));
+    expect(screen.queryByLabelText("Boards in the room")).toBeNull();
   });
 
   it("saves a Swiss night set to start each round by hand", async () => {
@@ -974,13 +1006,13 @@ describe("the night form's kind of night and its rounds", () => {
     show("/organize/nights/e2/edit", organizerStore(), eventStore([winter, autumn], 1));
     await screen.findByLabelText("Name");
     expect(screen.getByRole("radio", { name: "Swiss" })).toBeDisabled();
-    expect(screen.getByRole("radio", { name: "Casual" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Social" })).toBeDisabled();
   });
 
   it("lets an unpaired night change its kind", async () => {
     show("/organize/nights/e3/edit", organizerStore());
     await screen.findByLabelText("Name");
     expect(screen.getByRole("radio", { name: "Swiss" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Casual" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Social" })).toBeEnabled();
   });
 });

@@ -21,6 +21,7 @@ const draft = (part: Partial<NightDraft> = {}): NightDraft => ({
   increment: "0",
   spaces: "",
   spacesGrace: "5",
+  boards: "",
   ...part,
 });
 

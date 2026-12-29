@@ -2,10 +2,13 @@
 // and who runs each; admins add them, a league's own organizers and the admins
 // change it and its list, and only an organizer or admin can be listed as running one
 // (69_leagues.sql, 77_a_leagues_organizers_run_it.sql). A league saved without a slug gets one from
-// its name, in the database.
+// its name, in the database. A league and its list are saved through the leagues function, in one
+// step: the browser's own write to either table is refused.
+import type { LeagueAnswer } from "@fscc/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
 import { SEASON_COLUMNS, toSeason } from "../events/season-row";
+import { writeThrough } from "../functions/write-through";
 import type { League, LeagueFields, LeagueOrganizer, LeagueStore, PlayerLeagues } from "./leagues";
 
 type Client = SupabaseClient<Database>;
@@ -37,22 +40,19 @@ async function organizersOf(client: Client, leagueId: string): Promise<LeagueOrg
   return people.sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
-/** Makes the league's list of who runs it these people, adding and taking off only what differs. */
-async function setOrganizers(client: Client, leagueId: string, wanted: readonly string[]) {
-  const rows = await client.from("league_organizers").select("user_id").eq("league_id", leagueId);
-  if (rows.error) throw rows.error;
-  const listed = new Set(rows.data.map((row) => row.user_id));
-  const off = [...listed].filter((id) => !wanted.includes(id));
-  const on = wanted.filter((id) => !listed.has(id));
-  if (off.length > 0) {
-    const removed = await client.from("league_organizers").delete().eq("league_id", leagueId).in("user_id", off);
-    if (removed.error) throw removed.error;
-  }
-  if (on.length > 0) {
-    const added = await client.from("league_organizers").insert(on.map((user_id) => ({ league_id: leagueId, user_id })));
-    if (added.error) throw added.error;
-  }
-}
+/** The leagues function, for a league and its list of organizers: one write, as the person, who the database then judges. */
+const saveLeague = (client: Client, body: Record<string, unknown>) => writeThrough<LeagueAnswer>(client, "leagues", { action: "league", ...body });
+
+/** A league's form as the leagues function reads it. */
+const leagueBody = (fields: LeagueFields) => ({
+  name: fields.name,
+  place: fields.place,
+  description: fields.description,
+  organizers: fields.organizers,
+});
+
+/** The database gave the caller no such league to change: said as the policies saying no, so the form asks about the role (O12). */
+const notChanged = () => Object.assign(new Error("The league was not changed."), { code: "42501" });
 
 export function supabaseLeagues(client: Client): LeagueStore {
   return {
@@ -115,27 +115,16 @@ export function supabaseLeagues(client: Client): LeagueStore {
     },
 
     async createLeague(fields: LeagueFields) {
-      const inserted = await client
-        .from("leagues")
-        .insert({ name: fields.name, place: fields.place, description: fields.description })
-        .select(LEAGUE_COLUMNS)
-        .single();
-      if (inserted.error) throw inserted.error;
-      await setOrganizers(client, inserted.data.id, fields.organizers);
-      return toLeague(inserted.data);
+      const answer = await saveLeague(client, leagueBody(fields));
+      // A league that was made is always answered; none would be a function and a migration that disagree.
+      if (!answer.league) throw new Error("The league was not made.");
+      return toLeague(answer.league);
     },
 
     async updateLeague(id, fields) {
-      const updated = await client
-        .from("leagues")
-        .update({ name: fields.name, place: fields.place, description: fields.description })
-        .eq("id", id)
-        .select("id");
-      if (updated.error) throw updated.error;
-      // An update the policies leave out changes no row and is no error: said as the policies saying
-      // no, so the form asks about the role, as the season form does.
-      if (updated.data.length !== 1) throw Object.assign(new Error("The league was not changed."), { code: "42501" });
-      await setOrganizers(client, id, fields.organizers);
+      // A change the policies leave out writes nothing, the list of organizers included.
+      const answer = await saveLeague(client, { leagueId: id, ...leagueBody(fields) });
+      if (!answer.changed) throw notChanged();
     },
   };
 }
