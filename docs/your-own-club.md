@@ -129,6 +129,16 @@ Then check it as a player would: sign out, ask for a sign-in email on a phone, a
 
 The optional pieces each have their steps in the runbook, in the order that locks nobody out: [the bot check](runbook.md#turn-on-the-bot-check-on-sign-in), [page views](runbook.md#turn-on-page-views), [calendar emails](runbook.md#send-calendar-emails-from-the-hosted-project) and [the board count at social meetups](runbook.md#turn-on-the-board-count-at-social-meetups). Google sign-in is an OAuth client whose id and secret go in the Supabase dashboard under Authentication > Providers.
 
+## HTTPS only
+
+The site tells every browser that opens it to come back over https and nothing else (`Strict-Transport-Security`), for one day after each visit. Nothing takes that back sooner: for that day the browser refuses plain http at that host name, on every port. So check these on your own domain before people use the site there:
+
+1. The domain shows as Active under the Pages project's Custom domains, and `https://<your site>/` opens with no certificate warning. If people reach the app at more than one name, `www.` and without it, check each: each sends the header for itself.
+2. Nothing else is served over plain http at the same host name, such as an older site on another port. Other names under your domain are not touched: the header covers the one host that sent it, and the site is on no preload list.
+3. You will not need plain http at that name again. If the name ever moves somewhere that cannot serve https, people who visited in the last day cannot open it until their day runs out.
+
+Then see it: `curl -sI https://<your site>/ | grep -i strict-transport-security` answers `max-age=86400`. The `pages.dev` addresses, yours, the previews' and the demo's, are not sent the header and need none: browsers already refuse plain http for every address ending in `.dev`.
+
 ## Search engines
 
 A deployed site can be found by search engines: its `robots.txt` lets them read it. The screens behind sign-in show a crawler only the sign-in form, so what can be listed is what anyone can read: the homepage, how a meetup works, who you are, the questions, the rules, the privacy notice and the terms.
