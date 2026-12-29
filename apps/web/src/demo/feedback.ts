@@ -68,7 +68,13 @@ export function demoFeedback(store: DemoStore, tonight: DemoTonight, storage: De
   function closedTonight(now: Date) {
     const night = tonight.demoNightNow(now);
     const results = store.state.closedResults;
-    return night && results ? { night: store.asSeen(night), players: results.map((result) => result.userId) } : null;
+    if (!night || !results) return null;
+    // A social meetup has no results: whoever was given a board there played it.
+    const players =
+      night.format === "casual"
+        ? [...new Set(store.state.rounds.flatMap((round) => round.boards.flatMap((board) => (board.black ? [board.white, board.black] : []))))]
+        : results.map((result) => result.userId);
+    return { night: store.asSeen(night), players };
   }
 
   /**

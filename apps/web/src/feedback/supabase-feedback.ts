@@ -44,27 +44,38 @@ export function supabaseFeedback(client: Client): FeedbackStore {
     async loadAnswers() {
       const nights = await client
         .from("events")
-        .select("id, name, starts_at")
+        .select("id, name, starts_at, format")
         .eq("status", "closed")
         .order("starts_at", { ascending: false })
         .limit(NIGHTS_READ);
       if (nights.error) throw nights.error;
       if (nights.data.length === 0) return [];
       const ids = nights.data.map((night) => night.id);
-      const [answers, results] = await Promise.all([
+      const social = nights.data.filter((night) => night.format === "casual").map((night) => night.id);
+      const [answers, results, boards] = await Promise.all([
         // The three columns an organizer may read. There is no fourth that says whose it is.
         client.from("night_feedback").select("event_id, choice, comment").in("event_id", ids),
         // Everyone who played a night has a row here: they are who was asked.
         client.from("event_results").select("event_id").in("event_id", ids),
+        // A social meetup has no results: whoever was given a board there was asked.
+        client.from("rounds").select("event_id, games(white_id, black_id)").in("event_id", social),
       ]);
       if (answers.error) throw answers.error;
       if (results.error) throw results.error;
+      if (boards.error) throw boards.error;
       const answersOf = new Map<string, Answer[]>();
       for (const { event_id, choice, comment } of answers.data) {
         answersOf.set(event_id, [...(answersOf.get(event_id) ?? []), { choice, comment }]);
       }
       const played = new Map<string, number>();
       for (const { event_id } of results.data) played.set(event_id, (played.get(event_id) ?? 0) + 1);
+      const atBoards = new Map<string, Set<string>>();
+      for (const { event_id, games } of boards.data) {
+        const players = atBoards.get(event_id) ?? new Set<string>();
+        for (const game of games) if (game.black_id) players.add(game.white_id).add(game.black_id);
+        atBoards.set(event_id, players);
+      }
+      for (const [event_id, players] of atBoards) played.set(event_id, players.size);
       return nights.data.map(
         (night): NightAnswers => ({
           night: { id: night.id, name: night.name, startsAt: night.starts_at },
