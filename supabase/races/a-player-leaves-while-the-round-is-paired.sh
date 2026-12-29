@@ -250,6 +250,7 @@ night 6 null
 N="$(night_id 6)"
 race askbye "begin;
 $(as_user "$ORGANIZER" 'the organizer')
+select set_config('fscc.through_the_functions', 'on', true) is not null as through_the_functions;
 select 1 from public.events where id = '$N' for update;
 select 'night held';
 select pg_sleep(2);

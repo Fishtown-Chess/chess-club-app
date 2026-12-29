@@ -1061,6 +1061,9 @@ isOneToOne: false
 "here_count":
 { Args: { "night": Omit<Database["public"]['Tables']["events"]['Row'], Database["public"]['Tables']["events"]['ComputedFields']> }; Returns: number
                            },
+"hold_next_round_as":
+{ Args: { "p_actor": string,"p_event": string,"p_held": boolean,"p_section": number }; Returns: Json
+                           },
 "hold_section_round":
 { Args: { "p_event": string,"p_held": boolean,"p_section": number }; Returns: boolean
                            },
@@ -1262,6 +1265,9 @@ isOneToOne: false
 "request_bye":
 { Args: { "p_event": string,"p_player"?: string,"p_round": number }; Returns: Json
                            },
+"request_bye_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string,"p_round": number }; Returns: Json
+                           },
 "restore_report":
 { Args: { "p_game": string,"p_result": Database["public"]['Enums']["game_result"] }; Returns: boolean
                            },
@@ -1373,6 +1379,9 @@ isOneToOne: false
 "swap_players":
 { Args: { "p_first": string,"p_first_game": string,"p_second": string,"p_second_game": string }; Returns: Json
                            },
+"swap_players_as":
+{ Args: { "p_actor": string,"p_first": string,"p_first_game": string,"p_second": string,"p_second_game": string }; Returns: Json
+                           },
 "take_down_club_note":
 { Args: { "p_note": string }; Returns: boolean
                            },
@@ -1410,6 +1419,9 @@ isOneToOne: false
                            },
 "withdraw_bye":
 { Args: { "p_event": string,"p_player"?: string,"p_round": number }; Returns: Json
+                           },
+"withdraw_bye_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string,"p_round": number }; Returns: Json
                            },
 "write_paired_round":
 { Args: { "p_actor": string,"p_boards": Json,"p_checked_in"?: Json,"p_event": string,"p_expected": Json,"p_number": number,"p_pairing"?: Database["public"]['Enums']["round_pairing"],"p_section"?: number }; Returns: Json

@@ -19,6 +19,7 @@ import {
   reportRound,
   room,
   serviceRole,
+  sqlStateOf,
   withCleanup,
 } from "./local.ts";
 
@@ -61,11 +62,29 @@ async function statusOf(organizer: Person, eventId: string): Promise<Status> {
   return body as Status;
 }
 
-/** request_bye() through the API, as the app calls it, with the caller's session. */
+/** The organizers this file made, by their client: a bye they give somebody else goes through round-taps. */
+const organizers = new WeakMap<Client, Person>();
+
+/** An organizer's bye for a player, or taking it back, through round-taps, answered in the shape of the database's own call. */
+async function tap(organizer: Person, action: "bye" | "bye-back", eventId: string, round: number, userId: string) {
+  const answer = await call("round-taps", { token: organizer.token, body: { action, eventId, userId, round } });
+  if (answer.status !== 200) return { data: null, error: { code: sqlStateOf(answer) } };
+  const { changed } = answer.body as { changed: boolean };
+  return { data: action === "bye" ? { created: changed } : { deleted: changed }, error: null };
+}
+
+/**
+ * A bye asked for as the app asks: a player's own through request_bye(), with their session, and an
+ * organizer's for somebody else through the round-taps function.
+ */
 async function ask(client: Client, eventId: string, round: number, player?: string) {
+  const organizer = organizers.get(client);
+  if (organizer && player) return await tap(organizer, "bye", eventId, round, player);
   return await client.rpc("request_bye", { p_event: eventId, p_round: round, ...(player ? { p_player: player } : {}) });
 }
 async function takeBack(client: Client, eventId: string, round: number, player?: string) {
+  const organizer = organizers.get(client);
+  if (organizer && player) return await tap(organizer, "bye-back", eventId, round, player);
   return await client.rpc("withdraw_bye", {
     p_event: eventId,
     p_round: round,
@@ -174,7 +193,9 @@ async function requestsFor(eventId: string, round: number): Promise<string[]> {
 async function organizerOf(made: Made): Promise<{ organizer: Person; client: Client }> {
   const organizer = await person(admin, "organizer", "Test Organizer");
   made.people.push(organizer);
-  return { organizer, client: await clientAs(organizer) };
+  const client = await clientAs(organizer);
+  organizers.set(client, organizer);
+  return { organizer, client };
 }
 
 Deno.test("who can ask for a bye and take it back, through the API", async () => {

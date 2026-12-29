@@ -113,6 +113,14 @@ export interface LeagueAnswer {
   league: { id: string; name: string; slug: string; place: string | null; description: string | null } | null;
 }
 
+/**
+ * What `round-taps` answers: `changed` is false when the bye was there already
+ * or was not there to take back, or the meetup was not open, or not the caller's, to hold.
+ */
+export interface RoundTapAnswer {
+  changed: boolean;
+}
+
 /** What `send-emails` answers: how one send went. `noKey` when there is no Resend key, and everything stays queued. */
 export interface SendEmailsAnswer {
   sent: number;

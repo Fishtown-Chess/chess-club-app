@@ -89,6 +89,7 @@ export {
   type PeopleAnswer,
   type SeasonAnswer,
   type ReportResultAnswer,
+  type RoundTapAnswer,
   type SaveNightAnswer,
   type SeatQuadsAnswer,
   type SendEmailsAnswer,

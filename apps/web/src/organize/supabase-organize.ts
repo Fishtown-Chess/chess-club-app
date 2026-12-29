@@ -14,7 +14,7 @@ import { NameTakenError } from "../profile/profile";
 import { NIGHT_COLUMNS, settingsObject, toNight, type NightRow } from "../events/night-row";
 import { PairedOnError, StaleError, type Member, type NightFields, type OrganizerNight, type OrganizerStore, type OrganizerTap, type SeasonFields } from "./organize";
 import { latestSettled, type SettledAuditRow } from "./settled";
-import type { CasualNightAnswer, SaveNightAnswer, SeasonAnswer, SettleResultAnswer } from "@fscc/rules";
+import type { CasualNightAnswer, RoundTapAnswer, SaveNightAnswer, SeasonAnswer, SettleResultAnswer } from "@fscc/rules";
 import { sendEmailsDue } from "../functions/emails-due";
 import { DatabaseRefusal, writeThrough } from "../functions/write-through";
 import { RoomRefusedError, type RoomClient } from "../events/room";
@@ -82,15 +82,6 @@ function swissSettings(kept: Record<string, Json | undefined>, fields: NightFiel
   };
 }
 
-/**
- * A guarded update: it names the state it expects, so no row changing means that state is gone
- * (another phone got there first), which the screen shows as a change rather than a failure.
- */
-function stillAsSeen(result: { data: unknown[] | null; error: Error | null }) {
-  if (result.error) throw result.error;
-  if (result.data?.length !== 1) throw new StaleError();
-}
-
 /** A write through a function that answers whether it changed anything: nothing changed means the state the screen saw is gone. */
 function stillAsSeenThrough(answer: { changed: boolean }) {
   if (!answer.changed) throw new StaleError();
@@ -98,6 +89,9 @@ function stillAsSeenThrough(answer: { changed: boolean }) {
 
 /** settle-result, as the organizer: it pairs the next round when the write finished one. */
 const settle = (client: Client, body: Record<string, unknown>) => writeThrough<SettleResultAnswer>(client, "settle-result", body);
+
+/** round-taps, as the organizer: a hold, or two players' boards swapped. */
+const roundTap = (client: Client, body: Record<string, unknown>) => writeThrough<RoundTapAnswer>(client, "round-taps", body);
 
 /** save-night, as the organizer: it sends the calendar emails the write queued. */
 const saveNight = (client: Client, body: Record<string, unknown>) => writeThrough<SaveNightAnswer>(client, "save-night", body);
@@ -268,18 +262,17 @@ export function supabaseOrganize(client: Client, rooms: RoomClient | null = null
       stillAsSeenThrough(await settle(client, { action: "restore", gameId, result }));
     },
 
-    // The swap is the database's (swap_players()), under a lock on the night. Its
+    // The swap is the database's (swap_players()), under a lock on the night, asked for the organizer
+    // by the round-taps function: the browser's own call is refused. Its
     // refusals that mean the boards moved on are said as a change: a player not where the screen saw
     // them (FSC01), a game started (FSC02), a later round (FSC03), a night or round it can't be done
     // to (FSC04). Anything else, such as a role taken away, is passed on.
     async swapPlayers(first, second) {
-      const { error } = await client.rpc("swap_players", {
-        p_first_game: first.gameId,
-        p_first: first.userId,
-        p_second_game: second.gameId,
-        p_second: second.userId,
-      });
-      if (error) throw ["FSC01", "FSC02", "FSC03", "FSC04"].includes(error.code) ? new StaleError() : error;
+      try {
+        await roundTap(client, { action: "swap", first: { gameId: first.gameId, userId: first.userId }, second: { gameId: second.gameId, userId: second.userId } });
+      } catch (error) {
+        throw error instanceof DatabaseRefusal && ["FSC01", "FSC02", "FSC03", "FSC04"].includes(error.code) ? new StaleError() : error;
+      }
     },
 
     // A casual night: its one round, and closing it, are the database's functions,
@@ -304,17 +297,12 @@ export function supabaseOrganize(client: Client, rooms: RoomClient | null = null
         }
       : {}),
 
-    // "Hold": the triggers clear or set the due time to match.
+    // "Hold": written for the organizer by the round-taps function, and the browser's own write
+    // is refused. The whole night's next round, or one section's on a night in sections; the
+    // triggers clear or set the due time to match. Nothing changed is a night that is no longer
+    // open, or no longer theirs to hold.
     async holdNextRound(eventId, held, section) {
-      // A section's own hold on a night in sections: hold_section_round() runs as the
-      // organizer, so the events policies decide, and answers false when it changed nothing.
-      if (section !== undefined) {
-        const { data, error } = await client.rpc("hold_section_round", { p_event: eventId, p_section: section, p_held: held });
-        if (error) throw error;
-        if (data !== true) throw new StaleError();
-        return;
-      }
-      stillAsSeen(await client.from("events").update({ next_round_held: held }).eq("id", eventId).eq("status", "open").select("id"));
+      stillAsSeenThrough(await roundTap(client, { action: "hold", eventId, held, ...(section === undefined ? {} : { section }) }));
     },
 
     // "It stands": settle_dispute() answers {settled}, false when another phone
