@@ -504,6 +504,11 @@ enabled = true
 verify_jwt = false
 entrypoint = "./functions/leagues/index.ts"
 
+[functions.account]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/account/index.ts"
+
 [analytics]
 enabled = true
 port = 54327
