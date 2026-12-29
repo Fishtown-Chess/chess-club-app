@@ -90,7 +90,7 @@ cp apps/web/src/club-defaults/theme/theme.json club/theme/theme.json
 
 | File | What it holds |
 | --- | --- |
-| `theme.json` | `name`: what a browser tab says until the app has loaded, and the label on the door sheet. `address`: your site's front door, which the door code holds, like `https://chess.example/`. `colors`: any colours of the palette you change, by the names in `design/design-system/tokens.json`, each with a `dark` (the app) and a `light` (print) value |
+| `theme.json` | `name`: what a browser tab says until the app has loaded, and the label on the door sheet. `address`: your site's front door, which the door code holds and the sitemap is written for, like `https://chess.example/`. `colors`: any colours of the palette you change, by the names in `design/design-system/tokens.json`, each with a `dark` (the app) and a `light` (print) value |
 | `public/favicon.svg` | Your mark: the header, the big screen and the door sheet show it. Draw it in a `viewBox` that starts at `0 0`, wider than tall (the core's is 200 by 140) |
 | `public/apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | The icons a phone shows once the app is on its home screen: 180, 192 and 512 pixels square |
 | `public/site.webmanifest` | The install name, and `theme_color` and `background_color`, which must be your `ground` colour's `dark` value (a test checks) |
@@ -128,6 +128,16 @@ Fix the file's one import to reach the app from there (`../../apps/web/src/demo/
 Then check it as a player would: sign out, ask for a sign-in email on a phone, and sign in with its code.
 
 The optional pieces each have their steps in the runbook, in the order that locks nobody out: [the bot check](runbook.md#turn-on-the-bot-check-on-sign-in), [page views](runbook.md#turn-on-page-views), [calendar emails](runbook.md#send-calendar-emails-from-the-hosted-project) and [the board count at social meetups](runbook.md#turn-on-the-board-count-at-social-meetups). Google sign-in is an OAuth client whose id and secret go in the Supabase dashboard under Authentication > Providers.
+
+## Search engines
+
+A deployed site can be found by search engines: its `robots.txt` lets them read it. The screens behind sign-in show a crawler only the sign-in form, so what can be listed is what anyone can read: the homepage, how a meetup works, who you are, the questions, the rules, the privacy notice and the terms.
+
+- **A sitemap** of those pages is written when the build knows your site's address, which is `address` in `club/theme/theme.json` ([Your club's own look](#your-clubs-own-look)). Without that file, or with `https://example.com/` still in it, there is no sitemap and `robots.txt` names none.
+- **To stay unlisted**, add the repository variable `UNLISTED` with the value `true` (Settings > Secrets and variables > Actions > Variables), and run the Deploy workflow, or merge anything. `robots.txt` then asks every search engine to stay out, and no sitemap is written. To be listed again, delete the variable and deploy.
+- **Previews and the demo are never listed.** Their `robots.txt` says to stay out whatever the variable says, and Cloudflare marks every preview deployment as not to be indexed.
+
+Check what your site says with `curl -s https://<your site>/robots.txt`. It is a request, which the well-known search engines honour: a page another site links to can still be shown by its address alone, without its words.
 
 ## What runs by itself
 
