@@ -1191,6 +1191,9 @@ isOneToOne: false
 "played_count":
 { Args: { "night": Omit<Database["public"]['Tables']["events"]['Row'], Database["public"]['Tables']["events"]['ComputedFields']> }; Returns: number
                            },
+"played_night":
+{ Args: { "p_event": string }; Returns: boolean
+                           },
 "played_tonight":
 { Args: { "p_event": string,"p_player": string }; Returns: boolean
                            },

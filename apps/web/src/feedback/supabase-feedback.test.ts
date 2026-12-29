@@ -98,8 +98,9 @@ describe("supabaseFeedback, for an organizer", () => {
       if (what === "events") {
         return {
           data: [
-            { id: "n2", name: "Swiss night 2", starts_at: "2026-11-22T00:00:00Z" },
-            { id: "n1", name: "Swiss night 1", starts_at: "2026-11-15T00:00:00Z" },
+            { id: "n3", name: "Social meetup", starts_at: "2026-11-29T00:00:00Z", format: "casual" },
+            { id: "n2", name: "Swiss night 2", starts_at: "2026-11-22T00:00:00Z", format: "swiss" },
+            { id: "n1", name: "Swiss night 1", starts_at: "2026-11-15T00:00:00Z", format: "swiss" },
           ],
           error: null,
         };
@@ -113,9 +114,19 @@ describe("supabaseFeedback, for an organizer", () => {
           error: null,
         };
       }
+      if (what === "rounds") {
+        // Ana had two games and Cy waits alone on a board: three players were given a game.
+        const games = [
+          { white_id: "ana", black_id: "bo" },
+          { white_id: "dee", black_id: "ana" },
+          { white_id: "cy", black_id: null },
+        ];
+        return { data: [{ event_id: "n3", games }], error: null };
+      }
       return { data: [{ event_id: "n1" }, { event_id: "n1" }, { event_id: "n1" }, { event_id: "n2" }], error: null };
     });
     await expect(supabaseFeedback(fake.client).loadAnswers()).resolves.toEqual([
+      { night: { id: "n3", name: "Social meetup", startsAt: "2026-11-29T00:00:00Z" }, played: 3, answers: [] },
       { night: { id: "n2", name: "Swiss night 2", startsAt: "2026-11-22T00:00:00Z" }, played: 1, answers: [] },
       {
         night: { id: "n1", name: "Swiss night 1", startsAt: "2026-11-15T00:00:00Z" },
@@ -127,7 +138,7 @@ describe("supabaseFeedback, for an organizer", () => {
       },
     ]);
     expect(fake.calls.find((call) => call.what === "events")?.steps).toEqual([
-      ["select", "id, name, starts_at"],
+      ["select", "id, name, starts_at, format"],
       ["eq", "status", "closed"],
       ["order", "starts_at", { ascending: false }],
       ["limit", 12],
@@ -135,7 +146,12 @@ describe("supabaseFeedback, for an organizer", () => {
     // The three columns an organizer may read. Asking for the row's id, or for every column, is refused.
     expect(fake.calls.find((call) => call.what === "night_feedback")?.steps).toEqual([
       ["select", "event_id, choice, comment"],
-      ["in", "event_id", ["n2", "n1"]],
+      ["in", "event_id", ["n3", "n2", "n1"]],
+    ]);
+    // A social meetup has no results, so its players are read from its boards, and only its.
+    expect(fake.calls.find((call) => call.what === "rounds")?.steps).toEqual([
+      ["select", "event_id, games(white_id, black_id)"],
+      ["in", "event_id", ["n3"]],
     ]);
   });
 

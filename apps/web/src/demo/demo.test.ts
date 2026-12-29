@@ -2116,7 +2116,7 @@ describe("the demo's casual night and its next round", () => {
   /** The demo night as its form would save it, with what a test changes. */
 
   it("makes the demo night casual, pairs everyone in once by club rating, and closes it with no table", async () => {
-    const { demo, organize, events } = demoOn();
+    const { demo, organize, events, feedback } = demoOn();
     demo.signInAs("organizer");
     await saveNight(organize!, { format: "casual" });
     const before = (await events!.loadTonight(NOW))!;
@@ -2148,6 +2148,8 @@ describe("the demo's casual night and its next round", () => {
     const closed = await organize!.loadNight(DEMO_NIGHT_ID);
     expect(closed?.status).toBe("closed");
     expect((await events!.loadTonight(NOW))?.final ?? []).toEqual([]);
+    // "How was the meetup?" goes to whoever had a board, since there are no results to go by.
+    expect((await feedback!.loadAnswers())[0]).toMatchObject({ night: { id: DEMO_NIGHT_ID }, played: seated.length });
   });
 
   it("pairs whoever checks in after the start with whoever has no board, as seat_late_arrivals() does", async () => {
