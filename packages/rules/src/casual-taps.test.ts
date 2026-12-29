@@ -189,3 +189,94 @@ describe("Undo", () => {
     expect(takeBack(marked, three, stopped, everyone, at(2))).toBeNull();
   });
 });
+
+// Each tap an organizer makes for a player or about a board, then "Undo": the room is as the tap
+// found it. How long an Undo is open is not asked here: whoever holds the room keeps the time of
+// each tap, and the rule is given only the rooms.
+describe("Undo of an organizer's taps", () => {
+  /** Everything a room holds but the counter it numbers games and waits from, which an Undo does not wind back. */
+  const held = (room: CasualRoom) => ({ ...room, made: null });
+  /** The tap made in this room, and the room after it. */
+  const tapped = (before: CasualRoom, tap: Parameters<typeof organizerTap>[1]) => roomOf(organizerTap(before, tap, at(2)));
+  /** "Undo" straight after the tap. */
+  const undone = (before: CasualRoom, after: CasualRoom) => takeBack(after, before, after, everyone, at(2));
+
+  // Game 1 is over: its two are in no game, and the fifth waits at its board.
+  const ended = roomOf(organizerTap(start, { kind: "end", game: 1 }, at(2)));
+  // The same two both looking again. Nobody is sent straight back to the one they just played, and
+  // the other board has a game on it: one waits at board 1 and the other is next in line.
+  const apart = [1, 2].reduce((room, n) => tapped(room, { kind: "find_for", player: id(n) }), tapped(ended, { kind: "drop", player: id(5) }));
+
+  it("takes a seating back: the game is gone and the one who waited waits there as before", () => {
+    expect([1, 2, 5].map((n) => where(ended, n))).toEqual(["idle", "idle", "waiting at 1"]);
+    const seated = tapped(ended, { kind: "seat", board: 1, player: id(1), with: id(5) });
+    expect(where(seated, 1)).toBe("board 1 against 5");
+    const back = undone(ended, seated)!;
+    expect(held(back)).toEqual(held(ended));
+    expect(whereIs(back, id(5), at(2))).toEqual({ kind: "waiting", board: 1, since: at(0) });
+    // The game never happened: it is nobody's last opponent, so the two can be sent to each other.
+    expect(where(findMeAGame(back, id(1), at(2)), 1)).toBe("board 1 against 5");
+  });
+
+  it("takes back a seating of two who were both waiting: each has the wait they had", () => {
+    expect([1, 2, 5].map((n) => where(apart, n))).toEqual(["waiting at 1", "waiting at null", "idle"]);
+    const seated = tapped(apart, { kind: "seat", board: 1, player: id(2), with: id(1) });
+    expect(where(seated, 2)).toBe("board 1 against 1");
+    expect(seated.waits).toEqual([]);
+    expect(held(undone(apart, seated)!)).toEqual(held(apart));
+  });
+
+  it("does not take a seating back once its game has ended", () => {
+    const seated = tapped(ended, { kind: "seat", board: 1, player: id(1), with: id(5) });
+    const over = roomOf(playerTap(seated, id(1), { kind: "find", ending: seated.games.at(-1)!.id }, at(4)));
+    expect(takeBack(over, ended, seated, everyone, at(4))).toBeNull();
+  });
+
+  it("takes a mark off a board again, which counts against no player", () => {
+    const three = startRoom(five.slice(0, 3), 6, at(0));
+    const marked = tapped(three, { kind: "mark", board: 6 });
+    expect(marked.inUse).toEqual([6]);
+    expect(marked.saidInUse).toEqual([]);
+    expect(undone(three, marked)).toEqual(three);
+    // Freed since: there is no mark to take off.
+    const freed = tapped(marked, { kind: "free", board: 6 });
+    expect(takeBack(freed, three, marked, everyone, at(2))).toBeNull();
+  });
+
+  it("takes back a game found for someone: the one they were sent to waits as before", () => {
+    const found = tapped(ended, { kind: "find_for", player: id(1) });
+    expect(where(found, 1)).toBe("board 1 against 5");
+    const back = undone(ended, found)!;
+    expect(held(back)).toEqual(held(ended));
+    expect(where(back, 1)).toBe("idle");
+  });
+
+  it("takes someone out of the line an organizer put them in, and not once they have been sent to a game", () => {
+    const alone = tapped(ended, { kind: "drop", player: id(5) });
+    const looking = tapped(alone, { kind: "find_for", player: id(1) });
+    expect(where(looking, 1)).toBe("waiting at 1");
+    expect(held(undone(alone, looking)!)).toEqual(held(alone));
+    // The fifth asks for a game and is sent to them: the wait the tap made is over.
+    const sent = findMeAGame(looking, id(5), at(2));
+    expect(where(sent, 1)).toBe("board 1 against 5");
+    expect(takeBack(sent, alone, looking, everyone, at(2))).toBeNull();
+  });
+
+  it("puts someone back in line whom an organizer took out, with the wait they had", () => {
+    const dropped = tapped(start, { kind: "drop", player: id(5) });
+    expect(dropped.waits).toEqual([]);
+    expect(undone(start, dropped)).toEqual(start);
+  });
+
+  it("gives a board back to the one taken out of the line, from the next in line who was given it", () => {
+    const dropped = tapped(apart, { kind: "drop", player: id(1) });
+    expect([1, 2].map((n) => where(dropped, n))).toEqual(["idle", "waiting at 1"]);
+    expect(undone(apart, dropped)).toEqual(apart);
+  });
+
+  it("does not put someone back in line who is looking again, or who has left", () => {
+    const dropped = tapped(start, { kind: "drop", player: id(5) });
+    expect(takeBack(findMeAGame(dropped, id(5), at(3)), start, dropped, everyone, at(3))).toBeNull();
+    expect(takeBack(dropped, start, dropped, (player) => player !== id(5), at(2))).toBeNull();
+  });
+});
