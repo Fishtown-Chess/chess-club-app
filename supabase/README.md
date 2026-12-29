@@ -47,15 +47,15 @@ These are the ones that have bitten. Tests enforce the first three.
 - **Change many final games in one statement.** Ratings replay once per statement that touches a final game, from the first game it could have moved. One statement per game is one replay per game.
 - **The rating formula lives in two places**, SQL and `packages/rules/src/glicko2.ts`, tested against the same 144 cases. Change both in one PR, end the migration with `recompute_ratings()`, and regenerate the cases with `pnpm --filter rules rating-cases`.
 - **Some columns can't be read through the API at all** (`profiles.external_rating`, `terms_version`, the exact rating doubles), so `select=*` on `profiles`, `ratings` or `rating_history` is refused (`42501`). Name the columns you need, or use the function that exposes them (`outside_rating()`, `my_terms_agreement()`, `exact_rating()`).
-- **Error codes.** Our own refusals use `FS` codes, grouped by letter: `FSC` the night or round changed or isn't in a state for this, `FSB` bans, `FSP` spaces, `FSN` nights and seasons, `FSR` results, `FST` terms, `FSK` casual nights. The ones the edge functions react to are named in `functions/_shared/retry.ts`. Grep the migrations for a code to find what raises it.
+- **Error codes.** Our own refusals use `FS` codes, grouped by letter: `FSC` the night or round changed or isn't in a state for this, `FSB` bans, `FSP` spaces, `FSN` nights and seasons, `FSR` results, `FST` terms, `FSK` casual nights, `FSA` a player's own account. The ones the edge functions react to are named in `functions/_shared/retry.ts`. Grep the migrations for a code to find what raises it.
 
 ## Tables
 
-Thirty-six, all in `public`. Column details are in the migrations' `comment on` lines and the diagram.
+Thirty-seven, all in `public`. Column details are in the migrations' `comment on` lines and the diagram.
 
 | Group | Tables |
 | --- | --- |
-| People | `profiles` (one per auth user; no email), `roles`, `player_bans`, `player_concerns`, `how_they_heard`, `calendar_tokens`, `first_checkins` (when an account first checked in; no API role reads it) |
+| People | `profiles` (one per auth user; no email), `roles`, `player_bans`, `player_concerns`, `how_they_heard`, `calendar_tokens`, `first_checkins` (when an account first checked in; no API role reads it), `account_removals` (accounts whose player asked for them to be deleted, for the 30 days before they go) |
 | Nights | `leagues`, `league_organizers`, `seasons`, `season_signups`, `events` (`format` is `swiss`, `casual` or `ladder`), `event_signups`, `event_checkins`, `event_declines`, `bye_requests`, `event_sections`, `event_section_members` |
 | Play | `rounds`, `games`, `result_submissions`, `result_confirmations` (no longer written), `result_flags` (disputes), `no_show_claims` |
 | Derived | `ratings`, `rating_history`, `event_results`, `season_standings`, `ladder_positions` (the Ladder's) |
@@ -72,7 +72,7 @@ Two layers. Table grants are the ceiling: `anon` has nothing, `authenticated` ha
 
 "Staff" is organizers and admins; an admin can do everything an organizer can. What the Organizer column says an organizer writes in a season or a night, and everything in one (sign-ups, check-ins, byes, rounds, games, claims and the edge functions' writes), is only for the leagues they are listed for in `league_organizers`; an admin's is every league's (`runs_league()`, `runs_night()`). Reads are every league's.
 
-**Who reads members' data**. Where the Player column says a player reads a table about people (profiles, ratings and their history, sign-ups, check-ins, byes, games, results, tables, the ladder, season sign-ups, a league's organizers), that is their own rows always, and everyone else's only when `sees_members()` says so: not while a ban is in force, and otherwise an organizer or admin, or an account that has checked in to a night at least once (`first_checkins`). The first check-in is asked for only while `club_settings.first_checkin_gate` is on: it is off in production until an admin turns it on (runbook), and on in the seed. A new account and a banned one still read nights, seasons, leagues, sections and rounds, and a night's numbers through `night_counts()` and `night_spaces()`.
+**Who reads members' data**. Where the Player column says a player reads a table about people (profiles, ratings and their history, sign-ups, check-ins, byes, games, results, tables, the ladder, season sign-ups, a league's organizers), that is their own rows always, and everyone else's only when `sees_members()` says so: not while a ban is in force or their account is marked for removal, and otherwise an organizer or admin, or an account that has checked in to a night at least once (`first_checkins`). The first check-in is asked for only while `club_settings.first_checkin_gate` is on: it is off in production until an admin turns it on (runbook), and on in the seed. A new account, a banned one and one marked for removal still read nights, seasons, leagues, sections and rounds, and a night's numbers through `night_counts()` and `night_spaces()`.
 
 | Table | Player | Organizer | Admin | Audited |
 | --- | --- | --- | --- | --- |
@@ -100,6 +100,7 @@ Two layers. Table grants are the ceiling: `anon` has nothing, `authenticated` ha
 | `club_note_dismissals`, `night_feedback_done`, `how_they_heard` | own rows | own; read all `how_they_heard` | as organizer | no |
 | `player_bans` | own through `my_ban()` | which people are banned, through `banned_among()` | read; set and lift through `people` only | admins only |
 | `player_concerns` | nothing | insert (through `people` only) | read; insert through `people` only | admins only |
+| `account_removals` | read own; ask and keep through `account` only, never for anyone else. While marked: no new sign-up, season sign-up or check-in, by anyone (`FSA03`) | nothing | read all; a ban or making them an organizer cancels the removal; `remove_player()` by hand still works | the removal itself |
 
 The audit trigger writes a row only when the actor is staff; a player's own writes aren't audited, and service-role writes are audited by the SQL function that makes them, naming `p_actor`.
 
@@ -126,12 +127,13 @@ Anything that decides who plays whom or what the table is runs on the server, as
 | `casual-night` | An organizer who runs the night pairs a casual night's one round, or closes it, written as them. The browser's own call to `pair_casual_night()` or `close_casual_night()` is refused. |
 | `people` | A role, a ban, lifting one and a concern, written as the admin or organizer who asks; a ban then sends the "You're in" emails it queued. The browser's own write to `roles`, `player_bans` or `player_concerns` is refused. |
 | `leagues` | A season made or changed, and a league made or changed with its list of organizers in one write, each written as the organizer or admin who asks. The browser's own write to `seasons`, `leagues` or `league_organizers` is refused. |
+| `account` | Any signed-in member, for their own account only: "Delete my account" marks it for removal in 30 days, takes back their sign-ups to come, sends the emails that queued and ends every session; "Keep my account" takes the mark off. The daily job in the database, `remove_accounts_due()`, does the removing. |
 | `emails-due` | Any signed-in member: sends the calendar emails that are due, in the background, and answers `{}`. The web app calls it after a write of the browser's own that can move a waitlist (a sign-up taken back, leaving a season, "Move up"), so the "You're in" email it queued goes at once. |
 | `send-emails` | An organizer's "Send now": sends every calendar email that is due through Resend, twenty at a time until none is left, as `save-night` and `sign-up` do after their writes. Sends nothing, and leaves them queued, without the `RESEND_API_KEY` secret. |
 
 Shared code is in `functions/_shared/`: `http.ts` (request handling), `auth.ts` (`requireStaff()`, `requireSignedIn()`, `scheduleActor()`), `writes.ts` (a write as the person, and pairing the round it finished), `emails.ts` (sending after a write), `night-state.ts` (one read of a night for every function), `ladder.ts` (a Ladder night's quads and the season's ladder), `retry.ts` (retry when the night moved underneath), `swiss.ts`, `results.ts`, `night.ts`, `calendar.ts` (a night for the calendar functions, and their public addresses).
 
-`report-result`, `sign-up` and `emails-due` are for any signed-in member (`requireSignedIn()`); the database's policies decide what they may write. The calendar functions answer the public, so they skip `requireStaff()`: the secret token in the address is the check, and they answer plain text, `text/calendar` or a small HTML page rather than JSON. The `.ics` and the email words are built by `packages/rules` (`calendar.ts`, `calendar-email.ts`), the same code as the web's "Add to calendar". The functions that send and the feed read `SUPABASE_URL` for the links they write, and optionally `APP_URL` (the web app, default the club's `site_url` in `club_settings`) and `PUBLIC_FUNCTIONS_URL` (the functions' outside address, for a local stack whose `SUPABASE_URL` is internal).
+`report-result`, `sign-up`, `emails-due` and `account` are for any signed-in member (`requireSignedIn()`); the database's policies decide what they may write. The calendar functions answer the public, so they skip `requireStaff()`: the secret token in the address is the check, and they answer plain text, `text/calendar` or a small HTML page rather than JSON. The `.ics` and the email words are built by `packages/rules` (`calendar.ts`, `calendar-email.ts`), the same code as the web's "Add to calendar". The functions that send and the feed read `SUPABASE_URL` for the links they write, and optionally `APP_URL` (the web app, default the club's `site_url` in `club_settings`) and `PUBLIC_FUNCTIONS_URL` (the functions' outside address, for a local stack whose `SUPABASE_URL` is internal).
 
 ```bash
 supabase start      # serves every function at /functions/v1/<name>

@@ -296,6 +296,16 @@ erDiagram
         timestamptz raised_at
     }
 
+    account_removals {
+        uuid user_id PK,FK "the player who asked for their own account to be deleted"
+        timestamptz asked_at
+        timestamptz remove_after "30 days after asking; the daily job removes it from then"
+        integer tries "times the job was refused"
+        timestamptz last_tried_at
+        text last_refusal "the SQLSTATE, such as FSC05"
+        text last_refusal_message
+    }
+
     %% ---------- Audit ----------
     audit_log {
         bigint id PK
@@ -347,6 +357,7 @@ erDiagram
     profiles ||--o| how_they_heard : "heard about the club"
     profiles ||--o{ player_bans : "banned"
     profiles ||--o{ player_concerns : "flagged"
+    profiles ||--o| account_removals : "asked to leave"
 
     events ||--o{ rounds : "has"
     rounds ||--o{ games : "has"

@@ -529,9 +529,9 @@ select is(tests.place_of('38000000-0000-4000-8000-00000000e010', '38000000-0000-
 select ok(
   (select array_agg(t.tgname::text order by t.tgname) from pg_trigger t
     where t.tgrelid = 'public.event_signups'::regclass and not t.tgisinternal and t.tgtype & 2 = 2 and t.tgtype & 4 = 4)
-  = array['event_signups_a_write_through_the_functions', 'event_signups_banned_are_refused', 'event_signups_bide_their_turn', 'event_signups_not_for_former_players', 'event_signups_time_is_the_databases',
+  = array['event_signups_a_write_through_the_functions', 'event_signups_banned_are_refused', 'event_signups_bide_their_turn', 'event_signups_not_for_former_players', 'event_signups_not_while_leaving', 'event_signups_time_is_the_databases',
           'event_signups_waitlist_takes_a_place'],
-  'a sign-up is refused unless it comes through the functions, then for a ban or a former player, then given the database''s time, then a place and the moment it was served'
+  'a sign-up is refused unless it comes through the functions, then for a ban, a former player or an account on its way out, then given the database''s time, then a place and the moment it was served'
 );
 select tests.night('38000000-0000-4000-8000-00000000e011', 1);
 select pg_sleep(0.05);
