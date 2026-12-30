@@ -82,6 +82,7 @@ describe("what we keep about you", () => {
     expect(emails).toHaveTextContent(
       "a confirmation when you sign up for a meetup, one email when you sign up for a whole season, a short note when a meetup you signed up for moves or is cancelled, and one when a space opens up for you on a meetup you were waiting for",
     );
+    expect(emails).toHaveTextContent("We may also send a reminder before a meetup you have a space on. Nothing else, and never anything to sell you.");
     expect(emails).toHaveTextContent("Resend sends them for us.");
     expect(emails).toHaveTextContent("turn off “Send me calendar emails” on your profile, or use “Stop calendar emails” at the foot of any of them");
     expect(screen.getByRole("link", { name: "Resend" }).parentElement).toHaveTextContent("sends the sign-in email, and the emails about meetups you sign up for.");

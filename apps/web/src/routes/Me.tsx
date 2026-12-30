@@ -515,7 +515,7 @@ export function Me({ profiles, calendar = null, account = null, now = realNow }:
               Send me calendar emails
             </label>
             <p className="small muted" id="me-emails-hint">
-              When you sign up, when a space opens up for you, and when a meetup of yours moves or is cancelled. Sign-in emails come either way.
+              When you sign up, when a space opens up for you, when a meetup of yours moves or is cancelled, and a reminder before a meetup if the club sends one. Sign-in emails come either way.
             </p>
           </>
         )}

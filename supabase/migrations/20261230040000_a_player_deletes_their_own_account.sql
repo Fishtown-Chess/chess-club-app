@@ -20,7 +20,7 @@
 --    refuses stays whole, with the refusal written on its row for the admins, and is tried again
 --    the next day.
 --
--- Nothing is granted to anon. pgTAP 94.
+-- Nothing is granted to anon. pgTAP 95.
 
 -- 1. The table -------------------------------------------------------------------------------------------------
 

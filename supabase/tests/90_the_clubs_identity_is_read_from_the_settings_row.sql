@@ -24,8 +24,9 @@ select tests.create_user(tests.id('a1'), 'Mo Ninety', 'admin');
 -- The row ----------------------------------------------------------------------------------------------------
 
 select columns_are('public', 'club_settings',
-  array['only_row', 'first_checkin_gate', 'name', 'contact_email', 'time_zone', 'time_zone_name', 'site_url', 'sender_email'],
-  'the settings row holds the switch and who the club is');
+  array['only_row', 'first_checkin_gate', 'name', 'contact_email', 'time_zone', 'time_zone_name', 'site_url', 'sender_email',
+        'reminder_hours', 'functions_url'],
+  'the settings row holds the switches and who the club is');
 select is(
   (select string_agg(column_name || '=' || column_default, '; ' order by ordinal_position)
      from information_schema.columns

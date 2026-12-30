@@ -4,7 +4,7 @@ import { agreeToTheRulesAndTerms, expectNowhereToGo, expectSignedIn, goToProfile
 // "Delete my account", against the local stack: a new player asks from the foot of their profile,
 // is signed out on the goodbye page, signs in again to one page with the date, and keeps the account.
 // The account is this test's own, so it needs no reset database. The removal itself, 30 days on, is
-// the database's (pgTAP 94). Needs `supabase start` and the build made with its settings, like sign-in.e2e.ts.
+// the database's (pgTAP 95). Needs `supabase start` and the build made with its settings, like sign-in.e2e.ts.
 test.skip(!process.env.VITE_SUPABASE_URL, "No Supabase settings: run `supabase start` and fill in apps/web/.env.local");
 
 test.use({ ...devices["Pixel 7"] });

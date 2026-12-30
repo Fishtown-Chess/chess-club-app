@@ -20,7 +20,7 @@ function show(state: unknown, status: "signed-in" | "signed-out" = "signed-out")
       <MemoryRouter initialEntries={[{ pathname: GOODBYE_PATH, state }]}>
         <Routes>
           <Route path={GOODBYE_PATH} element={<Goodbye now={() => NOW} />} />
-          <Route path="/" element={<p>The front door</p>} />
+          <Route path="/sign-in" element={<p>The sign-in screen</p>} />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -76,9 +76,9 @@ describe("the last screen of Delete my account", () => {
     expect(show({ removeAfter: "2027-01-29T15:00:00Z" }).signOut).not.toHaveBeenCalled();
   });
 
-  it.each([null, {}, { removeAfter: 5 }])("goes to the front door, and signs nobody out, when it was not handed a date (%j)", (state) => {
+  it.each([null, {}, { removeAfter: 5 }])("goes to sign in, and signs nobody out, when it was not handed a date (%j)", (state) => {
     const auth = show(state, "signed-in");
-    expect(screen.getByText("The front door")).toBeInTheDocument();
+    expect(screen.getByText("The sign-in screen")).toBeInTheDocument();
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 });

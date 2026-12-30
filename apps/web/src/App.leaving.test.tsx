@@ -118,7 +118,7 @@ describe("Delete my account, from the profile", () => {
     expect(screen.getByRole("link", { name: "Sign in / Sign up" })).toBeInTheDocument();
   });
 
-  it("sends someone who opens the goodbye page by its address to the front door", async () => {
+  it("sends someone signed in who opens the goodbye page by its address back into the app", async () => {
     await renderAt("/goodbye", changing(member).source, account());
     expect(screen.getByTestId("path").textContent).toBe("/");
   });

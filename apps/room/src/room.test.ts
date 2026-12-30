@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FORGET_AFTER_MS, MeetupRoom, Refused, type Database, type GameRow, type MeetupState, type Storage, type Viewer } from "./room.ts";
+import { FORGET_AFTER_MS, MeetupRoom, Refused, type Database, type GameRow, type MeetupState, type Storage, type Tap, type Viewer } from "./room.ts";
 
 // A made-up meetup held in memory: the database's side of it, a storage made of a Map, and a clock
 // the test moves. Five people check in a minute apart at two boards, and the database pairs the
@@ -31,12 +31,18 @@ function meetup() {
     writes: [] as GameRow[][],
     /** What the next write does instead of landing. */
     fail: null as Error | null,
+    /** What else happens just after the room's next read of the meetup: the room has read the database without it. */
+    meanwhile: null as (() => void) | null,
     reads: 0,
   };
   const db: Database = {
     state() {
       world.reads += 1;
-      return Promise.resolve(structuredClone(world.state));
+      const read = structuredClone(world.state);
+      const meanwhile = world.meanwhile;
+      world.meanwhile = null;
+      meanwhile?.();
+      return Promise.resolve(read);
     },
     write(_event, rows) {
       if (world.fail) {
@@ -98,6 +104,19 @@ const liveGames = (world: { state: MeetupState }) =>
     .filter((game) => game.endedAt === null)
     .map((game) => `${game.board}: ${game.white.slice(-1)} v ${game.black.slice(-1)}`)
     .sort();
+/**
+ * Everyone the database has in a game that is on or the room has in line, once for each place they
+ * are in, and every board one of those holds. Someone in two places, or a board with two things on
+ * it, is in the list twice.
+ */
+const placed = (world: { state: MeetupState }, room: MeetupRoom) => {
+  const on = world.state.games.filter((game) => game.endedAt === null);
+  const line = room.view(organizer)!.looking;
+  return {
+    people: [...on.flatMap((game) => [game.white, game.black]), ...line.map((wait) => wait.userId)].sort(),
+    boards: [...on.map((game) => game.board), ...line.flatMap((wait) => wait.board ?? [])].sort(),
+  };
+};
 
 describe("a meetup's room", () => {
   it("starts from the database's games, with everyone who has none in line", async () => {
@@ -200,6 +219,57 @@ describe("keeping in step with the database", () => {
     expect(room.view(organizer)!.looking.map((wait) => wait.userId)).toEqual([id(5), id(6)]);
     await room.tap(organizer, { kind: "end", gameId: "g-1" });
     expect(liveGames(world)).toEqual(["1: 5 v 6", "2: 4 v 3"]);
+  });
+
+  it("a check-in and a tap at once, the check-in in the database first: the late arrival is ahead of the one who tapped", async () => {
+    // Told of the check-in before the tap or after it, the room reads the same meetup: a tap looks for itself.
+    for (const toldFirst of [true, false]) {
+      const { world, room } = meetup();
+      await room.look(player(1));
+      world.state.here.push({ id: id(6), checkedInAt: new Date(world.now).toISOString() });
+      const told = () => room.sync(newcomer(6));
+      const tapped = () => room.tap(player(1), { kind: "find", endingGameId: "g-1" });
+      await Promise.all(toldFirst ? [told(), tapped()] : [tapped(), told()]);
+      // The board the tap freed goes to the two who were in line before it, and the one who tapped is next.
+      expect(liveGames(world)).toEqual(["1: 5 v 6", "2: 4 v 3"]);
+      expect(room.view(organizer)!.looking).toMatchObject([{ userId: id(1), board: null }]);
+      // Nobody is in two places, no board holds two things, and the one whose game ended is in neither.
+      expect(placed(world, room)).toEqual({ people: [1, 3, 4, 5, 6].map(id), boards: [1, 2] });
+    }
+  });
+
+  it("a check-in and a tap at once, the tap reading the meetup first: the one who tapped is ahead of the late arrival", async () => {
+    const { world, room } = meetup();
+    await room.look(player(1));
+    // The tap has just read the meetup, without the late arrival, when they check in and the room is told.
+    const told: Promise<void>[] = [];
+    world.meanwhile = () => {
+      world.state.here.push({ id: id(6), checkedInAt: new Date(world.now).toISOString() });
+      told.push(room.sync(newcomer(6)));
+    };
+    await room.tap(player(1), { kind: "find", endingGameId: "g-1" });
+    expect(told).toHaveLength(1);
+    await Promise.all(told);
+    // The one who tapped was sent to the one in line, as if nobody had arrived, and the late arrival is next.
+    expect(liveGames(world)).toEqual(["1: 5 v 1", "2: 4 v 3"]);
+    expect(room.view(organizer)!.looking).toMatchObject([{ userId: id(6), board: null }]);
+    expect(placed(world, room)).toEqual({ people: [1, 3, 4, 5, 6].map(id), boards: [1, 2] });
+    // The next board to free up is theirs.
+    await room.tap(organizer, { kind: "end", gameId: "g-2" });
+    expect(room.view(organizer)!.looking).toMatchObject([{ userId: id(6), board: 2 }]);
+  });
+
+  it("a late arrival whose check-in, first look and first tap arrive together is in line once", async () => {
+    const { world, room } = meetup();
+    await room.look(player(1));
+    world.state.here.push({ id: id(6), checkedInAt: new Date(world.now).toISOString() });
+    const [, tap, view] = await Promise.all([room.sync(newcomer(6)), room.tap(newcomer(6), { kind: "find", endingGameId: null }), room.look(newcomer(6))]);
+    // Checking in was their tap: asking again changed nothing, so there is nothing to take back.
+    expect(tap).toBeNull();
+    expect(view!.looking).toMatchObject([{ userId: id(6), board: null }]);
+    expect(room.view(organizer)!.looking.map((wait) => wait.userId)).toEqual([id(5), id(6)]);
+    expect(placed(world, room)).toEqual({ people: [1, 2, 3, 4, 5, 6].map(id), boards: [1, 2] });
+    expect(world.writes).toEqual([]);
   });
 
   it("does not ask the database for every look from someone it does not know", async () => {
@@ -306,6 +376,36 @@ describe("Undo", () => {
     const writes = world.writes.length;
     await room.undo(player(1), tap);
     expect(world.writes).toHaveLength(writes);
+  });
+
+  it("takes back each of an organizer's taps: the line, the marks and the database's games are as the tap found them", async () => {
+    const { world, room } = meetup();
+    await room.look(organizer);
+    const seen = () => {
+      const { looking, inUse, heldBy } = room.view(organizer)!;
+      return structuredClone({ looking, inUse, heldBy, games: [...world.state.games].sort((a, b) => a.id.localeCompare(b.id)) });
+    };
+    /** The tap changes what an organizer sees or what the database has, and Undo puts all of it back. */
+    const takenBack = async (tap: Tap) => {
+      const before = seen();
+      const made = await room.tap(organizer, tap);
+      expect(seen()).not.toEqual(before);
+      await room.undo(organizer, made!);
+      expect(seen()).toEqual(before);
+    };
+    await takenBack({ kind: "drop", playerId: id(5) });
+    await takenBack({ kind: "end", gameId: "g-1" });
+    // The first game is over: its two are in no game, and the fifth waits at its board.
+    await room.tap(organizer, { kind: "end", gameId: "g-1" });
+    expect(room.view(organizer)!.looking).toMatchObject([{ userId: id(5), board: 1 }]);
+    await takenBack({ kind: "seat", board: 1, playerId: id(1), withId: id(5) });
+    await takenBack({ kind: "find_for", playerId: id(2) });
+    // A third board, which nobody is waiting for.
+    world.state.boards = 3;
+    await room.sync(organizer);
+    await takenBack({ kind: "mark", board: 3 });
+    await room.tap(organizer, { kind: "mark", board: 3 });
+    await takenBack({ kind: "free", board: 3 });
   });
 
   it("is refused for someone else's tap, a late one, an unknown one, and once the room has moved on", async () => {

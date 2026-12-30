@@ -15,7 +15,8 @@ export const WHAT_GOES = "/privacy#privacy-leave";
  * It says when the account goes, how to keep it until then, and that signing in again afterwards
  * makes a new, empty account, since nothing ties the old one to the same email or Google account.
  * The date comes from the profile, with the navigation; opened any other way, there is nothing to
- * say, and the page goes to the front door.
+ * say, and the page goes to sign in, as every page that is not for a visitor does (and from there
+ * to the front door, for someone signed in).
  *
  * Copy follows design/design-system/README.md: say where things stand, plainly, then what they can do.
  */
@@ -32,7 +33,7 @@ export function Goodbye({ now = realNow }: { now?: () => Date }) {
     settled.current = true;
     if (status === "signed-in") void signOut();
   }, [removeAfter, status, signOut]);
-  if (removeAfter === null) return <Navigate to="/" replace />;
+  if (removeAfter === null) return <Navigate to="/sign-in" replace />;
   return (
     <section className="panel leaving">
       <h1>{leavingHeading(removeAfter, now())}</h1>

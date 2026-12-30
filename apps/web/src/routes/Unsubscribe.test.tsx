@@ -35,7 +35,7 @@ describe("the calendar emails' unsubscribe page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Stop calendar emails" })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "We'll stop emailing you when you sign up for a meetup or the season, when a space opens up for you, and when a meetup you signed up for moves or is cancelled. Sign-in emails still come when you ask for one.",
+        "We'll stop emailing you when you sign up for a meetup or the season, when a space opens up for you, when a meetup you signed up for moves or is cancelled, and to remind you of a meetup. Sign-in emails still come when you ask for one.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Changed your mind? Close this page and nothing changes.")).toBeInTheDocument();

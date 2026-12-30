@@ -2,7 +2,7 @@
 // a player asks for their own account and nobody else's, typing their name; an organizer and an
 // admin are refused; asking takes back a sign-up, ends every session and deletes nothing yet; a
 // marked account cannot sign up, and its own write to the table is refused; signing in again, the
-// player keeps the account. pgTAP 94 has each write in the database, and the daily job.
+// player keeps the account. pgTAP 95 has each write in the database, and the daily job.
 // Needs `supabase start`.
 import { assert, assertEquals } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";

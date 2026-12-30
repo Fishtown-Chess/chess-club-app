@@ -211,6 +211,7 @@ export {
   movedEmail,
   movedInEmail,
   nightWhen,
+  reminderEmail,
   seasonEmail,
   signupEmail,
   type CalendarEmail,

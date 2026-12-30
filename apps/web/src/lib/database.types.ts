@@ -139,14 +139,14 @@ isOneToOne: false
                   ]
                 },"club_settings": {
                   Row: {
-                    "contact_email": string,"first_checkin_gate": boolean,"name": string,"only_row": boolean,"sender_email": string,"site_url": string,"time_zone": string,"time_zone_name": string
+                    "contact_email": string,"first_checkin_gate": boolean,"functions_url": string | null,"name": string,"only_row": boolean,"reminder_hours": number | null,"sender_email": string,"site_url": string,"time_zone": string,"time_zone_name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_email"?: string,"first_checkin_gate"?: boolean,"name"?: string,"only_row"?: boolean,"sender_email"?: string,"site_url"?: string,"time_zone"?: string,"time_zone_name"?: string
+                    "contact_email"?: string,"first_checkin_gate"?: boolean,"functions_url"?: string | null,"name"?: string,"only_row"?: boolean,"reminder_hours"?: number | null,"sender_email"?: string,"site_url"?: string,"time_zone"?: string,"time_zone_name"?: string
                   }
                   Update: {
-                    "contact_email"?: string,"first_checkin_gate"?: boolean,"name"?: string,"only_row"?: boolean,"sender_email"?: string,"site_url"?: string,"time_zone"?: string,"time_zone_name"?: string
+                    "contact_email"?: string,"first_checkin_gate"?: boolean,"functions_url"?: string | null,"name"?: string,"only_row"?: boolean,"reminder_hours"?: number | null,"sender_email"?: string,"site_url"?: string,"time_zone"?: string,"time_zone_name"?: string
                   }
                   Relationships: [
                     
@@ -1035,6 +1035,12 @@ isOneToOne: false
 "email_is_queued":
 { Args: { "o": Omit<Database["public"]['Tables']["email_outbox"]['Row'], Database["public"]['Tables']["email_outbox"]['ComputedFields']> }; Returns: boolean
                            },
+"email_timer_key":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"email_timer_key_is":
+{ Args: { "p_key": string }; Returns: boolean
+                           },
 "event_is_open":
 { Args: { "p_event": string }; Returns: boolean
                            },
@@ -1270,6 +1276,9 @@ isOneToOne: false
 "recompute_ratings":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"remind_of_meetups":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "removal_asked":
 { Args: { "p_player": string }; Returns: boolean
                            },
@@ -1448,7 +1457,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "player"|"organizer"|"admin","calendar_email_kind": "signup"|"season"|"moved"|"moved_in"|"cancelled","claim_status": "pending"|"confirmed"|"rejected","event_format": "ladder"|"swiss"|"casual","event_status": "draft"|"open"|"closed"|"cancelled","game_kind": "regular"|"tiebreak"|"casual","game_result": "1-0"|"0-1"|"1/2-1/2"|"+/-"|"-/+"|"-/-","heard_source": "instagram"|"reddit"|"friend"|"walked_by"|"other","night_feedback_choice": "great"|"fine"|"not_great","rating_source": "uscf"|"chesscom_rapid"|"lichess_rapid"|"other","result_status": "pending"|"submitted"|"flagged"|"final","round_pairing": "swiss"|"round_robin"|"casual","round_status": "pending"|"in_progress"|"complete","signup_place": "in"|"waiting"
+            "app_role": "player"|"organizer"|"admin","calendar_email_kind": "signup"|"season"|"moved"|"moved_in"|"cancelled"|"reminder","claim_status": "pending"|"confirmed"|"rejected","event_format": "ladder"|"swiss"|"casual","event_status": "draft"|"open"|"closed"|"cancelled","game_kind": "regular"|"tiebreak"|"casual","game_result": "1-0"|"0-1"|"1/2-1/2"|"+/-"|"-/+"|"-/-","heard_source": "instagram"|"reddit"|"friend"|"walked_by"|"other","night_feedback_choice": "great"|"fine"|"not_great","rating_source": "uscf"|"chesscom_rapid"|"lichess_rapid"|"other","result_status": "pending"|"submitted"|"flagged"|"final","round_pairing": "swiss"|"round_robin"|"casual","round_status": "pending"|"in_progress"|"complete","signup_place": "in"|"waiting"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1568,7 +1577,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["player", "organizer", "admin"],"calendar_email_kind": ["signup", "season", "moved", "moved_in", "cancelled"],"claim_status": ["pending", "confirmed", "rejected"],"event_format": ["ladder", "swiss", "casual"],"event_status": ["draft", "open", "closed", "cancelled"],"game_kind": ["regular", "tiebreak", "casual"],"game_result": ["1-0", "0-1", "1/2-1/2", "+/-", "-/+", "-/-"],"heard_source": ["instagram", "reddit", "friend", "walked_by", "other"],"night_feedback_choice": ["great", "fine", "not_great"],"rating_source": ["uscf", "chesscom_rapid", "lichess_rapid", "other"],"result_status": ["pending", "submitted", "flagged", "final"],"round_pairing": ["swiss", "round_robin", "casual"],"round_status": ["pending", "in_progress", "complete"],"signup_place": ["in", "waiting"]
+            "app_role": ["player", "organizer", "admin"],"calendar_email_kind": ["signup", "season", "moved", "moved_in", "cancelled", "reminder"],"claim_status": ["pending", "confirmed", "rejected"],"event_format": ["ladder", "swiss", "casual"],"event_status": ["draft", "open", "closed", "cancelled"],"game_kind": ["regular", "tiebreak", "casual"],"game_result": ["1-0", "0-1", "1/2-1/2", "+/-", "-/+", "-/-"],"heard_source": ["instagram", "reddit", "friend", "walked_by", "other"],"night_feedback_choice": ["great", "fine", "not_great"],"rating_source": ["uscf", "chesscom_rapid", "lichess_rapid", "other"],"result_status": ["pending", "submitted", "flagged", "final"],"round_pairing": ["swiss", "round_robin", "casual"],"round_status": ["pending", "in_progress", "complete"],"signup_place": ["in", "waiting"]
           }
         }
 } as const
