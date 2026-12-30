@@ -242,3 +242,95 @@ Deno.test("a You're in email when the waitlist moves, through the API", async (t
     });
   });
 });
+
+Deno.test("a reminder before a meetup, for a club that has turned it on, through the API", async (t) => {
+  await withCleanup(admin, async (made) => {
+    const ana = await person(admin, "player", "Ana Reminded");
+    const bo = await person(admin, "player", "Bo Just Signed Up");
+    made.people.push(ana, bo);
+    const season = await makeSeason(admin, made);
+    // Six hours off: inside the eight the club is about to set.
+    const soon = await night(season, "Reminder test", 0.25);
+    made.nights.push(soon);
+    assertThrough(await through.signUp(ana, soon), "Ana signs up");
+    assertThrough(await through.signUp(bo, soon), "Bo signs up");
+    // Ana signed up two days ago, and her confirmation went then. Bo's sign-up is a moment old.
+    const backdated = await admin.from("event_signups").update({
+      created_at: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+    }).eq("event_id", soon).eq("user_id", ana.id);
+    if (backdated.error) throw backdated.error;
+    const confirmed = await admin.from("email_outbox").update({ sent_at: new Date().toISOString() }).eq(
+      "event_id",
+      soon,
+    );
+    if (confirmed.error) throw confirmed.error;
+
+    async function reminders() {
+      const { data, error } = await admin.from("email_outbox").select("user_id, sent_at, skipped_at").eq(
+        "event_id",
+        soon,
+      )
+        .eq("kind", "reminder");
+      if (error) throw error;
+      return data;
+    }
+    async function setHours(hours: number | null) {
+      const { error } = await admin.from("club_settings").update({ reminder_hours: hours }).eq("only_row", true);
+      if (error) throw error;
+    }
+    const before = await admin.from("club_settings").select("reminder_hours").single();
+    if (before.error) throw before.error;
+
+    try {
+      await t.step("with no hours set, the job reminds nobody", async () => {
+        await setHours(null);
+        const ran = await admin.rpc("remind_of_meetups");
+        if (ran.error) throw ran.error;
+        assertEquals(ran.data, 0);
+        assertEquals(await reminders(), []);
+      });
+
+      await t.step(
+        "with eight hours set, it queues one for the player who has had a space since before them",
+        async () => {
+          await setHours(8);
+          const ran = await admin.rpc("remind_of_meetups");
+          if (ran.error) throw ran.error;
+          assert((ran.data ?? 0) >= 1, "it says how many it queued");
+          assertEquals(await reminders(), [{ user_id: ana.id, sent_at: null, skipped_at: null }]);
+          const again = await admin.rpc("remind_of_meetups");
+          if (again.error) throw again.error;
+          assertEquals((await reminders()).length, 1, "and not a second, the next time it runs");
+        },
+      );
+
+      await t.step("the job and its key are nobody's through the API", async () => {
+        const asAna = await clientAs(ana);
+        assert((await asAna.rpc("remind_of_meetups")).error, "a player cannot run the job");
+        assert((await asAna.rpc("email_timer_key_is", { p_key: "a-guess" })).error, "or ask about its key");
+        assert((await asAna.rpc("email_timer_key")).error, "or read it");
+        assert((await admin.rpc("email_timer_key")).error, "and the functions' own key does not read it either");
+      });
+
+      await t.step(
+        "emails-due refuses a timer key that is not the database's, with a sign-in beside it or not",
+        async () => {
+          assertEquals((await call("emails-due", { body: { timer_key: "a-guess" } })).status, 401);
+          assertEquals((await call("emails-due", { token: ana.token, body: { timer_key: "a-guess" } })).status, 401);
+          assertEquals((await call("emails-due", { token: ana.token })).status, 200, "a member still asks as before");
+        },
+      );
+
+      await t.step("what takes the emails hands the reminder over with the night", async () => {
+        const { data, error } = await admin.rpc("claim_calendar_emails", { p_limit: 20 });
+        if (error) throw error;
+        const mine = (data as { kind: string; email: string; night: { id: string; place: string } | null }[]).filter(
+          (row) => row.night?.id === soon,
+        );
+        assertEquals(mine.map((row) => [row.kind, row.night?.place]), [["reminder", "in"]]);
+      });
+    } finally {
+      await setHours(before.data.reminder_hours);
+    }
+  });
+});

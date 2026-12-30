@@ -73,8 +73,8 @@ export function Unsubscribe({ calendar }: { calendar: CalendarStore | null }) {
     <section className="panel">
       <h1>Stop calendar emails</h1>
       <p>
-        We&apos;ll stop emailing you when you sign up for a meetup or the season, when a space opens up for you, and when a
-        meetup you signed up for moves or is cancelled. Sign-in emails still come when you ask for one.
+        We&apos;ll stop emailing you when you sign up for a meetup or the season, when a space opens up for you, when a
+        meetup you signed up for moves or is cancelled, and to remind you of a meetup. Sign-in emails still come when you ask for one.
       </p>
       <button type="button" className="button button-primary" disabled={step === "sending"} onClick={() => void stop()}>
         {step === "sending" ? "Stopping" : "Stop calendar emails"}
