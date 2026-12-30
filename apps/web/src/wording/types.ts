@@ -124,6 +124,22 @@ export interface PrivacyWording {
   mailbox?: { name: string; policy: string };
 }
 
+/**
+ * What deleting an account takes away and what it leaves: the lines under "How long, and how to
+ * leave" on the privacy page, and the same lines in the question behind "Delete my account" on the
+ * profile. What happens is the database's, the same for every club; these are the words for it.
+ */
+export interface LeavingWording {
+  /** What goes with the account, a line each. */
+  goes: readonly Text[];
+  /** What stays, and why, a line each. */
+  stays: readonly Text[];
+  /** In place of the button for an organizer or an admin, who is made a player first: who to ask. */
+  staff: Text;
+  /** In place of the button while the player is suspended: how to leave all the same. */
+  suspended: Text;
+}
+
 export interface Question {
   asks: string;
   /** The answer, one paragraph. */
@@ -148,5 +164,6 @@ export interface Wording {
   rules: RulesWording;
   terms: TermsWording;
   privacy: PrivacyWording;
+  leaving: LeavingWording;
   faq: FaqWording;
 }

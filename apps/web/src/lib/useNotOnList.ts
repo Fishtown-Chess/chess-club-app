@@ -85,7 +85,9 @@ export function useNotOnList(
     session?.profile &&
       !needsProfile(session.profile, session.user.id) &&
       !needsAgreement(session.profile, session.user.id) &&
-      !isSuspended(session.suspended, new Date()),
+      !isSuspended(session.suspended, new Date()) &&
+      // Nor an account on its way out, which the database signs up for nothing.
+      !session.leaving,
   );
   const { pathname } = useLocation();
   const [seen, setSeen] = useState<Seen | null>(null);

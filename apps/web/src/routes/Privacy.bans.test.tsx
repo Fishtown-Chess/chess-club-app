@@ -32,7 +32,11 @@ describe("what we keep about a suspension", () => {
     expect(screen.getByText(/a suspension for a year after it ends, and a concern for a year after it was written/)).toHaveTextContent(
       "Then we delete them, and their words go from the record of changes too.",
     );
-    expect(screen.getByText(/So does any suspension or concern about you, and you can ask to leave while you're suspended\./)).toBeInTheDocument();
+    expect(screen.getByText(/and any suspension or concern about you\.$/)).toBeInTheDocument();
+    // Deleting an account is not a way round a ban: no button while suspended, and a ban set in the 30 days cancels the removal.
+    expect(screen.getByText(/^You can't delete your account here while it is suspended\./)).toHaveTextContent(
+      "If an admin suspends you during the 30 days, your account stays, and so does the suspension.",
+    );
   });
 
   it("brings How long, and how to leave into view for a link to it", () => {

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef } from "react";
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router";
+import { GOODBYE_PATH, type AccountStore } from "./account/account";
 import { AuthProvider } from "./auth/session";
 import { useClub } from "./club/useClub";
 import { useAuth, type SessionSource, type SignInMethods } from "./auth/auth";
@@ -36,6 +37,7 @@ import { NightRoute, PastNights } from "./routes/Nights";
 import { PlayerCardRoute } from "./routes/PlayerCard";
 import { SettingUp } from "./lib/Waiting";
 import { Faq } from "./routes/Faq";
+import { Goodbye } from "./routes/Goodbye";
 import { Privacy } from "./routes/Privacy";
 import { Roster } from "./routes/Roster";
 import { Rules } from "./routes/Rules";
@@ -102,10 +104,12 @@ function Header({ notOnList }: { notOnList: boolean }) {
   // A new account has one thing to do, on the one page it can reach: choose a name.
   // Until then the header offers no links, which would all lead back there, and does not call the
   // player by the name the database made up. The same while a player is asked to agree to the
-  // rules and terms, and while a ban is in force on them: every link would lead back.
-  const settingUp = Boolean(
-    session?.profile && (needsProfile(session.profile, session.user.id) || needsAgreement(session.profile, session.user.id)),
-  ) || isSuspended(session?.suspended, new Date());
+  // rules and terms, while a ban is in force on them, and while their account is marked for
+  // removal: every link would lead back.
+  const settingUp =
+    Boolean(session?.profile && (needsProfile(session.profile, session.user.id) || needsAgreement(session.profile, session.user.id))) ||
+    isSuspended(session?.suspended, new Date()) ||
+    Boolean(session?.leaving);
   const name = session?.profile?.displayName ?? session?.user.email ?? "";
   const club = useClub();
   return (
@@ -267,6 +271,8 @@ interface BackendProps {
   leagues?: LeagueStore | null;
   /** Everyone in the club, by name. Left out in a build with no backend. */
   roster?: RosterStore | null;
+  /** "Delete my account" and "Keep my account". Left out in a build with no backend. */
+  account?: AccountStore | null;
 }
 
 function AppRoutes({
@@ -283,6 +289,7 @@ function AppRoutes({
   calendar = null,
   leagues = null,
   roster = null,
+  account = null,
 }: BackendProps) {
   return (
     <Routes>
@@ -299,13 +306,15 @@ function AppRoutes({
         <Route path={FAQ_PATH.slice(1)} element={<Faq />} />
         {/* Where a calendar email's "Stop calendar emails" lands: signed in or out, the link's secret says whose. */}
         <Route path={UNSUBSCRIBE_PATH.slice(1)} element={<Unsubscribe calendar={calendar} />} />
+        {/* Where "Delete my account" lands, signed out: when the account goes and how to keep it. */}
+        <Route path={GOODBYE_PATH.slice(1)} element={<Goodbye />} />
         <Route element={<RequireSignedOut />}>
           <Route path="sign-in" element={<SignIn signIn={signIn} returnError={returnError} />} />
         </Route>
         {/* Signed out, "/" is the club's homepage, with the next nights on it; but a sign-in
             link that came back with an error goes to sign in, which says what went wrong. */}
-        <Route element={<RequireSession profiles={profiles} front={returnError ? null : <Landing events={events} />} />}>
-          <Route path="me" element={<Me profiles={profiles} calendar={calendar} />} />
+        <Route element={<RequireSession profiles={profiles} account={account} front={returnError ? null : <Landing events={events} />} />}>
+          <Route path="me" element={<Me profiles={profiles} calendar={calendar} account={account} />} />
           <Route element={<RequireName />}>
             <Route index element={<Home events={events} feedback={feedback} leagues={leagues} />} />
             {/* The player's games on a page of their own, which a phone's profile leads to. */}
@@ -349,7 +358,7 @@ function AppRoutes({
                 {/* The admin's start was a page with one row: its address goes to
                     the people screen, so an old link still lands somewhere useful. */}
                 <Route path="admin" element={<Navigate to="/admin/people" replace />} />
-                <Route path="admin/people" element={<People people={people} bans={bans} />} />
+                <Route path="admin/people" element={<People people={people} bans={bans} account={account} />} />
               </Route>
               <Route path="admin/*" element={<NotHere />} />
             </Route>

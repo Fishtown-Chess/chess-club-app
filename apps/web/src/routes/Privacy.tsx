@@ -2,6 +2,7 @@ import { botCheckOn, pageViewsOn, roomsOn } from "../lib/switched-on";
 import { OnThisPage } from "../lib/OnThisPage";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { ACCOUNT_REMOVAL_DAYS } from "../account/account";
 import { useAuth } from "../auth/auth";
 import { ClubPages } from "../terms/ClubPages";
 import { useClub } from "../club/useClub";
@@ -70,7 +71,8 @@ function servicesNow({ storedIn, mailbox }: PrivacyWording): readonly Service[] 
  * database: what the tables hold, what the policies in supabase/migrations let people read, what
  * organizers can change and what the audit log records. Change them together. The few lines only a
  * club can write (who it is, its age line, where its data is kept and who its address is with) are
- * the privacy piece of the wording.
+ * the privacy piece of the wording. What goes with an account and what stays are the leaving piece,
+ * which the question behind "Delete my account" reads too, so the two say the same.
  *
  * Copy follows design/design-system/README.md: plain words, say what happens, no exclamation marks.
  *
@@ -390,23 +392,47 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
             changes too. The record keeps only that they happened.
           </p>
           <p>
-            To leave, {ask}. We delete your account, your email and your calendar codes, so your calendar&apos;s address
-            stops working. The games you played stay, with your name taken
-            off, so everyone else&apos;s results and ratings still add up. So do the meetups you came to, so the
-            club&apos;s count of who was new and who came back does not change. If you hid your rating, it stays
-            hidden. There&apos;s no button for this in the app; one of the club&apos;s admins does it for you.
+            To leave, delete your account on your profile: &ldquo;Delete my account&rdquo; is at the foot of it. It
+            asks you to type your name, signs you out everywhere, and takes back your sign-ups for meetups and seasons
+            to come. Then nothing more happens for {ACCOUNT_REMOVAL_DAYS} days. Sign in again in that time and the app
+            shows you one page: the day your account goes, and a button to keep it. After {ACCOUNT_REMOVAL_DAYS} days we delete it, and it can&apos;t be brought
+            back. Signing in again after that, with the same email or Google account, makes a new, empty account.
           </p>
           <p>
-            What you said about a meetup stays too. It never had your name on it, so we can&apos;t tell which answers
-            were yours, and for the same reason we can&apos;t show you an answer again or change it. If you wrote a
-            line you want gone, tell an organizer what it said and an admin will delete it. The list of meetups you
-            answered about, and of notes you closed, goes with your account, and so does how you heard about the
-            club. So does any suspension or concern about you, and you can ask to leave while you&apos;re suspended.
+            You can&apos;t delete your account while you&apos;re checked in to a meetup that is still open; do it once
+            the meetup closes. Or {ask}, and one of the club&apos;s admins deletes it for you, without the wait.
           </p>
           <p>
-            The notes you wrote go with your account too: why you disputed a result, what you added when you said an
-            opponent didn&apos;t show, and any note you posted to the club as an organizer. The dispute or the claim
-            itself stays, under &ldquo;Former player&rdquo;, as the record of how the game was settled.
+            <Words>{wording.leaving.staff}</Words>
+          </p>
+          <p>
+            <Words>{wording.leaving.suspended}</Words> If an admin suspends you during the{" "}
+            {ACCOUNT_REMOVAL_DAYS} days, your account stays, and so does the suspension.
+          </p>
+          <p id="privacy-goes">What goes with your account:</p>
+          <ul aria-labelledby="privacy-goes">
+            {wording.leaving.goes.map((line) => (
+              <li key={line}>
+                <Words>{line}</Words>
+              </li>
+            ))}
+          </ul>
+          <p id="privacy-stays">What stays:</p>
+          <ul aria-labelledby="privacy-stays">
+            {wording.leaving.stays.map((line) => (
+              <li key={line}>
+                <Words>{line}</Words>
+              </li>
+            ))}
+          </ul>
+          <p>
+            We can&apos;t show you again, or change, what you said about a meetup, because we can&apos;t tell which
+            answers were yours. If you wrote a line you want gone, tell an organizer what it said and an admin will
+            delete it.
+          </p>
+          <p>
+            While your account waits to be deleted, we keep one more thing: that you asked, when, and the day it goes.
+            You see it, and so do the club&apos;s admins. It goes with the account, or when you keep it.
           </p>
           <p>
             Notes other players wrote about a game you played stay as they were written. If one names you, tell us what
@@ -421,8 +447,8 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
           </p>
           <p>
             We back the database up in case something breaks. Each backup is locked so only the club&apos;s admins can
-            open it, and is deleted after 35 days. So for up to 35 days after you leave, a backup can still hold what
-            we kept about you.
+            open it, and is deleted after 35 days. So for up to 35 days after your account is deleted, a backup can
+            still hold what we kept about you.
           </p>
         </>,
       )}
@@ -441,7 +467,7 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
             Stop the emails: turn off calendar emails on your profile, or with the link in any of them. Turn your
             calendar&apos;s address off by making a new one there.
           </li>
-          <li>Delete it: see how to leave, above.</li>
+          <li>Delete it: on your profile, or ask us. See how to leave, above.</li>
           <li>We answer within 30 days.</li>
         </ul>,
       )}

@@ -9,26 +9,31 @@ type Client = SupabaseClient<Database>;
 
 /**
  * Who is signed in, with the name and role the shell shows, the version of the rules and terms
- * they agreed to, a ban in force on them, and whether they see other members yet.
+ * they agreed to, a ban in force on them, whether they see other members yet, and whether they
+ * have asked for the account to be deleted.
  * RLS lets a player read both rows; the agreement and the ban are theirs alone,
  * through my_terms_agreement() and my_ban(), and sees_members() answers the last. `complete` is
  * false when a lookup failed, so the caller knows to try again later.
  */
 async function readPlayer(client: Client, auth: AuthSession): Promise<{ session: Session; complete: boolean }> {
   const id = auth.user.id;
-  const [profile, role, agreement, ban, sees] = await Promise.all([
+  const [profile, role, agreement, ban, sees, removal] = await Promise.all([
     client.from("profiles").select("display_name, confirmed_at").eq("id", id).maybeSingle(),
     client.from("roles").select("role").eq("user_id", id).maybeSingle(),
     client.rpc("my_terms_agreement").maybeSingle(),
     client.rpc("my_ban").maybeSingle(),
     // Whether they read other members' data yet: false until a first check-in.
     client.rpc("sees_members"),
+    // Their own request to have the account deleted, if they made one: an admin reads every row, so theirs is asked for by id.
+    client.from("account_removals").select("remove_after").eq("user_id", id).maybeSingle(),
   ]);
   if (profile.error) console.error("Could not read the profile", profile.error);
   if (role.error) console.error("Could not read the role", role.error);
   if (agreement.error) console.error("Could not read the agreement to the rules and terms", agreement.error);
   if (ban.error) console.error("Could not read whether the account is suspended", ban.error);
   if (sees.error) console.error("Could not read whether the account sees members yet", sees.error);
+  if (removal.error) console.error("Could not read whether the account is marked for removal", removal.error);
+  const leaving = removal.error ? null : removal.data;
   // The generated types call ends_at not null; it is null for a ban until lifted.
   const banned = ban.error ? null : (ban.data as { ends_at: string | null } | null);
   // The generated types call every column of a function's table not null; it is null until they agree.
@@ -50,9 +55,12 @@ async function readPlayer(client: Client, auth: AuthSession): Promise<{ session:
       // Left out when there is no ban, or it could not be read: the database still refuses what a ban stops.
       ...(banned ? { suspended: { until: banned.ends_at } } : {}),
       // A ban says no too, and has its own page; this is only the account that has not been yet.
-      ...(!sees.error && sees.data === false && !banned ? { newHere: true as const } : {}),
+      // An account on its way out says no as well, and has its own page too.
+      ...(!sees.error && sees.data === false && !banned && !leaving ? { newHere: true as const } : {}),
+      // Left out when it is not marked, or that could not be read: the database still refuses what a marked account may not do.
+      ...(leaving ? { leaving: { removeAfter: leaving.remove_after } } : {}),
     },
-    complete: !profile.error && !role.error && !agreement.error && !ban.error && !sees.error,
+    complete: !profile.error && !role.error && !agreement.error && !ban.error && !sees.error && !removal.error,
   };
 }
 

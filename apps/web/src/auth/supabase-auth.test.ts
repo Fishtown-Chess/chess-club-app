@@ -9,7 +9,7 @@ const authSession = (id: string, email = `${id}@example.com`) => ({ user: { id, 
 
 /** A stand-in for the Supabase client: just the calls supabase-auth.ts makes. */
 function fakeClient(
-  rows: { profiles?: Row; roles?: Row; agreement?: Row; ban?: Row; sees?: { data: boolean | null; error: { message: string } | null } } = {},
+  rows: { profiles?: Row; roles?: Row; agreement?: Row; ban?: Row; account_removals?: Row; sees?: { data: boolean | null; error: { message: string } | null } } = {},
 ) {
   let listener: (event: AuthChangeEvent, session: AuthSession | null) => void = () => {};
   const queries: { table: string; columns: string; column: string; value: string }[] = [];
@@ -25,12 +25,14 @@ function fakeClient(
     verifyOtp: vi.fn(() => Promise.resolve({ error: null as { status?: number; code?: string } | null })),
     signInWithOAuth: vi.fn(() => Promise.resolve({ error: null as { message: string } | null })),
   };
-  const from = (table: "profiles" | "roles") => ({
+  const from = (table: "profiles" | "roles" | "account_removals") => ({
     select: (columns: string) => ({
       eq: (column: string, value: string) => ({
         maybeSingle: () => {
           queries.push({ table, columns, column, value });
-          const fallback = table === "profiles" ? { display_name: "Marcus Bell", confirmed_at: "2026-11-01T19:00:00+00:00" } : { role: "player" };
+          // Not marked for removal unless the test says so.
+          const fallback =
+            table === "profiles" ? { display_name: "Marcus Bell", confirmed_at: "2026-11-01T19:00:00+00:00" } : table === "roles" ? { role: "player" } : null;
           return Promise.resolve(rows[table] ?? { data: fallback, error: null });
         },
       }),
@@ -91,6 +93,8 @@ describe("supabaseSessionSource", () => {
     expect(fake.queries).toEqual([
       { table: "profiles", columns: "display_name, confirmed_at", column: "id", value: "u1" },
       { table: "roles", columns: "role", column: "user_id", value: "u1" },
+      // Their own row, by id: an admin could read everyone's.
+      { table: "account_removals", columns: "remove_after", column: "user_id", value: "u1" },
     ]);
     expect(fake.asked).toEqual(["my_terms_agreement", "my_ban", "sees_members"]);
   });
@@ -151,6 +155,33 @@ describe("supabaseSessionSource", () => {
     const fake = fakeClient({ sees: { data: false, error: null } });
     fake.auth.getSession.mockResolvedValue({ data: { session: authSession("u1") }, error: null });
     await expect(supabaseSessionSource(fake.client).load()).resolves.toMatchObject({ newHere: true });
+  });
+
+  // An account its player asked to have deleted shows them one page; the session says when it goes.
+  it("says when the account goes while it is marked for removal, and not that it is new here", async () => {
+    const fake = fakeClient({
+      sees: { data: false, error: null },
+      account_removals: { data: { remove_after: "2027-01-29T15:00:00+00:00" }, error: null },
+    });
+    fake.auth.getSession.mockResolvedValue({ data: { session: authSession("u1") }, error: null });
+    const session = await supabaseSessionSource(fake.client).load();
+    expect(session?.leaving).toEqual({ removeAfter: "2027-01-29T15:00:00+00:00" });
+    expect(session).not.toHaveProperty("newHere");
+  });
+
+  it("leaves that out when it is not marked, and tries again later when it could not be read", async () => {
+    const plain = fakeClient();
+    plain.auth.getSession.mockResolvedValue({ data: { session: authSession("u1") }, error: null });
+    expect(await supabaseSessionSource(plain.client).load()).not.toHaveProperty("leaving");
+    const unread = fakeClient({ account_removals: { data: null, error: { message: "network" } } });
+    unread.auth.getSession.mockResolvedValue({ data: { session: authSession("u1") }, error: null });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const source = supabaseSessionSource(unread.client);
+    expect(await source.load()).not.toHaveProperty("leaving");
+    expect(console.error).toHaveBeenCalledWith("Could not read whether the account is marked for removal", { message: "network" });
+    // The failed read is not kept: the next look asks again.
+    await source.load();
+    expect(unread.queries.filter((query) => query.table === "account_removals")).toHaveLength(2);
   });
 
   it("leaves that out for a member, for a banned player, and when it could not be read", async () => {
@@ -237,7 +268,7 @@ describe("supabaseSessionSource", () => {
     const loaded = await loading;
     await settle();
 
-    expect(fake.queries).toHaveLength(2); // one profile, one role
+    expect(fake.queries).toHaveLength(3); // one profile, one role, one look for a removal
     expect(seen).toEqual([loaded]);
   });
 
@@ -249,7 +280,7 @@ describe("supabaseSessionSource", () => {
     fake.emit("TOKEN_REFRESHED", authSession("u1"));
     fake.emit("SIGNED_IN", authSession("u1"));
     await settle();
-    expect(fake.queries).toHaveLength(2);
+    expect(fake.queries).toHaveLength(3);
   });
 
   it("looks up a different player who signs in on the same device", async () => {
@@ -291,7 +322,7 @@ describe("supabaseSessionSource", () => {
       profile: { displayName: "Rosa Rookie", confirmed: true },
       roles: ["organizer"],
     });
-    expect(fake.queries).toHaveLength(4); // two reads for load, two more for refresh
+    expect(fake.queries).toHaveLength(6); // three reads for load, three more for refresh
   });
 
   it("refreshes to nobody when the session has gone", async () => {
@@ -350,7 +381,7 @@ describe("supabaseSessionSource", () => {
     // Now that it has the answer, it stops asking.
     fake.emit("TOKEN_REFRESHED", authSession("u1"));
     await settle();
-    expect(fake.queries).toHaveLength(4);
+    expect(fake.queries).toHaveLength(6);
   });
 
   it("stops listening when unsubscribed", () => {

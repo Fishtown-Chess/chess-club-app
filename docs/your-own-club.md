@@ -51,7 +51,7 @@ The tests, the seed and the demo are written against a made-up club, Rookwood Ch
 
 ### Your club's own words
 
-The app's long wording is in six pieces. Each has a neutral default in `apps/web/src/club-defaults/wording/`, which says what the app does and names no club, place or person. To write your own, make a folder named `club` at the top of your repository, copy the default to the same path under it, and change the words:
+The app's long wording is in seven pieces. Each has a neutral default in `apps/web/src/club-defaults/wording/`, which says what the app does and names no club, place or person. To write your own, make a folder named `club` at the top of your repository, copy the default to the same path under it, and change the words:
 
 ```bash
 mkdir -p club/wording
@@ -67,6 +67,7 @@ The build takes your file when it is there and the default when it is not, one p
 | `rules.ts` | How we play: the rules of engagement under their headings, who to tell, what happens when one is broken, and how to help or host |
 | `terms.ts` | The terms of use, the youngest age you take (the tick box says it), and the day the rules or terms last changed |
 | `privacy.ts` | Your lines of "What we keep about you": who you are, your age line, where your Supabase project keeps its data, and the service your email address is with. The rest of that page describes the app and stays as it is |
+| `leaving.ts` | What deleting an account takes away and what it leaves, a line each, and who an organizer, an admin or a suspended player asks in place of the button. The privacy page and the question behind "Delete my account" read the same lines. What happens is the app's; change the words, not the facts |
 | `faq.ts` | Questions people ask. Yours can be the whole list, or the default's (imported from `apps/web/src/club-defaults/wording/faq`) with one heading's questions swapped for your own, so the answers about the app stay the app's |
 
 A piece is plain strings in a TypeScript file, with its shape written down in `apps/web/src/wording/types.ts`; `pnpm typecheck` fails on one of the wrong shape. A string can hold a link, `[how we play](/rules)`, and a few names the app fills in: `{club}` (your club's name), `{email}` (its address, as a link), `{age}` (the youngest age) and `{starting-rating}`.

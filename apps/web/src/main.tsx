@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import { supabaseAccount } from "./account/supabase-account";
 import { noBackendSource } from "./auth/auth";
 import { readReturnError } from "./auth/return-error";
 import { supabaseSessionSource, supabaseSignIn } from "./auth/supabase-auth";
@@ -99,6 +100,7 @@ async function connect(): Promise<{ backend: Backend; DemoBar: typeof import("./
         calendar: null,
         leagues: null,
         roster: null,
+        account: null,
         demo: null,
       },
       DemoBar: null,
@@ -125,6 +127,7 @@ async function connect(): Promise<{ backend: Backend; DemoBar: typeof import("./
     calendar: supabaseCalendar(client, config.supabaseUrl),
     leagues: supabaseLeagues(client),
     roster: supabaseRoster(client),
+    account: supabaseAccount(client),
     demo: null,
   };
   // Who the club is, before anything is drawn: at once from the last visit, or from the database

@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation, type Location } from "react-router";
+import type { AccountStore } from "../account/account";
+import { Leaving } from "../account/Leaving";
 import { useAuth } from "../auth/auth";
 import { isSuspended } from "../bans/bans";
 import { Suspended } from "../bans/Suspended";
@@ -23,10 +25,21 @@ import { needsAgreement } from "../terms/terms";
  * A player an admin has suspended sees one plain page in place of every other, and their own
  * profile and games at /me. The database refuses what a ban stops; this only says so.
  *
+ * A player who asked for their account to be deleted, and signs in again before it goes, sees one
+ * page in place of every other: the date, and "Keep my account". `account` is what keeps it.
+ *
  * `front` is what a visitor who isn't signed in sees at "/" in place of sign-in: the club's
  * homepage. Every other page still sends them to sign in.
  */
-export function RequireSession({ profiles = null, front = null }: { profiles?: ProfileStore | null; front?: ReactNode }) {
+export function RequireSession({
+  profiles = null,
+  account = null,
+  front = null,
+}: {
+  profiles?: ProfileStore | null;
+  account?: AccountStore | null;
+  front?: ReactNode;
+}) {
   const { state } = useAuth();
   const location = useLocation();
   // Not for a tab on its way somewhere: a refused sign-in link comes back to "/", and
@@ -57,7 +70,8 @@ export function RequireSession({ profiles = null, front = null }: { profiles?: P
   // this: it is the tab's own note of a path inside the app.
   const onward = location.pathname === "/" ? destination() : null;
   if (onward !== null) return <Navigate to={onward} replace />;
-  const { profile, user, suspended } = state.session;
+  const { profile, user, suspended, leaving } = state.session;
+  if (leaving) return <Leaving account={account} removeAfter={leaving.removeAfter} />;
   if (suspended && isSuspended(suspended, new Date()) && location.pathname !== "/me") return <Suspended until={suspended.until} />;
   if (profile && needsAgreement(profile, user.id)) return <AgreeAgain profiles={profiles} />;
   return <Outlet />;
