@@ -65,7 +65,20 @@ Things to know before changing a screen:
 - **Limits come from one place.** Use the constants in `packages/rules` and the feature module (`MAX_SPACES`, `RATING_MIN`, `DEFAULT_SWISS_ROUNDS`, …) rather than typing numbers into messages.
 - **A phone's bottom edge is the browser's**: pin nothing new there, and close a tray with the button at its top. What must stay in view sticks under the top of the screen (`.sticky-strip`).
 - **A screen has two forms and one markup.** What only a phone shows is `.phone-only`, what only a laptop shows `.laptop-only` (or `.wide-only` for a table's cell); jsdom reads no stylesheet, so a test sees both unless it calls `onAPhone()` or `onALaptop()` from `src/test-widths.ts`.
+- **A new route goes in `src/addresses.ts` too.** The build tells Cloudflare Pages which addresses are real from that list (`scripts/site-files.ts` writes `_redirects`, `404.html`, `robots.txt` and the sitemap): an address on it answers 200, any other answers 404 with the app's "Not here" screen. A test fails while the list and the router differ. A page anyone can read signed out also goes in `LISTED`, the sitemap's pages, or in `OPEN_BUT_UNLISTED`.
 - **Copy has no emojis or em dashes**; the voice is in the design system README.
+
+## What the host answers
+
+Neither `pnpm dev` nor `pnpm preview` reads `_headers` or `_redirects`, and both answer every address with a 200. To see the statuses and headers Cloudflare Pages would send, serve a build with wrangler, which the meetup rooms' Worker already depends on:
+
+```bash
+pnpm --filter @fscc/web build
+pnpm --filter @fscc/room exec wrangler pages dev ../web/dist --port 8788
+curl -sI http://localhost:8788/sign-in | head -1     # 200
+curl -sI http://localhost:8788/nope | head -1        # 404
+curl -s http://localhost:8788/robots.txt
+```
 
 ## Browser tests
 
