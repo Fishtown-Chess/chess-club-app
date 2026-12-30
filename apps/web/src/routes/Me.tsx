@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { DEFAULT_INITIAL_RATING } from "@fscc/rules";
+import type { AccountStore } from "../account/account";
 import { useAuth } from "../auth/auth";
 import type { CalendarStore } from "../calendar/calendar";
 import { HEARD_SOURCES, type HeardSource } from "../came-back/heard";
@@ -13,6 +14,7 @@ import { TERMS_VERSION, TermsChangedError } from "../terms/terms";
 import type { PlayerCard } from "../profile/card";
 import { GAMES_TITLE, GameHistory } from "./GameHistory";
 import { YOUR_GAMES_PATH } from "./YourGames";
+import { DeleteAccount } from "./DeleteAccount";
 import { ClubRating, RecordSection, SeasonsSection } from "./PlayerCard";
 import { YourCalendar } from "./YourCalendar";
 import {
@@ -71,6 +73,8 @@ interface Props {
   profiles: ProfileStore | null;
   /** The player's calendar feed. Left out, or null with no backend, for no "Your calendar". */
   calendar?: CalendarStore | null;
+  /** "Delete my account". Left out, or null with no backend, for no button. */
+  account?: AccountStore | null;
   /** The time, for the tests. */
   now?: () => Date;
 }
@@ -210,7 +214,7 @@ function HowRatingsWork({ open }: { open: boolean }) {
 }
 
 /** Use inside RequireSession. The player's club rating, and their own name and outside rating. */
-export function Me({ profiles, calendar = null, now = realNow }: Props) {
+export function Me({ profiles, calendar = null, account = null, now = realNow }: Props) {
   const { state, refresh } = useAuth();
   const navigate = useNavigate();
   const session = state.status === "signed-in" ? state.session : null;
@@ -592,6 +596,8 @@ export function Me({ profiles, calendar = null, now = realNow }: Props) {
       </p>
       <ClubPages helpOrHost />
       <SignOut />
+      {/* Last, under the way out and apart from it. Not on a first visit: sign out leaves that. */}
+      {visit === "editing" && <DeleteAccount account={account} displayName={savedName} now={now} />}
     </section>
   );
 }

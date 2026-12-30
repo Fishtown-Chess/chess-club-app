@@ -35,6 +35,7 @@ Every feature folder under `src/` follows one pattern, so a screen can be tested
 | --- | --- |
 | `auth/` | Sessions and sign-in by code, link or Google; remembers the pending email and the return path per tab. |
 | `club/` | Who the club is: its name, contact address, time zone and site, read once from the database as the page starts and kept for the next visit. |
+| `account/` | "Delete my account" at the foot of the profile, the page a marked account sees until it is kept, and the admin's list of who is on the way out. |
 | `profile/` | `/me`: name, outside rating, hide my rating, game history and its URL filters. |
 | `events/` | Nights, seasons, standings for display, the big screen's layout, a night as a calendar file and a Google Calendar link. |
 | `leagues/` | Leagues: their pages, the organizer's league form, and which league a player sees first. |
@@ -98,7 +99,7 @@ The signed-in tests need the local stack and `.env.local`, and skip without them
 | `rehearsal.e2e.ts` | A whole Swiss night, one phone-sized browser per person: reports, a dispute, a no-show, a late arrival, a leaver, closing, the season, history, feedback, the big screen; then a small room's round robin (`small-room.ts`), requested byes (`requested-byes.ts`), a night in two rating sections (`sections-night.ts`) and a social meetup that keeps finding games (`social-meetup.ts`). About five minutes; steps run in order and stop at the first failure. |
 | `waitlist.e2e.ts` | A full night and its waitlist. Runs first and alone as its own Playwright project, because it needs its night to be the one the home screen shows; `--no-deps` skips it. |
 | `ladder.e2e.ts` | One Ladder night: a Ladder season and night, eight players, seating, taking it back, every game reported, closing, the ladder. Runs last, as its own project after the rest, because its open night takes the home screen; `--no-deps` runs it alone. |
-| `people.e2e.ts`, `terms.e2e.ts`, `door.e2e.ts` | Role changes, agreeing to the rules and terms, the door code. |
+| `people.e2e.ts`, `terms.e2e.ts`, `door.e2e.ts`, `delete-account.e2e.ts` | Role changes, agreeing to the rules and terms, the door code, and a player deleting their own account and keeping it. |
 | `wide.e2e.ts`, `install.e2e.ts`, `smoke.e2e.ts` | Laptop layouts on the demo, installability, the app loading at all. |
 
 `signing-in.ts` and `mailbox.ts` are the shared steps (they read the sign-in email from the local inbox); `global-setup.ts` waits for the Auth server to load the club's email templates.

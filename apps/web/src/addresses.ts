@@ -17,6 +17,7 @@ export const ADDRESSES: readonly string[] = [
   "/about",
   "/faq",
   "/unsubscribe",
+  "/goodbye",
   "/sign-in",
   "/me",
   "/me/games",
@@ -55,5 +56,7 @@ export const LISTED: readonly string[] = ["/", "/how-it-works", "/about", "/faq"
 /**
  * Readable signed out as well, and left out of the sitemap on purpose: the sign-in form says
  * nothing about the club, and the page that stops calendar emails is only for the link in one.
+ * "/goodbye" is in neither list: it is read signed out only by the player "Delete my account" has
+ * just brought there, and sends anyone who opens it by its address to sign in.
  */
 export const OPEN_BUT_UNLISTED: readonly string[] = ["/sign-in", "/unsubscribe"];

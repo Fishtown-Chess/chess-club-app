@@ -6,9 +6,10 @@
 // The pieces: store.ts keeps the state and saves it; personas.ts are the people it can be looked
 // at as; ratings.ts replays the club ratings; tonight.ts and pairing.ts are the night; and one file
 // for each fake service: auth, profiles, events, functions, organize, people, feedback, the
-// came-back board, bans and the calendar feed.
+// came-back board, bans, the calendar feed and the player's own account.
 // controls.ts is what the demo bar does.
 import type { Backend } from "../backend";
+import { demoAccount } from "./account";
 import { demoAuth } from "./auth";
 import { demoBans } from "./bans";
 import { demoCalendar } from "./calendar";
@@ -61,6 +62,7 @@ export function demoBackend(storage: DemoStorage, delayMs = 400): Backend & { de
     calendar: demoCalendar(store, tonight),
     leagues: demoLeagues(store, tonight, events),
     roster: demoRoster(store),
+    account: demoAccount(store, tonight.checkedInIds, tonight.banned),
     demo,
   };
 }

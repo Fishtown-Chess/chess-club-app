@@ -5,7 +5,7 @@ import { BanChangedError, inForce, type Ban, type BanStore, type Concern } from 
 import { clubDate } from "../events/events";
 import { clubTimeToIso } from "../organize/organize";
 import { PEOPLE, personById } from "./personas";
-import type { DemoStore } from "./store";
+import { withoutRemoval, type DemoStore } from "./store";
 
 /** A ban as the demo keeps it, as the database does: by id. */
 export interface DemoBan {
@@ -145,7 +145,8 @@ export function demoBans(
         liftedById: null,
       };
       store.change(
-        { bans: [ban, ...store.state.bans] },
+        // As in the database: a ban cancels a removal the player had asked for.
+        { bans: [ban, ...store.state.bans], removals: withoutRemoval(store.state.removals, userId) },
         // A persona's session says whether they are suspended.
         personById(userId) !== undefined,
       );

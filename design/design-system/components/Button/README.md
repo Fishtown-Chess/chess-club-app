@@ -9,5 +9,6 @@ The one button, in three weights: primary for the screen's main action, default 
 - On a `.your-game` card a default button takes `ground` so it still reads as a button.
 - In a `.roster` row a button is auto width, at least 7.5rem.
 - Do not color a button red. Do not add icons.
+- The one exception is `button-danger`, for "Delete my account" at the foot of the profile and nowhere else: `red-text` words and edge on the page, never filled. It opens a sheet that asks first; the sheet's own go-ahead is `button-primary`.
 
 Static rendition of the markup in `apps/web/src/styles.css (.button)`.

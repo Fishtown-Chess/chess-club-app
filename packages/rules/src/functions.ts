@@ -95,6 +95,16 @@ export interface PeopleAnswer {
 }
 
 /**
+ * What `account` answers. `removeAfter` is when the player's own account is removed, 30 days
+ * after they asked, and null once they keep it. `changed` is false when asking found the account
+ * marked already (the date is the one there was), or keeping found it not marked.
+ */
+export interface AccountAnswer {
+  changed: boolean;
+  removeAfter: string | null;
+}
+
+/**
  * What `leagues` answers for a season: the season, and whether it was written.
  * `changed` is false when the database gave the caller no such season to change.
  */

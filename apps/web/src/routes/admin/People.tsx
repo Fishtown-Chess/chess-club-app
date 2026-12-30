@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { AccountStore } from "../../account/account";
+import { LeavingList } from "../../account/LeavingList";
 import { useAuth } from "../../auth/auth";
 import { BanFields, BannedRow, ConcernList } from "../../bans/BanParts";
 import {
@@ -37,6 +39,8 @@ interface Props {
   people: PeopleStore | null;
   /** Bans and the concerns organizers flagged. Left out, the screen is roles alone. */
   bans?: BanStore | null;
+  /** The accounts whose own player asked for them to be deleted. Left out, the screen does not list them. */
+  account?: AccountStore | null;
   /** The time, for the tests. */
   now?: () => Date;
 }
@@ -69,7 +73,7 @@ type Asking = { kind: "role"; person: ClubPerson } | { kind: "ban"; person: Club
  * from the bottom of the screen, so nothing is written on one tap. The concerns organizers flagged
  * are under the lists, for the admins alone.
  */
-export function People({ people, bans = null, now = realNow }: Props) {
+export function People({ people, bans = null, account = null, now = realNow }: Props) {
   const { state } = useAuth();
   const me = state.status === "signed-in" ? state.session.user.id : "";
   const read = useMemo(
@@ -257,6 +261,8 @@ export function People({ people, bans = null, now = realNow }: Props) {
             onAsk={ask}
           />
           {bans && ready.concerns.length === 0 && <ConcernList concerns={ready.concerns} now={at} />}
+          {/* Who is on the way out, read again after a ban or a role, either of which cancels a removal. */}
+          <LeavingList account={account} readAgain={again} now={at} />
           <section className="organize-checkin" aria-labelledby="people-changes">
             <h2 className="label" id="people-changes">
               Recent role changes

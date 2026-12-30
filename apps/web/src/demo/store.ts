@@ -90,6 +90,15 @@ export interface Saved {
   bans: DemoBan[];
   /** The concerns organizers have flagged for the admins. */
   concerns: DemoConcern[];
+  /** The accounts whose own player asked for them to be deleted, by user id: when each would go. */
+  removals: Partial<Record<string, string>>;
+}
+
+/** Takes an account off the demo's list for removal: kept by its player, or cancelled by a ban or a role as in the database. */
+export function withoutRemoval(removals: Saved["removals"], userId: string): Saved["removals"] {
+  const kept = { ...removals };
+  delete kept[userId];
+  return kept;
 }
 
 const KEY = "fscc-demo";
@@ -126,6 +135,7 @@ const fresh = (): Saved => ({
   heard: {},
   bans: startingBans(new Date()),
   concerns: startingConcerns(new Date()),
+  removals: {},
 });
 
 export type DemoStorage = Pick<globalThis.Storage, "getItem" | "setItem">;
@@ -237,6 +247,7 @@ export function demoStore(storage: DemoStorage, delayMs: number): DemoStore {
       const person = viewer();
       if (!person) return null;
       const ban = store.banOf(person.id);
+      const removeAfter = state.removals[person.id];
       return {
         user: { id: person.id, email: state.emails[person.id] ?? person.email },
         profile: { displayName: profileOf(person).displayName, confirmed: confirmedOf(person), termsVersion: termsOf(person) },
@@ -246,9 +257,11 @@ export function demoStore(storage: DemoStorage, delayMs: number): DemoStore {
         // As sees_members() says it: the two newcomers see no other member until
         // they check in. The database keeps a first check-in for good; the demo, which keeps
         // nothing, goes by tonight's.
-        ...(!ban && (person.id === PEOPLE.new.id || person.id === PEOPLE.google.id) && !state.attendance[person.id]?.checkedIn
+        ...(!ban && !removeAfter && (person.id === PEOPLE.new.id || person.id === PEOPLE.google.id) && !state.attendance[person.id]?.checkedIn
           ? { newHere: true as const }
           : {}),
+        // As account_removals says it: marked for removal, and when, until the player keeps the account.
+        ...(removeAfter ? { leaving: { removeAfter } } : {}),
       };
     },
     profileOf,

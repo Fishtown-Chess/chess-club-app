@@ -5,6 +5,7 @@
 //   none      no settings and no demo: the app loads, signed out, and says sign-in opens soon
 //
 // Real settings always win, so a build that can reach Supabase can never be a demo. main.tsx decides.
+import type { AccountStore } from "./account/account";
 import type { SessionSource, SignInMethods } from "./auth/auth";
 import type { BanStore } from "./bans/bans";
 import type { CalendarStore } from "./calendar/calendar";
@@ -42,6 +43,8 @@ export interface Backend {
   leagues: LeagueStore | null;
   /** Everyone in the club, by name. */
   roster: RosterStore | null;
+  /** The player's own request to have their account deleted, and keeping it after all. */
+  account: AccountStore | null;
   /** Set only in a demo: what the demo bar uses to switch who is signed in. */
   demo: DemoControls | null;
 }

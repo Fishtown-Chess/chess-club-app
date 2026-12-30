@@ -5,9 +5,10 @@
 import { about } from "@club/wording/about";
 import { faq } from "@club/wording/faq";
 import { landing } from "@club/wording/landing";
+import { leaving } from "@club/wording/leaving";
 import { privacy } from "@club/wording/privacy";
 import { rules } from "@club/wording/rules";
 import { terms } from "@club/wording/terms";
 import type { Wording } from "./types";
 
-export const CLUB_WORDING: Wording = { landing, about, rules, terms, privacy, faq };
+export const CLUB_WORDING: Wording = { landing, about, rules, terms, privacy, leaving, faq };

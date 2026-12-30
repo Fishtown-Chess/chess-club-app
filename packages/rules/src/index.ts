@@ -77,6 +77,7 @@ export {
   pairingRefusedMessage,
   type CasualNightAnswer,
   type CloseLadderNightAnswer,
+  type AccountAnswer,
   type FunctionErrorCode,
   type LadderNightStatus,
   type LadderPositionView,

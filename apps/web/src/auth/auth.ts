@@ -24,6 +24,13 @@ export interface Session {
    * or admin, and where it could not be read; the database decides either way (`sees_members()`).
    */
   newHere?: true;
+  /**
+   * Set while the account is marked for removal: the player tapped "Delete my account", and it
+   * goes at `removeAfter` unless they keep it. Left out when it is not marked, or that could not be
+   * read. The app shows a marked account one page, with the date and "Keep my account"; the
+   * database refuses its sign-ups and check-ins, whatever the browser does.
+   */
+  leaving?: { removeAfter: string };
 }
 
 /** Where sessions come from. Supabase Auth implements it in supabase-auth.ts; tests pass a fake. */

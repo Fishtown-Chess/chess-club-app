@@ -298,6 +298,8 @@ export const through = {
   people: (someone: Person, body: Record<string, unknown>) => call("people", { token: someone.token, body }),
   // A season, or a league with who runs it, through the leagues function.
   leagues: (someone: Person, body: Record<string, unknown>) => call("leagues", { token: someone.token, body }),
+  // "Delete my account" and "Keep my account", through the account function.
+  account: (someone: Person, body: Record<string, unknown>) => call("account", { token: someone.token, body }),
   // A draft deleted, through save-night.
   deleteDraft: (someone: Person, eventId: string) =>
     call("save-night", { token: someone.token, body: { eventId, deleteDraft: true } }),

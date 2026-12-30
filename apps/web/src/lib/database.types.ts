@@ -23,7 +23,27 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "audit_log": {
+            "account_removals": {
+                  Row: {
+                    "asked_at": string,"last_refusal": string | null,"last_refusal_message": string | null,"last_tried_at": string | null,"remove_after": string,"tries": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asked_at"?: string,"last_refusal"?: string | null,"last_refusal_message"?: string | null,"last_tried_at"?: string | null,"remove_after"?: string,"tries"?: number,"user_id": string
+                  }
+                  Update: {
+                    "asked_at"?: string,"last_refusal"?: string | null,"last_refusal_message"?: string | null,"last_tried_at"?: string | null,"remove_after"?: string,"tries"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_removals_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"audit_log": {
                   Row: {
                     "action": string,"actor_id": string,"actor_role": Database["public"]['Enums']["app_role"],"created_at": string,"id": number,"new_value": Json | null,"old_value": Json | null,"row_id": string,"table_name": string
                   }
@@ -908,6 +928,9 @@ isOneToOne: false
 "apply_game_rating":
 { Args: { "g": Omit<Database["public"]['Tables']["games"]['Row'], Database["public"]['Tables']["games"]['ComputedFields']> }; Returns: undefined
                            },
+"ask_to_remove_account_as":
+{ Args: { "p_actor": string,"p_confirm_name": string }; Returns: Json
+                           },
 "attendance_lock":
 { Args: { "p_event": string,"p_user": string }; Returns: undefined
                            },
@@ -1085,6 +1108,9 @@ isOneToOne: false
 "is_organizer":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"keep_account_as":
+{ Args: { "p_actor": string }; Returns: Json
+                           },
 "keepalive":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1252,6 +1278,12 @@ isOneToOne: false
                            },
 "remind_of_meetups":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"removal_asked":
+{ Args: { "p_player": string }; Returns: boolean
+                           },
+"remove_accounts_due":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "remove_player":
 { Args: { "p_actor"?: string,"p_confirm_name": string,"p_player": string }; Returns: Json

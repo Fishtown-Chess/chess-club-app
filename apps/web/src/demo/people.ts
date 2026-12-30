@@ -4,7 +4,7 @@ import type { Role } from "../auth/roles";
 import { RECENT_CHANGES, roleAction, type ClubPerson, type PeopleStore, type RoleChange } from "../people/people";
 import { demoPeople } from "./demo-night";
 import { personById, PERSONAS } from "./personas";
-import type { DemoStore } from "./store";
+import { withoutRemoval, type DemoStore } from "./store";
 
 /**
  * Every member in the demo: the personas who have saved a profile, then the seed's players and the
@@ -62,7 +62,12 @@ export function demoPeopleStore(store: DemoStore): PeopleStore {
         to,
       };
       store.change(
-        { roleEdits: { ...roleEdits, [userId]: to }, roleChanges: [entry, ...roleChanges].slice(0, RECENT_CHANGES) },
+        {
+          roleEdits: { ...roleEdits, [userId]: to },
+          roleChanges: [entry, ...roleChanges].slice(0, RECENT_CHANGES),
+          // As in the database: an organizer does not delete themselves, so the role cancels a removal they asked for.
+          ...(organizer ? { removals: withoutRemoval(store.state.removals, userId) } : {}),
+        },
         // A persona's role is part of its session: the header and the guards follow it.
         personById(userId) !== undefined,
       );

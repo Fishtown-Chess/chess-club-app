@@ -58,7 +58,7 @@ describe("what we keep about you", () => {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
     expect(screen.getByText(/Nobody sees your email in the app/)).toBeInTheDocument();
-    expect(screen.getByText(/The games you played stay, with your name taken off/)).toBeInTheDocument();
+    expect(screen.getByText(/The games you played, with your name taken off/)).toBeInTheDocument();
   });
 
   it("says what the phone keeps, and that the answer about the home screen stays there", () => {
@@ -95,7 +95,7 @@ describe("what we keep about you", () => {
     expect(feed).toHaveTextContent("shows the meetups you have a space on, from about three months back, to anyone who has the address");
     expect(feed).toHaveTextContent("Make a new address on your profile and the old one stops working at once, which turns it off.");
     expect(screen.getByText(/^The links in our emails carry your other code/)).toHaveTextContent("to turn your calendar emails off, or to open a meetup's calendar file");
-    expect(screen.getByText(/To leave/)).toHaveTextContent("your calendar codes, so your calendar's address stops working");
+    expect(screen.getByText(/and your calendar codes, so your calendar's address stops working\./)).toBeInTheDocument();
   });
 
   it("says how long a backup keeps what was removed", () => {
@@ -126,19 +126,21 @@ describe("what we keep about you", () => {
 
   it("says what leaving does with what a player said about a night", () => {
     show("signed-out");
-    const line = screen.getByText(/What you said about a meetup stays too/);
-    expect(line).toHaveTextContent("It never had your name on it, so we can't tell which answers were yours");
-    expect(line).toHaveTextContent("tell an organizer what it said and an admin will delete it");
-    expect(line).toHaveTextContent("The list of meetups you answered about, and of notes you closed, goes with your account");
+    expect(screen.getByText(/^What you said about a meetup\./)).toHaveTextContent("It never had your name on it, so we can't tell which answers were yours");
+    expect(screen.getByText(/We can't show you again, or change, what you said about a meetup/)).toHaveTextContent(
+      "tell an organizer what it said and an admin will delete it",
+    );
+    expect(screen.getByText(/^The list of meetups you answered about, and of notes you closed/)).toBeInTheDocument();
   });
 
   it("says the notes a player wrote go with the account, and others' stay", () => {
     show("signed-out");
     // remove_player(): their disputes' reasons, claims' notes and club notes go.
-    const own = screen.getByText(/The notes you wrote go with your account too/);
+    const own = screen.getByText(/^The notes you wrote:/);
     expect(own).toHaveTextContent("why you disputed a result, what you added when you said an opponent didn't show");
     expect(own).toHaveTextContent("any note you posted to the club as an organizer");
-    expect(own).toHaveTextContent("The dispute or the claim itself stays, under “Former player”");
+    expect(screen.getByText(/^A dispute or a no-show claim you made, without its words/)).toHaveTextContent("as the record of how the game was settled");
+    expect(screen.getByText(/^The games you played, with your name taken off/)).toHaveTextContent("They read “Former player”.");
     expect(screen.getByText(/Notes other players wrote about a game you played/)).toHaveTextContent(
       "If one names you, tell us what it said and an admin will delete the words.",
     );
@@ -205,9 +207,7 @@ describe("what we keep about you", () => {
     expect(line).toHaveTextContent("whether you came again within four weeks");
     // The database stores nothing, and refuses a player.
     expect(line).toHaveTextContent("It is worked out from your check-ins and games each time they look. Nothing more is kept for it, and it isn't shown to players.");
-    expect(screen.getByText(/The games you played stay, with your name taken off/)).toHaveTextContent(
-      "So do the meetups you came to, so the club's count of who was new and who came back does not change.",
-    );
+    expect(screen.getByText("The meetups you came to, so the club's count of who was new and who came back does not change.")).toBeInTheDocument();
   });
 
   it("says how they heard is kept, who sees it, and that it goes when they leave", () => {
@@ -218,7 +218,7 @@ describe("what we keep about you", () => {
       "Other players can't see it, and nobody can change it from the app.",
     );
     // It references the profile, which remove_player() deletes.
-    expect(screen.getByText(/What you said about a meetup stays too/)).toHaveTextContent("and so does how you heard about the club.");
+    expect(screen.getByText(/^The rating you gave us, how you heard about the club/)).toBeInTheDocument();
   });
 
   it("says exactly what hiding a rating does and does not do", () => {
@@ -238,7 +238,7 @@ describe("what we keep about you", () => {
     const not = screen.getByText(/^What hiding doesn.t hide/);
     expect(not).toHaveTextContent("your games, your results, and your place and points");
     expect(not).toHaveTextContent("could make a rough guess at yours");
-    expect(screen.getByText(/The games you played stay/)).toHaveTextContent("If you hid your rating, it stays hidden.");
+    expect(screen.getByText("If you hid your rating, it stays hidden.")).toBeInTheDocument();
   });
 
   // profiles.terms_version and terms_agreed_at, which only the player reads (my_terms_agreement()).
@@ -280,7 +280,7 @@ describe("what we keep about you", () => {
 
   it("sends people to an organizer while the club has no address", () => {
     show("signed-out");
-    expect(screen.getByText(/To leave, ask an organizer at a club meetup\./)).toBeInTheDocument();
+    expect(screen.getByText(/Or ask an organizer at a club meetup, and one of the club's admins deletes it for you/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /@/ })).toBeNull();
   });
 
