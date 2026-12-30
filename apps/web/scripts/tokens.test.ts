@@ -27,6 +27,28 @@ describe("tokensToCss", () => {
     }
   });
 
+  it("keeps each trophy's metal at 3:1 or more against the ground it stands on, in both themes", () => {
+    // WCAG's contrast ratio between two colours written as #RRGGBB.
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+        return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      }) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (one: string, other: string) => {
+      const [light, dark] = [luminance(one), luminance(other)].sort((a, b) => b - a) as [number, number];
+      return (light + 0.05) / (dark + 0.05);
+    };
+    const value = (name: string) => real.color.tokens.find((t) => t.name === name)!.value;
+    for (const metal of ["gold", "silver", "bronze"]) {
+      for (const ground of ["ground", "ground-raised"]) {
+        expect(contrast(value(metal).dark, value(ground).dark)).toBeGreaterThanOrEqual(3);
+        expect(contrast(value(metal).light, value(ground).light)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it("builds type styles as font shorthands on the right family", () => {
     expect(css).toContain("--font-display: ");
     expect(css).toContain("--type-display-l: 400 44px/48px var(--font-display);");

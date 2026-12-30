@@ -46,7 +46,7 @@ Six rules for every screen in the app. Check a change against them before it shi
 Where the rules stand:
 
 - **1, your next move first:** kept. The player's board leads during a round, and before check-in, whether they are on the list (see ListCard).
-- **2, red means live or waiting on you:** kept. A closed night no longer carries red. The newest red is all about a player not on the list yet: the card's edge and label, the strip under the header, and Tonight's dot.
+- **2, red means live or waiting on you:** kept. The organizer's "Award the trophies" is a notice with the red edge while a season that is over waits on them. A closed night no longer carries red. The newest red is all about a player not on the list yet: the card's edge and label, the strip under the header, and Tonight's dot.
 - **3, unsettled looks unsettled:** kept, on every screen that shows a result: the boards list, the night's table, the big screen and the organizer's results board all draw a result inside its window dimmed with a dashed "waiting" (or "disputed") tag (see WaitingMark).
 - **4, numbers that line up:** kept.
 - **5, nothing big on one tap:** kept. A role, closing a night, a ban, moving someone up the waitlist out of turn and a player's name ask in the shared sheet (`apps/web/src/lib/Sheet.tsx`, see Sheet). The organizer's one-tap actions (a result, a check-in, marking someone as left, a bye) offer Undo for about ten seconds instead.
@@ -60,7 +60,7 @@ Where the rules stand:
 
 The ground is the darkest colour. Set pages on `ground`, words in `text` and use `red` as the single accent. The Night theme is the default for everything; the Paper theme exists for light print jobs and is not offered in the app.
 
-- Three colors at once at most: the ground, the text and the accent.
+- Three colors at once at most: the ground, the text and the accent. The one exception is a season's trophies: `gold`, `silver` and `bronze` are tokens of their own, used on a trophy and nowhere else, each at least 3:1 against `ground` and `ground-raised` (see Trophies).
 - `red` goes on the mark, the edges that mark what matters, and the dot on Tonight while the player isn't on the list. It carries text only at 24px and up.
 - `red-text` is red that carries small words: problems and the focus ring.
 - `text-muted` is for secondary words: dates, hints, labels, "(you)".
@@ -107,11 +107,11 @@ One `h1` per screen in `display-l`. Numbers in tables use tabular figures.
 
 ### Motion
 
-The app moves in three places and no others: a sheet or tray rises as it opens and the page dims behind it, in 200ms; a colour or a switch's knob changes in 150ms; and the loading clock runs. Nothing else loops, and all of it is off under reduced motion, where the clock is shown still. Beside the loading line the clock runs as a real chess clock does: one side's hand ticks 6° a second, and every 3.5 seconds the buttons swap and the other side runs. It is CSS only, and it means "loading", nothing else: it is not a decoration.
+The app moves in four places and no others: a sheet or tray rises as it opens and the page dims behind it, in 200ms; a colour or a switch's knob changes in 150ms; the loading clock runs; and a season's trophies are revealed, once, when a member first opens the season after they are awarded: bronze, then silver, then gold, each rising into place in 700ms, about six seconds in all, with "Skip" beside it and "Watch again" after (see Trophies). Nothing but the clock loops, and all of it is off under reduced motion, where the clock is shown still and the three trophies are shown standing. Beside the loading line the clock runs as a real chess clock does: one side's hand ticks 6° a second, and every 3.5 seconds the buttons swap and the other side runs. It is CSS only, and it means "loading", nothing else: it is not a decoration.
 
 ## Marks
 
-The header shows the club's mark at 40 by 28 beside its name in `label`. The core's is a pawn; a club's own comes from `club/theme/`. The loading clock is the app's, 24px tall and 35 wide, and a theme does not change it (see Motion).
+The header shows the club's mark at 40 by 28 beside its name in `label`. The core's is a pawn; a club's own comes from `club/theme/`. The loading clock is the app's, 24px tall and 35 wide, and a theme does not change it (see Motion). The trophy is the app's too: one line drawing in three metals, whose colours a theme may change (see Trophies).
 
 ## Iconography
 
