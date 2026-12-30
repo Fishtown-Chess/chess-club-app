@@ -66,8 +66,11 @@ interface Played {
   nights: Omit<DemoPastNight, "night">[];
   /** What each rated game moved, by game id, in whole points. */
   changes: Map<string, { white: number; black: number }>;
-  /** Where each player's rating stood when the season ended: how many rated games, and how sure. */
-  standing: Map<string, { games: number; deviation: number }>;
+  /**
+   * Where each player's rating stood when the season ended: how many rated games, how sure, and the
+   * rating the replay started them on and left them on, for the season's rating-gain award.
+   */
+  standing: Map<string, { games: number; deviation: number; from: number; to: number }>;
 }
 
 let played: Played | null = null;
@@ -152,7 +155,14 @@ function play(): Played {
     nights.push({ rounds, results: swissNightResults(here, history) });
   }
 
-  const standing = new Map([...ratings].map(([id, rating]) => [id, { games: rating.games, deviation: rating.deviation }]));
+  const standing = new Map(
+    // A history is strung backwards from the rating a player started this season on (see the top of
+    // the file), so that is where last season left them, and it began as far back as the replay moved them.
+    [...ratings].map(([id, rating]) => {
+      const to = demoRating(id);
+      return [id, { games: rating.games, deviation: rating.deviation, from: to - (shownRating(rating.rating) - to), to }];
+    }),
+  );
   return { nights, changes, standing };
 }
 
@@ -201,8 +211,8 @@ export function lastSeasonChange(gameId: string): { white: number; black: number
   return played.changes.get(gameId);
 }
 
-/** How many rated games a player had last season, and how sure their rating was by its end. Null for someone who was not there. */
-export function lastSeasonStanding(userId: string): { games: number; deviation: number } | null {
+/** How many rated games a player had last season, how sure their rating was by its end, and where it started and ended. Null for someone who was not there. */
+export function lastSeasonStanding(userId: string): { games: number; deviation: number; from: number; to: number } | null {
   played ??= play();
   return played.standing.get(userId) ?? null;
 }

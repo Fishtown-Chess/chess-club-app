@@ -256,12 +256,12 @@ export function supabaseProfiles(client: SupabaseClient<Database>): ProfileStore
       if (games.error) throw games.error;
       if (standings.error) throw standings.error;
 
-      // Everyone's points in those seasons, for the player's place in each.
+      // Everyone's points and meetups in those seasons, for the player's place in each.
       const seasonIds = standings.data.map((row) => row.season_id);
       const everyone =
         seasonIds.length > 0
-          ? await client.from("season_standings").select("season_id, points").in("season_id", seasonIds)
-          : { data: [] as { season_id: string; points: number }[], error: null };
+          ? await client.from("season_standings").select("season_id, points, nights_played").in("season_id", seasonIds)
+          : { data: [] as { season_id: string; points: number; nights_played: number }[], error: null };
       if (everyone.error) throw everyone.error;
 
       const changes = new Map(history.data.map((row) => [row.game_id, row.rating_after - row.rating_before]));
@@ -287,8 +287,10 @@ export function supabaseProfiles(client: SupabaseClient<Database>): ProfileStore
           .map((row) => ({
             season: { id: row.season_id, name: row.seasons.name, startsOn: row.seasons.starts_on },
             place: seasonPlace(
-              row.points,
-              everyone.data.filter((other) => other.season_id === row.season_id).map((other) => other.points),
+              { points: row.points, nightsPlayed: row.nights_played },
+              everyone.data
+                .filter((other) => other.season_id === row.season_id)
+                .map((other) => ({ points: other.points, nightsPlayed: other.nights_played })),
             ),
             points: row.points,
             nightsPlayed: row.nights_played,

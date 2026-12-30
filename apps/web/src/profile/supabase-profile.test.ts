@@ -405,11 +405,11 @@ describe("supabaseProfiles.loadCard", () => {
       },
       {
         data: [
-          { season_id: "s-spring", points: 20 },
-          { season_id: "s-spring", points: 30 },
-          { season_id: "s-autumn", points: 36 },
-          { season_id: "s-autumn", points: 36 },
-          { season_id: "s-autumn", points: 50 },
+          { season_id: "s-spring", points: 20, nights_played: 2 },
+          { season_id: "s-spring", points: 30, nights_played: 2 },
+          { season_id: "s-autumn", points: 36, nights_played: 3 },
+          { season_id: "s-autumn", points: 36, nights_played: 3 },
+          { season_id: "s-autumn", points: 50, nights_played: 3 },
         ],
         error: null,
       },
@@ -431,7 +431,7 @@ describe("supabaseProfiles.loadCard", () => {
       ],
       ["games", ["select", "id, white_id, black_id, result"], ["or", `white_id.eq.${ANA},black_id.eq.${ANA}`], ["eq", "result_status", "final"]],
       ["season_standings", ["select", "season_id, points, nights_played, seasons(name, starts_on)"], ["eq", "user_id", ANA]],
-      ["season_standings", ["select", "season_id, points"], ["in", "season_id", ["s-spring", "s-autumn"]]],
+      ["season_standings", ["select", "season_id, points, nights_played"], ["in", "season_id", ["s-spring", "s-autumn"]]],
     ]);
     expect(JSON.stringify(fake.calls)).not.toMatch(/email/);
   });

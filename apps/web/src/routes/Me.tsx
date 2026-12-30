@@ -14,7 +14,9 @@ import type { PlayerCard } from "../profile/card";
 import { GAMES_TITLE, GameHistory } from "./GameHistory";
 import { YOUR_GAMES_PATH } from "./YourGames";
 import { ClubRating, RecordSection, SeasonsSection } from "./PlayerCard";
+import { TrophiesRow } from "./TrophiesRow";
 import { YourCalendar } from "./YourCalendar";
+import type { TrophyStore } from "../trophies/trophies";
 import {
   RATING_MAX,
   RATING_MIN,
@@ -71,6 +73,8 @@ interface Props {
   profiles: ProfileStore | null;
   /** The player's calendar feed. Left out, or null with no backend, for no "Your calendar". */
   calendar?: CalendarStore | null;
+  /** The player's trophies and season awards. Left out, the profile shows none. */
+  trophies?: TrophyStore | null;
   /** The time, for the tests. */
   now?: () => Date;
 }
@@ -142,15 +146,16 @@ function YourRating({ loaded, card, now }: { loaded: Loaded<ClubRatingRecord>; c
 }
 
 /**
- * The rest of the player's card under the rating: their record, and their seasons, each a
+ * The rest of the player's card under the rating: their record, their trophies, and their seasons, each a
  * link to its table with their row marked. Nothing until it has arrived, and nothing if it could
  * not be: the rating and the games stand on their own.
  */
-function YourCard({ loaded }: { loaded: Loaded<PlayerCard | null> }) {
+function YourCard({ loaded, trophies }: { loaded: Loaded<PlayerCard | null>; trophies: TrophyStore | null }) {
   if (loaded.name !== "ready" || loaded.value === null) return null;
   return (
     <>
       <RecordSection record={loaded.value.record} hidden={false} />
+      <TrophiesRow trophies={trophies} userId={loaded.value.player.userId} />
       <SeasonsSection seasons={loaded.value.seasons} userId={loaded.value.player.userId} />
     </>
   );
@@ -210,7 +215,7 @@ function HowRatingsWork({ open }: { open: boolean }) {
 }
 
 /** Use inside RequireSession. The player's club rating, and their own name and outside rating. */
-export function Me({ profiles, calendar = null, now = realNow }: Props) {
+export function Me({ profiles, calendar = null, trophies = null, now = realNow }: Props) {
   const { state, refresh } = useAuth();
   const navigate = useNavigate();
   const session = state.status === "signed-in" ? state.session : null;
@@ -393,7 +398,7 @@ export function Me({ profiles, calendar = null, now = realNow }: Props) {
       {/* A returning player comes here for their rating more often than to change their name,
           and it leads with the same card everyone else sees of them. */}
       {showRating && <YourRating loaded={rating} card={card} now={now} />}
-      {showRating && <YourCard loaded={card} />}
+      {showRating && <YourCard loaded={card} trophies={trophies} />}
       {visit !== "editing" && <p>{INTROS[visit]}</p>}
 
       <form onSubmit={(event) => void save(event)} noValidate>

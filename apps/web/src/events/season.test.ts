@@ -91,6 +91,16 @@ describe("the season's table", () => {
     ]);
   });
 
+  it("puts the fewer meetups first between players level on points, as the season's trophies go", () => {
+    const places = seasonPlaces([{ ...row("Cy", 20), nightsPlayed: 3 }, { ...row("Ana", 20), nightsPlayed: 3 }, { ...row("Dee", 20), nightsPlayed: 2 }, row("Ben", 34)]);
+    expect(places.map((p) => [p.displayName, p.place])).toEqual([
+      ["Ben", 1],
+      ["Dee", 2],
+      ["Ana", 3],
+      ["Cy", 3],
+    ]);
+  });
+
   it("writes the dates plainly, with both years across a new year", () => {
     expect(seasonDates(autumn)).toBe("September 5 to October 31, 2026");
     expect(seasonDates(winter)).toBe("November 7, 2026 to January 9, 2027");

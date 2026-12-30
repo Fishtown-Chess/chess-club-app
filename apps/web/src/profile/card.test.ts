@@ -70,10 +70,17 @@ describe("the record", () => {
 });
 
 describe("a season's place", () => {
+  const line = (points: number, nightsPlayed = 3) => ({ points, nightsPlayed });
+
   it("is one more than how many have more points, so players level share a place", () => {
-    expect(seasonPlace(36, [50, 36, 36, 20])).toBe(2);
-    expect(seasonPlace(50, [50, 36])).toBe(1);
-    expect(seasonPlace(20, [50, 36, 36, 20])).toBe(4);
+    expect(seasonPlace(line(36), [50, 36, 36, 20].map((points) => line(points)))).toBe(2);
+    expect(seasonPlace(line(50), [line(50), line(36)])).toBe(1);
+    expect(seasonPlace(line(20), [50, 36, 36, 20].map((points) => line(points)))).toBe(4);
+  });
+
+  it("puts the fewer meetups first between players level on points, as the trophies go", () => {
+    expect(seasonPlace(line(36, 3), [line(50, 3), line(36, 2), line(36, 3)])).toBe(3);
+    expect(seasonPlace(line(36, 2), [line(50, 3), line(36, 2), line(36, 3)])).toBe(2);
   });
 });
 

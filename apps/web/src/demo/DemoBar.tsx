@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import type { DemoControls, DemoPerson } from "./demo";
 import { DEMO_SPACES, type DemoNight } from "./demo-night";
+import { DEMO_LAST_SEASON_ID } from "./last-season";
 
 const VIEWS: readonly { value: DemoPerson | "out"; label: string }[] = [
   { value: "out", label: "Signed out" },
@@ -242,6 +243,13 @@ export function DemoBar({ demo, reload = hardReload }: Props) {
           <span>
             Code in the email: <strong className="demo-code">{codeWaiting}</strong>
           </span>
+        )}
+        {/* Last season is over and in no list: its page is where an organizer awards its trophies,
+            and where everyone then sees who won. */}
+        {signedInAs && (
+          <button type="button" onClick={() => reload(`/season/${DEMO_LAST_SEASON_ID}`)}>
+            Open last season
+          </button>
         )}
         <button
           type="button"

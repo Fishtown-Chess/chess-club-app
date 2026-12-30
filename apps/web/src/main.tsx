@@ -20,6 +20,7 @@ import { watchInstallPrompt } from "./install/install";
 import { supabaseOrganize } from "./organize/supabase-organize";
 import { supabasePeople } from "./people/supabase-people";
 import { supabaseRoster } from "./roster/supabase-roster";
+import { supabaseTrophies } from "./trophies/supabase-trophies";
 import { supabaseProfiles } from "./profile/supabase-profile";
 import { startPageViews } from "./lib/page-views";
 import { SettingUp } from "./lib/Waiting";
@@ -99,6 +100,7 @@ async function connect(): Promise<{ backend: Backend; DemoBar: typeof import("./
         calendar: null,
         leagues: null,
         roster: null,
+        trophies: null,
         demo: null,
       },
       DemoBar: null,
@@ -125,6 +127,7 @@ async function connect(): Promise<{ backend: Backend; DemoBar: typeof import("./
     calendar: supabaseCalendar(client, config.supabaseUrl),
     leagues: supabaseLeagues(client),
     roster: supabaseRoster(client),
+    trophies: supabaseTrophies(client),
     demo: null,
   };
   // Who the club is, before anything is drawn: at once from the last visit, or from the database

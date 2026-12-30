@@ -68,6 +68,8 @@ export interface Saved {
   madeNights: OrganizerNight[];
   /** Seasons an organizer has made in the demo. */
   madeSeasons: Season[];
+  /** When each season's trophies were awarded in the demo, by season id: an ISO timestamp. */
+  awardedSeasons: Partial<Record<string, string>>;
   /** What an organizer changed about the demo's own night: its name, place, rounds and time control. */
   nightEdits: Partial<Pick<Night, "name" | "location" | "address" | "rounds" | "timeControl" | "spaces" | "spacesGraceMinutes" | "format" | "autoRounds" | "accelerated" | "splitRating" | "nextRoundHeld" | "heldSections" | "boards">>;
   /** What an organizer changed about the demo's own season. */
@@ -115,6 +117,7 @@ const fresh = (): Saved => ({
   ladderNight: null,
   madeNights: [],
   madeSeasons: [],
+  awardedSeasons: {},
   nightEdits: {},
   seasonEdits: {},
   kidsSeasonEdits: {},

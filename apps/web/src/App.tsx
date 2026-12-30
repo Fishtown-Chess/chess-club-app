@@ -26,6 +26,7 @@ import type { OrganizerStore } from "./organize/organize";
 import type { PeopleStore } from "./people/people";
 import { needsProfile, type ProfileStore } from "./profile/profile";
 import { ROSTER_PATH, type RosterStore } from "./roster/roster";
+import type { TrophyStore } from "./trophies/trophies";
 import { RequireMember, RequireName, RequireRole, RequireSession, RequireSignedOut } from "./routes/guards";
 import { About } from "./routes/About";
 import { Home } from "./routes/Home";
@@ -267,6 +268,8 @@ interface BackendProps {
   leagues?: LeagueStore | null;
   /** Everyone in the club, by name. Left out in a build with no backend. */
   roster?: RosterStore | null;
+  /** A season's trophies and awards. Left out in a build with no backend. */
+  trophies?: TrophyStore | null;
 }
 
 function AppRoutes({
@@ -283,6 +286,7 @@ function AppRoutes({
   calendar = null,
   leagues = null,
   roster = null,
+  trophies = null,
 }: BackendProps) {
   return (
     <Routes>
@@ -305,9 +309,9 @@ function AppRoutes({
         {/* Signed out, "/" is the club's homepage, with the next nights on it; but a sign-in
             link that came back with an error goes to sign in, which says what went wrong. */}
         <Route element={<RequireSession profiles={profiles} front={returnError ? null : <Landing events={events} />} />}>
-          <Route path="me" element={<Me profiles={profiles} calendar={calendar} />} />
+          <Route path="me" element={<Me profiles={profiles} calendar={calendar} trophies={trophies} />} />
           <Route element={<RequireName />}>
-            <Route index element={<Home events={events} feedback={feedback} leagues={leagues} />} />
+            <Route index element={<Home events={events} feedback={feedback} leagues={leagues} trophies={trophies} />} />
             {/* The player's games on a page of their own, which a phone's profile leads to. */}
             <Route path={YOUR_GAMES_PATH.slice(1)} element={<YourGames profiles={profiles} />} />
             {/* A new account's step after its first save of the profile. */}
@@ -316,13 +320,13 @@ function AppRoutes({
             {/* About other members, so not for an account that has never checked in. */}
             <Route element={<RequireMember />}>
               <Route path="nights/:id" element={<NightRoute events={events} />} />
-              <Route path="season" element={<SeasonRoute events={events} leagues={leagues} />} />
-              <Route path="season/:id" element={<SeasonRoute events={events} leagues={leagues} />} />
+              <Route path="season" element={<SeasonRoute events={events} leagues={leagues} trophies={trophies} />} />
+              <Route path="season/:id" element={<SeasonRoute events={events} leagues={leagues} trophies={trophies} />} />
               <Route path="season/:id/ladder" element={<LadderRoute events={events} />} />
               {/* Everyone in the club, by name. */}
               <Route path={ROSTER_PATH.slice(1)} element={<Roster roster={roster} />} />
               {/* Any player's card, opened from a name. */}
-              <Route path="players/:id" element={<PlayerCardRoute profiles={profiles} />} />
+              <Route path="players/:id" element={<PlayerCardRoute profiles={profiles} trophies={trophies} />} />
             </Route>
             <Route path="leagues/:slug" element={<LeagueRoute leagues={leagues} />} />
             <Route element={<RequireRole allow={canOrganize} />}>

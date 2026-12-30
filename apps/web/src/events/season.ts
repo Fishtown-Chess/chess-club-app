@@ -119,13 +119,15 @@ export function seasonState(season: Season, now: Date): "under-way" | "finished"
 }
 
 /**
- * The table in order: most points first, players level on points sharing a place, and then by
- * name. Places are the only thing worked out here: the points are the database's.
+ * The table in order: most points first, then the fewer meetups those points took, which is the
+ * order the season's trophies go by (season_podium_of()). Players level on both share a place, and
+ * are listed by name. Places are the only thing worked out here: the points are the database's.
  */
 export function seasonPlaces(standings: readonly SeasonStanding[]): (SeasonStanding & { place: number })[] {
-  const ordered = [...standings].sort((a, b) => b.points - a.points || a.displayName.localeCompare(b.displayName));
-  // Level on points, level in place: each shares the place of the first of them.
-  return ordered.map((standing) => ({ ...standing, place: ordered.findIndex((other) => other.points === standing.points) + 1 }));
+  const ahead = (a: SeasonStanding, b: SeasonStanding) => b.points - a.points || a.nightsPlayed - b.nightsPlayed;
+  const ordered = [...standings].sort((a, b) => ahead(a, b) || a.displayName.localeCompare(b.displayName));
+  // Level on points and meetups, level in place: each shares the place of the first of them.
+  return ordered.map((standing) => ({ ...standing, place: ordered.findIndex((other) => ahead(other, standing) === 0) + 1 }));
 }
 
 /**
@@ -143,7 +145,7 @@ const day = (iso: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...options }).format(new Date(`${iso}T12:00:00Z`));
 
 /** "October 31 to December 26, 2026", or across a new year, "November 1, 2026 to January 9, 2027". */
-export function seasonDates(season: Season): string {
+export function seasonDates(season: Pick<Season, "startsOn" | "endsOn">): string {
   const sameYear = season.startsOn.slice(0, 4) === season.endsOn.slice(0, 4);
   const from = day(season.startsOn, sameYear ? { month: "long", day: "numeric" } : { month: "long", day: "numeric", year: "numeric" });
   return `${from} to ${day(season.endsOn, { month: "long", day: "numeric", year: "numeric" })}`;

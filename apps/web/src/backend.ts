@@ -18,6 +18,7 @@ import type { OrganizerStore } from "./organize/organize";
 import type { PeopleStore } from "./people/people";
 import type { ProfileStore } from "./profile/profile";
 import type { RosterStore } from "./roster/roster";
+import type { TrophyStore } from "./trophies/trophies";
 
 export interface Backend {
   source: SessionSource;
@@ -42,6 +43,8 @@ export interface Backend {
   leagues: LeagueStore | null;
   /** Everyone in the club, by name. */
   roster: RosterStore | null;
+  /** A season's trophies and awards, and the organizer's "Award the trophies". */
+  trophies: TrophyStore | null;
   /** Set only in a demo: what the demo bar uses to switch who is signed in. */
   demo: DemoControls | null;
 }
