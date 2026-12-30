@@ -7,6 +7,7 @@ import {
   movedEmail,
   movedInEmail,
   nightWhen,
+  reminderEmail,
   seasonEmail,
   signupEmail,
   type CalendarEmail,
@@ -97,6 +98,55 @@ describe("the calendar emails", () => {
 
     it("greets a player with no name plainly", () => {
       expect(movedInEmail({ name: null, night, links, club }).text.startsWith("Hi,\n\nA space opened up on Thursday Swiss")).toBe(true);
+    });
+  });
+
+  describe("a reminder before a night", () => {
+    // 11:00 AM in Rookwood on the day: eight hours before the start.
+    const email = reminderEmail({ name: "Ellie Park", night, links, club, now: "2026-12-03T16:00:00Z" });
+
+    it("says the night is today and when, over the night as the confirmation has it", () => {
+      expect(email.subject).toBe("Today at 7:00 PM: Thursday Swiss");
+      expect(email.text).toContain("Hi Ellie Park,\n\nThursday Swiss is today at 7:00 PM. You're signed up.");
+      expect(email.text).toContain(
+        [
+          "When: Thursday, December 3, 2026, 7:00 PM (Rookwood time)",
+          "Where: The Back Room, 1200 Main St",
+          "Format: 5 rounds of Swiss, 10+0",
+          "Check-in opens at 6:30 PM.",
+        ].join("\n"),
+      );
+      expect(email.html).toMatch(/<p style="[^"]*color:#C9B896;">Today<\/p>/);
+      keepsTheVoice(email);
+      endsWithTheWayOut(email);
+    });
+
+    it("is the confirmation under another first line: the same facts, links and way to give the space up", () => {
+      const confirmation = signupEmail({ name: "Ellie Park", night, place: "in", links, club });
+      const after = (text: string) => text.slice(text.indexOf("When:"));
+      expect(after(email.text)).toBe(after(confirmation.text));
+      expect(email.html).toMatch(htmlLink(links.ics, "Add to calendar"));
+      expect(email.text).toContain(`The meetup in the app: ${APP}/nights/n-123`);
+    });
+
+    it("goes by the club's day, not the server's: an evening start is still today after midnight UTC", () => {
+      // 6:30 PM in Rookwood on the day is 11:30 PM UTC; the start is midnight UTC, the next day there.
+      expect(reminderEmail({ name: null, night, links, club, now: "2026-12-03T23:30:00Z" }).subject).toBe("Today at 7:00 PM: Thursday Swiss");
+    });
+
+    it("says tomorrow for a club that reminds a day ahead", () => {
+      const ahead = reminderEmail({ name: null, night, links, club, now: "2026-12-03T00:00:00Z" });
+      expect(ahead.subject).toBe("Tomorrow at 7:00 PM: Thursday Swiss");
+      expect(ahead.text.startsWith("Hi,\n\nThursday Swiss is tomorrow at 7:00 PM. You're signed up.")).toBe(true);
+      expect(ahead.html).toMatch(/<p style="[^"]*color:#C9B896;">Tomorrow<\/p>/);
+    });
+
+    it("names the day for a club that reminds further ahead", () => {
+      const ahead = reminderEmail({ name: null, night, links, club, now: "2026-12-01T00:00:00Z" });
+      expect(ahead.subject).toBe("Coming up: Thursday Swiss, Thursday, December 3");
+      expect(ahead.text).toContain("Thursday Swiss is on Thursday, December 3 at 7:00 PM. You're signed up.");
+      expect(ahead.html).toMatch(/<p style="[^"]*color:#C9B896;">Coming up<\/p>/);
+      keepsTheVoice(ahead);
     });
   });
 

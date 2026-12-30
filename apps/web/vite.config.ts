@@ -2,12 +2,16 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import { siteFiles } from "./scripts/site-files.ts";
 import { clubTheme } from "./scripts/theme.ts";
 
 // Builds to static files in apps/web/dist, which is what Cloudflare Pages serves.
 export default defineConfig({
   plugins: [
     react(),
+    // What the host and a search engine read: which addresses are real, the page for one that is
+    // not, robots.txt and the sitemap. Before the club's theme, whose public files are copied last.
+    siteFiles(),
     // The design tokens as CSS, the page's title and status bar colour, and the mark and icons:
     // a club's own from club/theme when the checkout has one, the core's plain ones when not.
     clubTheme(fileURLToPath(new URL("./src/tokens.css", import.meta.url))),

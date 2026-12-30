@@ -6,6 +6,7 @@ import {
   cancelledEmail,
   movedEmail,
   movedInEmail,
+  reminderEmail,
   seasonEmail,
   signupEmail,
 } from "../../../packages/rules/src/index.ts";
@@ -22,7 +23,7 @@ import { fromHeader, type SendingClub } from "../_shared/club.ts";
 /** One due email, as claim_calendar_emails() hands it over. */
 export interface DueEmail {
   id: number;
-  kind: "signup" | "season" | "moved" | "moved_in" | "cancelled";
+  kind: "signup" | "season" | "moved" | "moved_in" | "cancelled" | "reminder";
   attempts: number;
   email: string;
   display_name: string | null;
@@ -130,8 +131,11 @@ export interface Places {
   club: SendingClub;
 }
 
-/** The email for one due row, or why there is none. */
-export function messageFor(due: DueEmail, places: Places): Message | { problem: string } {
+/**
+ * The email for one due row, or why there is none. `now` is when it is being sent: a reminder says
+ * "today" or "tomorrow" by it.
+ */
+export function messageFor(due: DueEmail, places: Places, now: Date = new Date()): Message | { problem: string } {
   if (!due.link_token) return { problem: "the player has no link token" };
   // The email's link opens the web app's page, which asks first; the header goes to the function.
   const links = { app: places.app, unsubscribe: unsubscribePageUrl(places.app, due.link_token) };
@@ -157,6 +161,9 @@ export function messageFor(due: DueEmail, places: Places): Message | { problem: 
     } else if (due.kind === "moved_in") {
       // The waitlist moved them into a space.
       email = movedInEmail({ name, night, links: nightLinks, club });
+    } else if (due.kind === "reminder") {
+      // The confirmation over again, some hours before the start, for a club that has turned it on.
+      email = reminderEmail({ name, night, links: nightLinks, club, now: now.toISOString() });
     } else if (due.kind === "cancelled") {
       email = cancelledEmail({ name, night, links: nightLinks, club });
     } else {

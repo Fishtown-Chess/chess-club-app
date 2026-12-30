@@ -269,7 +269,11 @@ interface BackendProps {
   roster?: RosterStore | null;
 }
 
-function AppRoutes({
+/**
+ * Every address the app has a screen at. It calls no hook and only returns the routes, so that
+ * addresses.test.tsx can read the paths out of it and hold the build's list of them to these.
+ */
+export function AppRoutes({
   signIn = null,
   returnError = null,
   profiles = null,

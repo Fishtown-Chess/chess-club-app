@@ -6,7 +6,7 @@
 export interface Theme {
   /** The club's name: the page's title until the app is running, and the label on the door sheet. */
   name: string;
-  /** The site's front door, which the door code holds: https, the host, and nothing after the slash. */
+  /** The site's front door, which the door code holds and the sitemap is written for: https, the host, and nothing after the slash. */
   address: string;
   /** Colours of the palette this club changes, by token name. One it leaves out keeps the core's. */
   colors: Record<string, { dark: string; light: string }>;
