@@ -21,6 +21,8 @@ A new organizer runs no league until they are listed for one: after making someo
 
 ## Remove a player who asks
 
+A player can do this themselves: "Delete my account" at the foot of their profile marks the account, and the database removes it 30 days later ([below](#accounts-players-delete-themselves)). The steps here are for a player who writes to the club instead, for an organizer or an admin (made a player first), and for a suspended player, who is not offered the button. Removing by hand does not wait 30 days.
+
 `remove_player()` moves everything the player took part in to a placeholder ("Former player 3"), deletes the account and email, and leaves everyone else's results, standings and ratings exactly as they were. Don't delete the user from the Auth dashboard: it fails for anyone who has played and would not tidy the audit log.
 
 1. Make sure the request is from the player: an email from the address on the account, or in person at a club night.
@@ -42,6 +44,33 @@ A new organizer runs no league until they are listed for one: after making someo
 4. Tell the player it is done, and that the weekly backups lose their account as they expire, within 35 days. If a backup from before the removal is ever restored, run the removal again.
 
 What stays: their games under the placeholder, the nights' tables and the season, their disputes and no-show claims as the record of how each game was settled, their anonymous answers to "How was tonight?", and the audit log with the placeholder's id in place of theirs. What goes: their name, email, outside rating, role, the words of their disputes, claims and club notes, and the rows saying they answered, closed a note or can't make it.
+
+### Accounts players delete themselves
+
+A player's own "Delete my account" writes a row in `account_removals`, signs them out everywhere and takes back their sign-ups for meetups and seasons to come. For 30 days they can sign in and choose "Keep my account". Every day at 08:23 UTC the `remove-accounts-due` job runs `remove_accounts_due()`, which calls the same `remove_player()` as above for each account whose 30 days are up. The audit log then says "Former player N" removed their own account.
+
+Nothing here needs doing by hand unless the job is refused. An account it cannot remove stays whole, and the refusal is written on its row and shown in red on People, under "Deleting their account". The job tries again every day by itself. To see them all:
+
+```sql
+select p.display_name, r.asked_at, r.remove_after, r.tries, r.last_tried_at, r.last_refusal, r.last_refusal_message
+  from public.account_removals r join public.profiles p on p.id = r.user_id
+ order by r.remove_after;
+```
+
+What `last_refusal` means, and what to do:
+
+| Code | Why | What to do |
+| --- | --- | --- |
+| `FSC05` | They are checked in to, or paired in, a meetup that is still open: an organizer added them during their 30 days | Close the meetup, or take them out of it. The next day's run removes the account |
+| `FSA01`, `FSC06` | They are an organizer or an admin now | Nothing: making someone an organizer cancels their removal, so this shows only if a role was set in the SQL editor. Ask them what they want |
+| `FSA02` | A ban is in force on them | Nothing: a ban cancels the removal. As above, only after a change in the SQL editor |
+| anything else | The database refused for a reason of its own | Read `last_refusal_message`, and open an issue with it |
+
+To run the job now rather than wait for tomorrow: `select public.remove_accounts_due();`. It answers how many it removed and how many it was refused.
+
+To cancel a removal for a player who asks you to (they can also sign in and do it): `delete from public.account_removals where user_id = '<their id>';`. To remove them at once instead, run `remove_player()` as above with your own id.
+
+A ban, or making the player an organizer, cancels their removal: the account stays, and so does the ban. A banned player cannot start one. If a backup from before a removal is ever restored, the account is back with its row in `account_removals`, and the next day's run removes it again.
 
 ### Blank a note someone else wrote about them
 
