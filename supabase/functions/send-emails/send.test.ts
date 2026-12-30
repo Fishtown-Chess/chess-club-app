@@ -206,6 +206,29 @@ Deno.test("a player the waitlist moved into a space is told they are in, with th
   assertEquals(messageFor(due({ kind: "moved_in", night: null }), places), { problem: "the night is gone" });
 });
 
+Deno.test("a reminder is the confirmation's layout under a line that says how soon the night is", () => {
+  // 11:00 AM in Rookwood on the day of a 7:00 PM start.
+  const morning = new Date("2026-12-03T16:00:00Z");
+  const message = messageFor(due({ id: 13, kind: "reminder" }), places, morning);
+  assert(!("problem" in message));
+  assertEquals(message.subject, "Today at 7:00 PM: Thursday Swiss");
+  assertStringIncludes(message.text, "Hi Ellie,\n\nThursday Swiss is today at 7:00 PM. You're signed up.");
+  // From its facts on, word for word what the confirmation says: the same card, links and way out.
+  const confirmation = messageFor(due({ id: 13 }), places);
+  assert(!("problem" in confirmation));
+  const fromTheFacts = (text: string) => text.slice(text.indexOf("When:"));
+  assertEquals(fromTheFacts(message.text), fromTheFacts(confirmation.text));
+  assertStringIncludes(message.text, `Add to calendar: ${places.functions}/calendar?token=${TOKEN}&event=${night.id}`);
+  assertStringIncludes(message.text, `Stop calendar emails: ${places.app}/unsubscribe?token=${TOKEN}`);
+  assertEquals(message.unsubscribe, `${places.functions}/unsubscribe?token=${TOKEN}`);
+  assertEquals(message.idempotencyKey, "fscc-calendar-email-13-1");
+  // Sent the day before, by a club that reminds further ahead, it says so.
+  const dayBefore = messageFor(due({ kind: "reminder" }), places, new Date("2026-12-03T00:00:00Z"));
+  assert(!("problem" in dayBefore));
+  assertEquals(dayBefore.subject, "Tomorrow at 7:00 PM: Thursday Swiss");
+  assertEquals(messageFor(due({ kind: "reminder", night: null }), places), { problem: "the night is gone" });
+});
+
 Deno.test("the season email lists its nights and links the feed with webcal", () => {
   const message = messageFor(
     due({

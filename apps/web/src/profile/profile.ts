@@ -32,8 +32,8 @@ export interface Profile {
   endOfNightCard?: boolean;
   /**
    * The calendar emails: a confirmation of each sign-up, a note when a night
-   * the player is signed up for moves or is cancelled, and one when the waitlist moves them into a
-   * space. On unless they turn it off, here or
+   * the player is signed up for moves or is cancelled, one when the waitlist moves them into a
+   * space, and a reminder some hours before a night where the club has turned that on. On unless they turn it off, here or
    * with the link in an email. Left out where it was not read, and by a save that leaves it as it is.
    */
   calendarEmails?: boolean;

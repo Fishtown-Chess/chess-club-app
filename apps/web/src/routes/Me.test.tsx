@@ -558,7 +558,7 @@ describe("the calendar emails' switch", () => {
     await show({ ...loaded, calendarEmails: true });
     expect(emailSwitch()).toBeChecked();
     expect(emailSwitch()).toHaveAccessibleDescription(
-      "When you sign up, when a space opens up for you, and when a meetup of yours moves or is cancelled. Sign-in emails come either way.",
+      "When you sign up, when a space opens up for you, when a meetup of yours moves or is cancelled, and a reminder before a meetup if the club sends one. Sign-in emails come either way.",
     );
   });
 

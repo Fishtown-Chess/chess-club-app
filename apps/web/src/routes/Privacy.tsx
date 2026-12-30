@@ -344,7 +344,8 @@ export function Privacy({ contactEmail: given }: { contactEmail?: string | null 
             Besides the sign-in email you ask for, the app emails you about meetups you sign up for: a confirmation
             when you sign up for a meetup, one email when you sign up for a whole season, a short note when a meetup you
             signed up for moves or is cancelled, and one when a space opens up for you on a meetup you were waiting
-            for. Nothing else, and never anything to sell you. Resend sends them for us.
+            for. We may also send a reminder before a meetup you have a space on. Nothing else, and never anything to
+            sell you. Resend sends them for us.
           </p>
           <p>
             To stop them, turn off &ldquo;Send me calendar emails&rdquo; on your profile, or use &ldquo;Stop calendar
