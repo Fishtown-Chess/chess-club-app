@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { App } from "./App";
 import type { Session, SessionSource } from "./auth/auth";
 import type { Role } from "./auth/roles";
+import type { BlogStore } from "./blog/blog";
 import type { ProfileStore } from "./profile/profile";
 import { agreement, TERMS_VERSION } from "./terms/terms";
 
@@ -60,7 +61,7 @@ function Search() {
   return <output data-testid="search">{useLocation().search}</output>;
 }
 
-async function renderAt(path: string, session: Session | null, backend: { profiles?: ProfileStore } = {}) {
+async function renderAt(path: string, session: Session | null, backend: { profiles?: ProfileStore; blog?: BlogStore } = {}) {
   const fake = fakeSource(session);
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -101,6 +102,53 @@ describe("route guards", () => {
     await renderAt(p, null);
     expect(path()).toBe(p);
     expect(link("Sign in / Sign up")).toBeInTheDocument();
+  });
+
+  // The blog: a visitor's to read, from the header and from the homepage's row, when the club has one.
+  describe("the blog", () => {
+    it("is nowhere for a club that has written no post: no link, no row and no page", async () => {
+      await renderAt("/", null);
+      const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+      expect(links.map((each) => each.textContent)).toEqual(["Sign in / Sign up"]);
+      expect(screen.queryByRole("region", { name: "From the blog" })).toBeNull();
+      cleanup();
+      await renderAt("/blog", sessionWith(["player"]));
+      expect(screen.queryByRole("heading", { level: 1, name: "Blog" })).toBeNull();
+      expect(await screen.findByRole("heading", { level: 1, name: "Not here" })).toBeInTheDocument();
+      expect(within(screen.getByRole("navigation", { name: "Main" })).queryByRole("link", { name: "Blog" })).toBeNull();
+    });
+
+    const POST = { slug: "the-app", title: "The app behind the meetups", date: "2026-12-10", summary: "What it does." };
+    const blog: BlogStore = {
+      list: () => Promise.resolve([POST]),
+      post: (slug) => Promise.resolve(slug === POST.slug ? { ...POST, html: "<p>We built an app.</p>" } : null),
+    };
+
+    it("is the signed-out header's other link, before the way in, and opens the list of posts", async () => {
+      await renderAt("/", null, { blog });
+      const links = within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link");
+      expect(links.map((each) => each.textContent)).toEqual(["Blog", "Sign in / Sign up"]);
+      fireEvent.click(links[0]!);
+      expect(path()).toBe("/blog");
+      expect(await screen.findByRole("heading", { level: 1, name: "Blog" })).toBeInTheDocument();
+      expect(links[0]).toHaveAttribute("aria-current", "page");
+    });
+
+    it("has its newest post as a row on the homepage, which opens the post", async () => {
+      await renderAt("/", null, { blog });
+      fireEvent.click(within(await screen.findByRole("region", { name: "From the blog" })).getByRole("link"));
+      expect(path()).toBe("/blog/the-app");
+      expect(await screen.findByRole("heading", { level: 1, name: "The app behind the meetups" })).toBeInTheDocument();
+      expect(screen.getByText("We built an app.")).toBeInTheDocument();
+    });
+
+    it("opens for a signed-in player too, from the sidebar's link, and stays off the Meetup screen", async () => {
+      await renderAt("/", sessionWith(["player"]), { blog });
+      expect(screen.queryByRole("region", { name: "From the blog" })).toBeNull();
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Blog" }));
+      expect(path()).toBe("/blog");
+      expect(await screen.findByRole("link", { name: /^The app behind the meetups/ })).toHaveAttribute("href", "/blog/the-app");
+    });
   });
 
   it("keeps a visitor on the homepage to read its two rows", async () => {

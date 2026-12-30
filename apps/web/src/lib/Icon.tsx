@@ -22,6 +22,7 @@ import {
   MapPin,
   MessageSquare,
   Monitor,
+  Newspaper,
   Pencil,
   Printer,
   RefreshCw,
@@ -61,6 +62,8 @@ const ICONS = {
   bigScreen: Monitor,
   edit: Pencil,
   reading: BookOpen,
+  /** The club's posts. */
+  blog: Newspaper,
   signOut: LogOut,
   /** "Look again", on the line that says how fresh a screen is. */
   again: RefreshCw,

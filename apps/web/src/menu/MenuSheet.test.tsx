@@ -18,11 +18,11 @@ function GoTo({ to }: { to: string }) {
   );
 }
 
-function show({ roles = ["player"] as Role[], path = "/", notOnList = false } = {}) {
+function show({ roles = ["player"] as Role[], path = "/", notOnList = false, hasBlog = false } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <header>
-        <Menu name="Ellie Park" roles={roles} notOnList={notOnList} />
+        <Menu name="Ellie Park" roles={roles} notOnList={notOnList} hasBlog={hasBlog} />
       </header>
       <main>
         <GoTo to="/season" />
@@ -67,6 +67,12 @@ describe("the menu, open", () => {
     expect(within(sheet()!).getByRole("heading", { level: 2, name: "Menu" })).toHaveFocus();
     expect(within(sheet()!).getByRole("navigation", { name: "Main" })).toBeInTheDocument();
     expect(page()).toHaveAttribute("inert");
+  });
+
+  it("has Blog after the player's own screens when the club has written a post", () => {
+    show({ hasBlog: true });
+    open();
+    expect(rows().map((row) => row.getAttribute("href"))).toEqual(["/me", "/", "/season", "/roster", "/nights", "/blog"]);
   });
 
   it("has the player first, by name, with their initials for the eye, then every screen a player has", () => {

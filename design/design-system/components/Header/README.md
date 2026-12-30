@@ -11,7 +11,7 @@ A laptop's header is a sidebar for a signed-in player with somewhere to go: from
 - In the row, the current page is underlined in `red`; on the profile the circle is ringed in `text` instead (the second header in the preview, an organizer on their profile).
 - While the player isn't on the list for the next meetup, the header carries a `red` dot: `<span class="nav-dot" role="img" aria-label="Action needed">`. On a phone it is over the top right corner of the button's lines, after a space inside the button, so the button is read "Menu Action needed". In the row it is over the top right corner of "Meetup", read "Meetup Action needed". It takes no room, and its meaning is in its label, never in its colour alone. It is the one red thing in the header besides the clock, and it goes as soon as the player is on the list (see ListCard).
 - Every link and the button are 48px targets. The circle is 40px, padded to 48.
-- Signed out, the header is the brand and "Sign in / Sign up". A new account's is the brand alone until its profile is saved, and so is a suspended player's: every link would lead back to the one page they can use.
+- Signed out, the header is the brand and "Sign in / Sign up", with "Blog" before it when the club has written a post. A new account's is the brand alone until its profile is saved, and so is a suspended player's: every link would lead back to the one page they can use.
 - It never wraps. Short of room the club's name gives way, and nothing else does. Sign out is at the foot of the profile, not here and not in the Menu.
 
 Static rendition of the markup in `apps/web/src/App.tsx (Header)` and `apps/web/src/menu/MenuSheet.tsx (.menu-button)`.

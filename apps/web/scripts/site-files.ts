@@ -5,12 +5,15 @@
 //                 and a 200 only while the build has no 404.html. With one, an address it has no
 //                 file for answers 404, so each of the app's own addresses needs a rule here that
 //                 hands it the app's page with a 200. https://developers.cloudflare.com/pages/configuration/serving-pages/
+//                 The blog's addresses are among them only when the club has written a post, and
+//                 then each post has a rule of its own.
 //   404.html      the app's own page again, which Pages serves with a 404 for every other address.
 //                 The app starts as it always does and draws its "Not here" screen, so a rule
 //                 missing from _redirects costs an address its status and never its screen.
 //   robots.txt    whether search engines may read the site, and where its sitemap is.
-//   sitemap.xml   the pages anyone can read, at the club's own address. Only when the checkout says
-//                 what that address is (the club's theme.json), and only for a site that is listed.
+//   sitemap.xml   the pages anyone can read, the blog's posts among them, at the club's own address.
+//                 Only when the checkout says what that address is (the club's theme.json), and
+//                 only for a site that is listed.
 //
 // A demo is never listed, and a club that wants to stay out of search engines builds with
 // VITE_UNLISTED set. Neither the dev server nor the preview server reads _redirects or serves
@@ -18,8 +21,9 @@
 import { copyFileSync, existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
-import { ADDRESSES, LISTED } from "../src/addresses.ts";
+import { addressesOf, listedOf } from "../src/addresses.ts";
 import type { Theme } from "../src/theme/types.ts";
+import { CLUB_POSTS, postsIn } from "./posts.ts";
 import { clubThemeFolder, defaultTheme, readTheme } from "./theme.ts";
 
 /** What the build knows about where the site will be and who may find it. */
@@ -119,19 +123,25 @@ export function redirects(addresses: readonly string[]): string {
   ].join("\n");
 }
 
-/** Writes the four files into a finished build. The folder already holds the app's index.html. */
-export function writeSiteFiles(outDir: string, site: Site): void {
-  writeFileSync(join(outDir, "_redirects"), redirects(ADDRESSES));
+/**
+ * Writes the four files into a finished build. The folder already holds the app's index.html.
+ * `posts` is the slug of each of the club's blog posts, newest first, and empty for a club that has
+ * written none: then the build has no blog, so the host has no rule for one and the sitemap no line.
+ */
+export function writeSiteFiles(outDir: string, site: Site, posts: readonly string[]): void {
+  writeFileSync(join(outDir, "_redirects"), redirects(addressesOf(posts)));
   copyFileSync(join(outDir, "index.html"), join(outDir, "404.html"));
   writeFileSync(join(outDir, "robots.txt"), robotsTxt(site));
-  if (hasSitemap(site)) writeFileSync(join(outDir, "sitemap.xml"), sitemapXml(site.address, LISTED));
+  if (hasSitemap(site)) writeFileSync(join(outDir, "sitemap.xml"), sitemapXml(site.address, listedOf(posts)));
 }
 
 /**
  * Vite plugin: writes the files once a build has written the app. List it before the club's theme,
  * so that a file of the same name in the club's own public folder is the one that is served.
+ * The posts are read from the club's folder, the same files the app is built with; a test hands it
+ * a folder of its own.
  */
-export function siteFiles(): Plugin {
+export function siteFiles(postsFolder: string = CLUB_POSTS): Plugin {
   let outDir = "";
   let site: Site = { address: null, listed: false };
   return {
@@ -143,7 +153,12 @@ export function siteFiles(): Plugin {
     },
     closeBundle() {
       // A build that failed has no page to copy, and has said why already.
-      if (existsSync(join(outDir, "index.html"))) writeSiteFiles(outDir, site);
+      if (!existsSync(join(outDir, "index.html"))) return;
+      writeSiteFiles(
+        outDir,
+        site,
+        postsIn(postsFolder).map((post) => post.slug),
+      );
     },
   };
 }

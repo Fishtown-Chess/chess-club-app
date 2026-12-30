@@ -3,10 +3,14 @@
 // engines, never by the app, and neither the dev server nor the preview server applies them, so the
 // browser tests cannot see one broken. These hold them to the app's list of addresses
 // (src/addresses.ts), which src/addresses.test.tsx holds to the router.
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+//
+// A club's blog is in them only when it has written a post, so the rules and the sitemap are held
+// both ways: with no post, and with a made-up club's two.
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ADDRESSES, LISTED } from "../src/addresses.ts";
+import type { ResolvedConfig } from "vite";
+import { ADDRESSES, addressesOf, LISTED, listedOf } from "../src/addresses.ts";
 import {
   isListed,
   LONGEST_RULE,
@@ -15,12 +19,16 @@ import {
   redirects,
   robotsTxt,
   siteAddress,
+  siteFiles,
   sitemapXml,
   writeSiteFiles,
 } from "./site-files.ts";
 
 const ROOKWOOD = "https://rookwood.example.com/";
 const rookwood = { name: "Rookwood Chess Club", address: ROOKWOOD, colors: {} };
+
+// Rookwood's blog, made up here: the slugs of its two posts, newest first.
+const POSTS = ["winter-season", "our-first-meetup"];
 
 /** The rules of a _redirects file, as Pages reads a line: where from, where to, the status. */
 function rules(text: string) {
@@ -81,6 +89,10 @@ describe("_redirects", () => {
     "/sitemap.xml",
     "/favicon.svg",
     "/assets/index-abc123.js",
+    // A club with no post has no blog.
+    "/blog",
+    "/blog/",
+    "/blog/our-first-meetup",
   ])("%s has none, so an address the app does not have, and a file, are the host's to answer", (path) => {
     expect(real(path)).toBe(false);
   });
@@ -110,6 +122,52 @@ describe("_redirects", () => {
 
   it.each(["/admin/*", "/nights/:id?", "nights", "/a//b", "/swap/:id/:id", "/a b"])("stops the build on %s, which the host's rules cannot say", (address) => {
     expect(() => redirects([address])).toThrow(/not one the host's rules can say/);
+  });
+});
+
+describe("_redirects, for a club that has written a post", () => {
+  const all = rules(redirects(addressesOf(POSTS)));
+  const real = (path: string) => all.some((rule) => applies(rule.from, path));
+
+  it("is the same rules with no post at all: no blog, and nothing of one", () => {
+    expect(redirects(addressesOf([]))).toBe(redirects(ADDRESSES));
+    expect(redirects(addressesOf([]))).not.toContain("blog");
+  });
+
+  it.each(["/blog", "/blog/", "/blog/winter-season", "/blog/winter-season/", "/blog/our-first-meetup", "/blog/our-first-meetup/"])("%s has a rule", (path) => {
+    expect(real(path)).toBe(true);
+  });
+
+  it.each(["/blog/nope", "/blog/winter", "/blog/winter-season/again", "/blogs", "/nope-404"])("%s has none: a post nobody wrote is the host's to answer", (path) => {
+    expect(real(path)).toBe(false);
+  });
+
+  it("gives each post a rule of its own, with no part that varies, among the rules that go first", () => {
+    const blogs = all.filter((rule) => rule.from.startsWith("/blog"));
+    expect(blogs.map((rule) => rule.line)).toEqual([
+      "/blog / 200",
+      "/blog/ / 200",
+      "/blog/winter-season / 200",
+      "/blog/winter-season/ / 200",
+      "/blog/our-first-meetup / 200",
+      "/blog/our-first-meetup/ / 200",
+    ]);
+    const firstVarying = all.findIndex((rule) => rule.from.includes(":"));
+    expect(all.slice(firstVarying).filter((rule) => rule.from.startsWith("/blog"))).toEqual([]);
+  });
+
+  it("changes no other rule", () => {
+    const others = all.filter((rule) => !rule.from.startsWith("/blog")).map((rule) => rule.line);
+    expect(others).toEqual(rules(redirects(ADDRESSES)).map((rule) => rule.line));
+  });
+
+  it("stops the build when the posts would take more rules than Pages reads", () => {
+    const fixedNow = rules(redirects(ADDRESSES)).filter((rule) => !rule.from.includes(":")).length;
+    // The list of posts takes two rules, and so does each post: with and without a slash after it.
+    const room = (MOST_FIXED_RULES - fixedNow) / 2 - 1;
+    const posts = (count: number) => Array.from({ length: count }, (_, i) => `post-${i}`);
+    expect(() => redirects(addressesOf(posts(room)))).not.toThrow();
+    expect(() => redirects(addressesOf(posts(room + 1)))).toThrow(/more addresses than Cloudflare Pages takes rules for/);
   });
 });
 
@@ -176,6 +234,21 @@ describe("sitemap.xml", () => {
   it("writes an address's marks as XML reads them", () => {
     expect(sitemapXml(ROOKWOOD, ["/a?b=1&c=2"])).toContain("<loc>https://rookwood.example.com/a?b=1&amp;c=2</loc>");
   });
+
+  it("says nothing of a blog for a club with no post", () => {
+    expect(sitemapXml(ROOKWOOD, listedOf([]))).toBe(xml);
+    expect(xml).not.toContain("blog");
+  });
+
+  it("lists the blog and each post, newest first, for a club that has written some", () => {
+    const withPosts = [...sitemapXml(ROOKWOOD, listedOf(POSTS)).matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
+    expect(withPosts).toEqual([
+      ...listed,
+      "https://rookwood.example.com/blog",
+      "https://rookwood.example.com/blog/winter-season",
+      "https://rookwood.example.com/blog/our-first-meetup",
+    ]);
+  });
 });
 
 describe("the files written into a build", () => {
@@ -191,7 +264,7 @@ describe("the files written into a build", () => {
   const read = (name: string) => readFileSync(join(outDir, name), "utf8");
 
   it("are the rules, the app's own page for an address that is not real, robots.txt and the sitemap", () => {
-    writeSiteFiles(outDir, { address: ROOKWOOD, listed: true });
+    writeSiteFiles(outDir, { address: ROOKWOOD, listed: true }, []);
     expect(readdirSync(outDir).sort()).toEqual(["404.html", "_redirects", "index.html", "robots.txt", "sitemap.xml"]);
     expect(read("404.html")).toBe(PAGE);
     expect(read("_redirects")).toBe(redirects(ADDRESSES));
@@ -199,18 +272,80 @@ describe("the files written into a build", () => {
     expect(read("sitemap.xml")).toBe(sitemapXml(ROOKWOOD, LISTED));
   });
 
+  it("have the blog in the rules and the sitemap for a club that has written a post", () => {
+    writeSiteFiles(outDir, { address: ROOKWOOD, listed: true }, POSTS);
+    expect(readdirSync(outDir).sort()).toEqual(["404.html", "_redirects", "index.html", "robots.txt", "sitemap.xml"]);
+    expect(read("_redirects")).toBe(redirects(addressesOf(POSTS)));
+    expect(read("_redirects")).toContain("\n/blog/our-first-meetup / 200\n");
+    expect(read("sitemap.xml")).toBe(sitemapXml(ROOKWOOD, listedOf(POSTS)));
+    expect(read("sitemap.xml")).toContain("<loc>https://rookwood.example.com/blog/our-first-meetup</loc>");
+    expect(read("404.html")).toBe(PAGE);
+  });
+
   it("have no sitemap when nobody has said where the site is", () => {
-    writeSiteFiles(outDir, { address: null, listed: true });
+    writeSiteFiles(outDir, { address: null, listed: true }, []);
     expect(readdirSync(outDir)).not.toContain("sitemap.xml");
     expect(read("robots.txt")).toBe("User-agent: *\nAllow: /\n");
   });
 
   it("have no sitemap for an unlisted site or a demo, and a robots.txt that says keep out", () => {
-    writeSiteFiles(outDir, { address: ROOKWOOD, listed: false });
+    writeSiteFiles(outDir, { address: ROOKWOOD, listed: false }, POSTS);
     expect(readdirSync(outDir)).not.toContain("sitemap.xml");
     expect(read("robots.txt")).toBe("User-agent: *\nDisallow: /\n");
     // The rules and the page are the same: being listed changes nothing about which address is real.
-    expect(read("_redirects")).toBe(redirects(ADDRESSES));
+    expect(read("_redirects")).toBe(redirects(addressesOf(POSTS)));
     expect(read("404.html")).toBe(PAGE);
+  });
+});
+
+// The plugin itself, run as a build runs it, over a folder of posts made up here in place of the
+// club's own. Only the rules are read: the sitemap needs the club's address, which is the
+// checkout's to say.
+describe("the build's plugin", () => {
+  const PAGE = '<!doctype html>\n<title>Chess Club</title>\n<div id="root"></div>\n';
+  const post = (title: string) => `---\ntitle: ${title}\nsummary: One line for the list of posts.\n---\n\nSome words.\n`;
+  let root = "";
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "site-files-plugin-"));
+    mkdirSync(join(root, "dist"));
+    mkdirSync(join(root, "posts"));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  /** A build's last steps, as Vite calls them: the settings, then the end of the bundle. */
+  function built(postsFolder: string) {
+    const plugin = siteFiles(postsFolder);
+    (plugin.configResolved as (config: ResolvedConfig) => void)({ root, build: { outDir: "dist" }, env: {} } as unknown as ResolvedConfig);
+    (plugin.closeBundle as () => void)();
+  }
+  const written = () => readFileSync(join(root, "dist", "_redirects"), "utf8");
+
+  it("gives each post in the folder a rule, newest first whatever the files' order", () => {
+    writeFileSync(join(root, "dist", "index.html"), PAGE);
+    writeFileSync(join(root, "posts", "2026-12-10-our-first-meetup.md"), post("Our first meetup"));
+    writeFileSync(join(root, "posts", "2027-01-05-winter-season.md"), post("The winter season"));
+    built(join(root, "posts"));
+    expect(written()).toBe(redirects(addressesOf(POSTS)));
+  });
+
+  it("writes no rule for a blog with the folder empty, or not there", () => {
+    writeFileSync(join(root, "dist", "index.html"), PAGE);
+    built(join(root, "posts"));
+    expect(written()).toBe(redirects(ADDRESSES));
+    built(join(root, "no-such-folder"));
+    expect(written()).toBe(redirects(ADDRESSES));
+  });
+
+  it("stops the build on a post that cannot be shown, by its name", () => {
+    writeFileSync(join(root, "dist", "index.html"), PAGE);
+    writeFileSync(join(root, "posts", "2027-01-05-winter-season.md"), "Some words and no header.\n");
+    expect(() => built(join(root, "posts"))).toThrow(/Blog post 2027-01-05-winter-season\.md: it must open with a header/);
+  });
+
+  it("writes nothing after a build that failed: there is no page to copy", () => {
+    writeFileSync(join(root, "posts", "2027-01-05-winter-season.md"), post("The winter season"));
+    built(join(root, "posts"));
+    expect(readdirSync(join(root, "dist"))).toEqual([]);
   });
 });
