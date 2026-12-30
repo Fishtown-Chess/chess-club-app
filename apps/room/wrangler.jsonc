@@ -12,5 +12,9 @@
   },
   // SQLite-backed, the kind of Durable Object the Workers Free plan has.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MeetupRoomObject"] }],
-  "observability": { "enabled": true }
+  // The Worker's own console.error lines are kept. The record Cloudflare makes of every request is
+  // not: it holds the request's headers, and hides a header's value only when its name says it is
+  // a secret. A WebSocket's sign-in token comes in Sec-WebSocket-Protocol, which does not, so that
+  // record would keep a member's token where anyone who can read the logs could copy it.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } }
 }
