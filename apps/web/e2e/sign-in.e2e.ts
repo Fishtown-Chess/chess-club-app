@@ -151,7 +151,7 @@ test("the header is one short row on a phone and a sidebar on a laptop, even for
   await page.setViewportSize({ width: 320, height: 568 });
   await expect(header(page)).toHaveCount(0);
   let menu = await openMenu(page);
-  await expect(menu.getByRole("link")).toHaveText([/^MBMarcus Bell/, /^Meetup/, /^Season/, /^Roster/, /^Past meetups/, /^Organize/, /^People and roles/]);
+  await expect(menu.getByRole("link").filter({ hasNotText: /^Blog/ })).toHaveText([/^MBMarcus Bell/, /^Meetup/, /^Season/, /^Roster/, /^Past meetups/, /^Organize/, /^People and roles/]);
   const who = menu.getByRole("link", { name: /^Marcus Bell/ });
   await expect(who).toHaveAttribute("href", "/me");
   await expect(who.getByText("MB")).toBeInViewport();

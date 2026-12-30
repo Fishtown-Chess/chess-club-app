@@ -42,6 +42,7 @@ Every feature folder under `src/` follows one pattern, so a screen can be tested
 | `organize/` | The organizer's night page, forms and their rules (club time zone, time controls). |
 | `ladder/` | A Ladder night and season: the player's quad and game, each quad's table, the words for seating and closing, and the ladder page's moves. |
 | `people/`, `bans/` | The admin's People screen, bans and concerns. |
+| `blog/` | The blog: `blog.ts`, the one store over the files. The posts are the club's own, in `club/posts/` at the top of the repository, each a Markdown file that `scripts/posts.ts` turns into HTML when the site is built. A post that breaks a rule fails the build and `scripts/posts.test.ts` by name. With no post the app has no blog and shows no link to one. Publishing one is in [the runbook](../../docs/runbook.md#publish-a-post-on-the-blog). |
 | `roster/` | The club's roster, everyone by name. |
 | `trophies/` | A season's trophies and its four awards: who holds which, the words for each, when "Award the trophies" is offered, the reveal's steps, and which reveals this device has watched. |
 | `menu/` | The menu on a phone: the header's button and the sheet of destinations. A new top-level screen is a row in `menuRows()` and a link in the header's row for laptops. |
@@ -66,7 +67,7 @@ Things to know before changing a screen:
 - **Limits come from one place.** Use the constants in `packages/rules` and the feature module (`MAX_SPACES`, `RATING_MIN`, `DEFAULT_SWISS_ROUNDS`, …) rather than typing numbers into messages.
 - **A phone's bottom edge is the browser's**: pin nothing new there, and close a tray with the button at its top. What must stay in view sticks under the top of the screen (`.sticky-strip`).
 - **A screen has two forms and one markup.** What only a phone shows is `.phone-only`, what only a laptop shows `.laptop-only` (or `.wide-only` for a table's cell); jsdom reads no stylesheet, so a test sees both unless it calls `onAPhone()` or `onALaptop()` from `src/test-widths.ts`.
-- **A new route goes in `src/addresses.ts` too.** The build tells Cloudflare Pages which addresses are real from that list (`scripts/site-files.ts` writes `_redirects`, `404.html`, `robots.txt` and the sitemap): an address on it answers 200, any other answers 404 with the app's "Not here" screen. A test fails while the list and the router differ. A page anyone can read signed out also goes in `LISTED`, the sitemap's pages, or in `OPEN_BUT_UNLISTED`.
+- **A new route goes in `src/addresses.ts` too.** The build tells Cloudflare Pages which addresses are real from that list (`scripts/site-files.ts` writes `_redirects`, `404.html`, `robots.txt` and the sitemap): an address on it answers 200, any other answers 404 with the app's "Not here" screen. A test fails while the list and the router differ. A page anyone can read signed out also goes in `LISTED`, the sitemap's pages, or in `OPEN_BUT_UNLISTED`. The blog's routes are apart, in `BLOG_ADDRESSES`, because the router has them only when `club/posts/` holds a post: the build then writes a rule and a sitemap line for `/blog` and for each post by its own address, so a post nobody wrote answers 404, and with no post it writes nothing about a blog.
 - **Copy has no emojis or em dashes**; the voice is in the design system README.
 
 ## What the host answers

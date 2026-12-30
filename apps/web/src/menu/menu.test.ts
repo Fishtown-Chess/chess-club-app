@@ -1,19 +1,26 @@
 // Which rows the menu has, for whom, and which is the page the person is on.
 import { menuRows, NOT_SAID, onProfile } from "./menu";
 
-const rows = (roles: Parameters<typeof menuRows>[0]["roles"], pathname = "/", notOnList = false) => menuRows({ roles, pathname, notOnList });
+const rows = (roles: Parameters<typeof menuRows>[0]["roles"], pathname = "/", notOnList = false, hasBlog = false) =>
+  menuRows({ roles, pathname, notOnList, hasBlog });
 const current = (list: { name: string; current: boolean }[]) => list.filter((row) => row.current).map((row) => row.name);
 
 describe("the menu's rows", () => {
-  it("are Meetup, Season, Roster and Past nights for a player, and nothing for running the club", () => {
-    const { mine, running } = rows(["player"]);
+  it("are Meetup, Season, Roster, Past meetups and Blog for a player, and nothing for running the club", () => {
+    const { mine, running } = rows(["player"], "/", false, true);
     expect(mine.map((row) => [row.name, row.to])).toEqual([
       ["Meetup", "/"],
       ["Season", "/season"],
       ["Roster", "/roster"],
       ["Past meetups", "/nights"],
+      ["Blog", "/blog"],
     ]);
     expect(running).toEqual([]);
+  });
+
+  it("have no Blog for a club that has written no post", () => {
+    expect(rows(["player"]).mine.map((row) => row.name)).toEqual(["Meetup", "Season", "Roster", "Past meetups"]);
+    expect(rows(["admin"], "/blog").mine.filter((row) => row.current)).toEqual([]);
   });
 
   it("add Organize for an organizer", () => {
@@ -41,11 +48,14 @@ describe("the row for the page the person is on", () => {
     ["/roster", ["Roster"]],
     ["/nights", ["Past meetups"]],
     ["/nights/n1", ["Past meetups"]],
+    ["/blog", ["Blog"]],
+    ["/blog/our-first-meetup", ["Blog"]],
+    ["/blogs", []],
     ["/me", []],
     ["/players/p1", []],
     ["/seasons", []],
   ])("on %s is %j", (pathname, names) => {
-    expect(current(rows(["player"], pathname).mine)).toEqual(names);
+    expect(current(rows(["player"], pathname, false, true).mine)).toEqual(names);
   });
 
   it.each([

@@ -19,6 +19,8 @@ interface Props {
   roles: readonly Role[];
   /** The player hasn't said whether they're coming: the button and the Meetup row carry the dot. */
   notOnList: boolean;
+  /** The club has written posts, so the rows have Blog. */
+  hasBlog?: boolean;
 }
 
 /** Three lines, 24px, in the page's own colour. For the eye: the button's name is in words. */
@@ -56,7 +58,7 @@ function Row({ row, close }: { row: MenuRow; close: () => void }) {
 }
 
 /** Use in the header, for someone signed in who can go somewhere. */
-export function Menu({ name, roles, notOnList }: Props) {
+export function Menu({ name, roles, notOnList, hasBlog = false }: Props) {
   const { pathname } = useLocation();
   // Open on the page it was opened on, and no other: the browser's own Back, or anything else that
   // changes the page, closes the sheet with it.
@@ -76,7 +78,7 @@ export function Menu({ name, roles, notOnList }: Props) {
     return () => wide.removeEventListener("change", onChange);
   }, [open]);
 
-  const rows = menuRows({ roles, pathname, notOnList });
+  const rows = menuRows({ roles, pathname, notOnList, hasBlog });
   return (
     <>
       <button type="button" className="menu-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpenOn(pathname)}>

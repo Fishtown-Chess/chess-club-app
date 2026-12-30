@@ -2,6 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
+import { blogPosts } from "./scripts/posts.ts";
 import { siteFiles } from "./scripts/site-files.ts";
 import { clubTheme } from "./scripts/theme.ts";
 
@@ -9,6 +10,8 @@ import { clubTheme } from "./scripts/theme.ts";
 export default defineConfig({
   plugins: [
     react(),
+    // A blog post's Markdown file, in club/posts, becomes a module holding the post.
+    blogPosts(),
     // What the host and a search engine read: which addresses are real, the page for one that is
     // not, robots.txt and the sitemap. Before the club's theme, whose public files are copied last.
     siteFiles(),
