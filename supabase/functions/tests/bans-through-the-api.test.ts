@@ -123,11 +123,12 @@ Deno.test("the database refuses a banned player's check-in and sign-up, whoever 
     const own = await (await clientAs(banned)).from("event_checkins").insert({ event_id: night, user_id: banned.id });
     assertEquals(own.error?.code, "FSB01");
     assertEquals(sqlStateOf(await through.signUp(banned, night)), "FSB01");
-    const byOrganizer = await (await clientAs(organizer)).from("event_checkins").insert({
-      event_id: night,
-      user_id: banned.id,
+    // An organizer's check-in for a player goes through the check-in function, as the organizer.
+    const byOrganizer = await call("check-in", {
+      token: organizer.token,
+      body: { action: "in", eventId: night, userId: banned.id },
     });
-    assertEquals(byOrganizer.error?.code, "FSB01");
+    assertEquals(sqlStateOf(byOrganizer), "FSB01");
     const byServiceRole = await admin.from("event_checkins").insert({ event_id: night, user_id: banned.id });
     assertEquals(byServiceRole.error?.code, "FSB01");
 

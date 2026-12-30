@@ -447,45 +447,23 @@ describe("supabaseOrganize", () => {
 });
 
 describe("moving a waiting player up", () => {
-  const clientAnswering = (answer: { data: unknown; error: unknown }) => {
-    const calls: { name: string; args: unknown }[] = [];
-    const client = {
-      rpc: (name: string, args: unknown) => {
-        calls.push({ name, args });
-        return { single: () => Promise.resolve(answer) };
-      },
-      // The emails that are due are asked for after a move: recorded as `fn:<name>`.
-      functions: {
-        invoke: (name: string, options: { body: unknown }) => {
-          calls.push({ name: `fn:${name}`, args: options.body });
-          return Promise.resolve({ data: {}, error: null });
-        },
-      },
-    } as unknown as SupabaseClient<Database>;
-    return { client, calls };
-  };
-
-  it("asks the database to, and says whether it went over the limit and ahead of whom", async () => {
-    const { client, calls } = clientAnswering({ data: { moved: true, over_the_limit: true, waiting_ahead: 2 }, error: null });
-    await expect(supabaseOrganize(client).moveUp!("e1", "u3")).resolves.toEqual({ overTheLimit: true, waitingAhead: 2 });
-    // The player moved up is sent a "You're in" email, so the emails due are asked for.
-    expect(calls).toEqual([
-      { name: "move_up", args: { p_event: "e1", p_player: "u3" } },
-      { name: "fn:emails-due", args: {} },
-    ]);
+  it("asks check-in to, and says whether it went over the limit and ahead of whom", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true, overTheLimit: true, waitingAhead: 2 }, error: null }));
+    await expect(supabaseOrganize(fake.client).moveUp!("e1", "u3")).resolves.toEqual({ overTheLimit: true, waitingAhead: 2 });
+    // The function sends the "You're in" email the move queued: one call, and no second one for it.
+    expect(fake.calls).toEqual([{ table: "fn:check-in", steps: [["invoke", { action: "move-up", eventId: "e1", userId: "u3" }]] }]);
   });
 
   it("says the line changed on another phone when they no longer wait", async () => {
-    const { client, calls } = clientAnswering({ data: { moved: false, over_the_limit: false, waiting_ahead: 0 }, error: null });
-    await expect(supabaseOrganize(client).moveUp!("e1", "u3")).rejects.toBeInstanceOf(StaleError);
-    // Nobody moved, so no email is asked for.
-    expect(calls.map((call) => call.name)).toEqual(["move_up"]);
+    const fake = fakeClient(() => ({ data: { changed: false }, error: null }));
+    await expect(supabaseOrganize(fake.client).moveUp!("e1", "u3")).rejects.toBeInstanceOf(StaleError);
+    expect(fake.calls).toHaveLength(1);
   });
 
   it("passes the database's refusal on: a player, or a night that has started", async () => {
     const refused = { code: "22023", message: "the night has started: check them in instead" };
-    const { client } = clientAnswering({ data: null, error: refused });
-    await expect(supabaseOrganize(client).moveUp!("e1", "u3")).rejects.toEqual(refused);
+    const fake = fakeClient(() => ({ data: null, error: refused }));
+    await expect(supabaseOrganize(fake.client).moveUp!("e1", "u3")).rejects.toMatchObject(refused);
   });
 });
 
@@ -599,21 +577,25 @@ describe("whether the caller is still an organizer", () => {
 });
 
 describe("an organizer renames a player", () => {
-  it("changes only that player's row, if it is no placeholder, with no look of its own first", async () => {
-    const fake = fakeClient(() => ({ data: [{ id: "u5" }], error: null }));
+  it("asks check-in to change that player's name, with no look of its own first", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true }, error: null }));
     await supabaseOrganize(fake.client).renamePlayer!("u5", "Bo 100%_Li");
-    // The database tells names apart by name_key(), which no filter here can match.
-    expect(fake.calls).toEqual([
-      { table: "profiles", steps: [["update", { display_name: "Bo 100%_Li" }], ["eq", "id", "u5"], ["is", "removed_at", null], ["select", "id"]] },
-    ]);
+    // The database tells names apart by name_key(), and leaves a removed account's name alone.
+    expect(fake.calls).toEqual([{ table: "fn:check-in", steps: [["invoke", { action: "name", userId: "u5", name: "Bo 100%_Li" }]] }]);
   });
 
   it("throws NameTakenError when the database finds a member on it, and StaleError when no row changed", async () => {
     const taken = fakeClient(() => ({ data: null, error: { code: "23505", message: "Someone else here already goes by that name." } }));
     await expect(supabaseOrganize(taken.client).renamePlayer!("u5", "Ada Silva")).rejects.toBeInstanceOf(NameTakenError);
     expect(taken.calls).toHaveLength(1);
-    const gone = fakeClient(() => ({ data: [], error: null }));
+    const gone = fakeClient(() => ({ data: { changed: false }, error: null }));
     await expect(supabaseOrganize(gone.client).renamePlayer!("u5", "Ada Silva")).rejects.toBeInstanceOf(StaleError);
+  });
+
+  it("passes any other refusal on: someone who is not an organizer any more", async () => {
+    const refused = { code: "42501", message: "This is written through the club's functions, not directly (profiles)." };
+    const fake = fakeClient(() => ({ data: null, error: refused }));
+    await expect(supabaseOrganize(fake.client).renamePlayer!("u5", "Ada Silva")).rejects.toMatchObject(refused);
   });
 });
 

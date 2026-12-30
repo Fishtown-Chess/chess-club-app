@@ -509,6 +509,11 @@ enabled = true
 verify_jwt = false
 entrypoint = "./functions/round-taps/index.ts"
 
+[functions.check-in]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/check-in/index.ts"
+
 [analytics]
 enabled = true
 port = 54327

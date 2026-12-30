@@ -14,8 +14,7 @@ import { NameTakenError } from "../profile/profile";
 import { NIGHT_COLUMNS, settingsObject, toNight, type NightRow } from "../events/night-row";
 import { PairedOnError, StaleError, type Member, type NightFields, type OrganizerNight, type OrganizerStore, type OrganizerTap, type SeasonFields } from "./organize";
 import { latestSettled, type SettledAuditRow } from "./settled";
-import type { CasualNightAnswer, RoundTapAnswer, SaveNightAnswer, SeasonAnswer, SettleResultAnswer } from "@fscc/rules";
-import { sendEmailsDue } from "../functions/emails-due";
+import type { CasualNightAnswer, CheckInAnswer, RoundTapAnswer, SaveNightAnswer, SeasonAnswer, SettleResultAnswer } from "@fscc/rules";
 import { DatabaseRefusal, writeThrough } from "../functions/write-through";
 import { RoomRefusedError, type RoomClient } from "../events/room";
 
@@ -89,6 +88,9 @@ function stillAsSeenThrough(answer: { changed: boolean }) {
 
 /** settle-result, as the organizer: it pairs the next round when the write finished one. */
 const settle = (client: Client, body: Record<string, unknown>) => writeThrough<SettleResultAnswer>(client, "settle-result", body);
+
+/** check-in, as the organizer: a waiting player moved up, or a name fixed at the table. */
+const atTheDoor = (client: Client, body: Record<string, unknown>) => writeThrough<CheckInAnswer>(client, "check-in", body);
 
 /** round-taps, as the organizer: a hold, or two players' boards swapped. */
 const roundTap = (client: Client, body: Record<string, unknown>) => writeThrough<RoundTapAnswer>(client, "round-taps", body);
@@ -341,15 +343,14 @@ export function supabaseOrganize(client: Client, rooms: RoomClient | null = null
       return data;
     },
 
-    // An organizer gives a waiting player a space now. The database checks the role, the night
-    // and the line, and writes the audit row; it answers moved: false when they no longer wait.
+    // An organizer gives a waiting player a space now, through the check-in function: the browser's
+    // own call to move_up() is refused. The database checks the role, the night
+    // and the line, and writes the audit row; nothing changed is a player who no longer waits. The
+    // function sends the "You're in" email the move queued, so nothing more is asked for here.
     async moveUp(eventId, userId) {
-      const { data, error } = await client.rpc("move_up", { p_event: eventId, p_player: userId }).single();
-      if (error) throw error;
-      if (!data.moved) throw new StaleError();
-      // The player moved up is sent a "You're in" email: the send is asked for, not waited for.
-      sendEmailsDue(client);
-      return { overTheLimit: data.over_the_limit, waitingAhead: data.waiting_ahead };
+      const answer = await atTheDoor(client, { action: "move-up", eventId, userId });
+      if (!answer.changed) throw new StaleError();
+      return { overTheLimit: answer.overTheLimit ?? false, waitingAhead: answer.waitingAhead ?? 0 };
     },
 
     // The role as the database has it now (is_organizer()), for a refusal that may be an admin having
@@ -360,14 +361,17 @@ export function supabaseOrganize(client: Client, rooms: RoomClient | null = null
       return data;
     },
 
-    // An organizer fixes a name at the table. The policies let organizers and admins change any
+    // An organizer fixes a name at the table, through the check-in function: the browser's own
+    // change to somebody else's name is refused. The policies let organizers and admins change any
     // profile, and the database audits it and holds the one-member-to-a-name rule, a name given to an
     // account nobody has saved included, by name_key(). The database
     // is asked, not a look of our own first, as the profile's own save asks it.
     async renamePlayer(userId, name) {
-      const { data, error } = await client.from("profiles").update({ display_name: name }).eq("id", userId).is("removed_at", null).select("id");
-      if (error) throw error.code === "23505" ? new NameTakenError() : error;
-      if (data.length !== 1) throw new StaleError();
+      try {
+        stillAsSeenThrough(await atTheDoor(client, { action: "name", userId, name }));
+      } catch (error) {
+        throw error instanceof DatabaseRefusal && error.code === "23505" ? new NameTakenError() : error;
+      }
     },
 
     async loadSettled(gameIds) {

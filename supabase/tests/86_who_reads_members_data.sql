@@ -143,7 +143,8 @@ select results_eq(
 
 -- The first check-in opens it ----------------------------------------------------------------------------------
 
-select tests.login_as_browser(tests.id('o1'));
+-- Through the functions, as an organizer's check-in for a player is written (pgTAP 95).
+select tests.login_as(tests.id('o1'));
 select lives_ok($$ insert into public.event_checkins (event_id, user_id) values (tests.id('e1'), tests.id('3')) $$,
   'the organizer checks Nia in at the door');
 select tests.login_as_browser(tests.id('3'));
@@ -151,7 +152,7 @@ select ok(public.sees_members(), 'and from that moment she sees members');
 select is((select count(*) from public.profiles where id::text like '86000000-%'), 7::bigint, 'every profile');
 select is(tests.others('event_signups'), 3::bigint, 'who is coming');
 select is((select count(*) from public.games where id = tests.id('g0')), 1::bigint, 'and last week''s game');
-select tests.login_as_browser(tests.id('o1'));
+select tests.login_as(tests.id('o1'));
 delete from public.event_checkins where event_id = tests.id('e1') and user_id = tests.id('3');
 select tests.login_as_browser(tests.id('3'));
 select ok(public.sees_members(), 'marked as left again, she still sees members: the first check-in is kept');

@@ -965,6 +965,12 @@ isOneToOne: false
 "casual_room_write":
 { Args: { "p_event": string,"p_games": Json,"p_key": string }; Returns: Json
                            },
+"check_in_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string }; Returns: Json
+                           },
+"check_out_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string }; Returns: Json
+                           },
 "checkin_window_open":
 { Args: { "p_event": string }; Returns: boolean
                            },
@@ -1101,6 +1107,9 @@ isOneToOne: false
 { Args: { "p_event": string,"p_player": string }; Returns: {
               "moved": boolean,"over_the_limit": boolean,"waiting_ahead": number
             }[]
+                           },
+"move_up_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string }; Returns: Json
                            },
 "my_ban":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1249,6 +1258,9 @@ isOneToOne: false
                            },
 "remove_player":
 { Args: { "p_actor"?: string,"p_confirm_name": string,"p_player": string }; Returns: Json
+                           },
+"rename_player_as":
+{ Args: { "p_actor": string,"p_name": string,"p_player": string }; Returns: Json
                            },
 "renumber_the_ladder":
 { Args: { "p_season": string }; Returns: undefined

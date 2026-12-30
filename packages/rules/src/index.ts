@@ -76,6 +76,7 @@ export {
   FUNCTION_ERROR_CODES,
   pairingRefusedMessage,
   type CasualNightAnswer,
+  type CheckInAnswer,
   type CloseLadderNightAnswer,
   type FunctionErrorCode,
   type LadderNightStatus,

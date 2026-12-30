@@ -6,7 +6,7 @@
 // hid is read only by them and the organizers, and goes through besideName() like every other.
 import { REALTIME_SUBSCRIBE_STATES, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
-import type { ByeRefusal, ReportResultAnswer, RoundTapAnswer, SignUpAnswer } from "@fscc/rules";
+import type { ByeRefusal, CheckInAnswer, ReportResultAnswer, RoundTapAnswer, SignUpAnswer } from "@fscc/rules";
 import { sendEmailsDue } from "../functions/emails-due";
 import { DatabaseRefusal, writeThrough } from "../functions/write-through";
 import {
@@ -848,7 +848,18 @@ export function supabaseEvents(client: Client, rooms: RoomClient | null = null):
       sendEmailsDue(client);
     },
 
+    // A player's own check-in is the browser's insert. A check-in an organizer makes for somebody
+    // else goes through the check-in function, which writes it as the organizer: the browser's own
+    // write of another person's row is refused.
     async checkIn(eventId, userId) {
+      if (await someoneElse(userId)) {
+        try {
+          await writeThrough<CheckInAnswer>(client, "check-in", { action: "in", eventId, userId });
+        } catch (error) {
+          throw error instanceof DatabaseRefusal && error.code === NIGHT_FULL ? new NightFullError(error.message) : error;
+        }
+        return tellRoom(eventId);
+      }
       const { error } = await client.from("event_checkins").insert({ event_id: eventId, user_id: userId });
       // A full night, and no space of their own: where they stand, not a lost connection.
       if (error?.code === NIGHT_FULL) throw new NightFullError(error.message);
@@ -857,6 +868,14 @@ export function supabaseEvents(client: Client, rooms: RoomClient | null = null):
     },
 
     async undoCheckIn(eventId, userId) {
+      // An organizer's, for somebody else, through the check-in function: it says whether the
+      // check-in went, and whether it is still there when it did not.
+      if (await someoneElse(userId)) {
+        const answer = await writeThrough<CheckInAnswer>(client, "check-in", { action: "out", eventId, userId });
+        if (answer.changed) return tellRoom(eventId, userId);
+        if (answer.checkedIn) throw new CheckInKeptError();
+        return;
+      }
       // A delete the policies don't allow is no error: it removes nothing. So ask for what it removed
       // (an organizer an admin made a player again was told "marked as left"). Nothing removed
       // and the check-in still there is a refusal; already gone, a second tap or another phone, is

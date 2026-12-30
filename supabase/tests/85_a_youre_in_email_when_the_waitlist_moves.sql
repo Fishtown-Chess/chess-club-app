@@ -135,7 +135,8 @@ select is(tests.queued('6', 'moved_in'), 0::bigint, 'Flo is not told twice: her 
 select tests.signs_up('n1', '7');
 select tests.signs_up('n1', '8');
 select is(tests.place_of('n1', '8'), 'waiting', 'Hal waits behind Gus');
-select tests.login_as_browser(tests.id('o1'));
+-- Through the functions, as an organizer's move up is written (pgTAP 95).
+select tests.login_as(tests.id('o1'));
 select lives_ok($$ select * from public.move_up(tests.id('n1'), tests.id('8')) $$, 'the organizer moves Hal up, out of turn');
 select tests.logout();
 select is(tests.place_of('n1', '8'), 'in', 'he has a space');

@@ -61,7 +61,7 @@ select is(
         and not t.tgisinternal and t.tgtype & 2 = 2 and t.tgtype & 4 = 4
       group by t.tgrelid) x),
   array[
-    'event_checkins: event_checkins_banned_are_refused, event_checkins_bide_their_turn, event_checkins_need_a_space, event_checkins_not_for_former_players, event_checkins_time_is_the_databases',
+    'event_checkins: event_checkins_a_write_through_the_functions, event_checkins_banned_are_refused, event_checkins_bide_their_turn, event_checkins_need_a_space, event_checkins_not_for_former_players, event_checkins_time_is_the_databases',
     'event_signups: event_signups_a_write_through_the_functions, event_signups_banned_are_refused, event_signups_bide_their_turn, event_signups_not_for_former_players, event_signups_time_is_the_databases, event_signups_waitlist_takes_a_place'],
   'each fires after the ban''s refusal and before a space or the waitlist takes the night''s lock'
 );

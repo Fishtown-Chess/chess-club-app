@@ -844,7 +844,7 @@ describe("supabaseEvents.loadTonight", () => {
 
 describe("supabaseEvents, what a player does", () => {
   it("signs up through the sign-up function, which sends the confirmation, and checks in with a row for the player", async () => {
-    const fake = fakeClient();
+    const fake = fakeClient({ viewer: "u1" });
     const store = supabaseEvents(fake.client);
     await store.signUp("e1", "u1");
     await store.checkIn("e1", "u1");
@@ -882,7 +882,7 @@ describe("supabaseEvents, what a player does", () => {
   });
 
   it("undoes a check-in by deleting the player's own row", async () => {
-    const fake = fakeClient();
+    const fake = fakeClient({ viewer: "u1" });
     await supabaseEvents(fake.client).undoCheckIn("e1", "u1");
     expect(fake.calls).toEqual([
       // Taking a check-in back asks for what it removed: a delete the policies refuse removes nothing, and says nothing.
@@ -892,7 +892,7 @@ describe("supabaseEvents, what a player does", () => {
 
   it("says so when the database keeps a check-in it was asked to take back", async () => {
     // Nothing removed, and the check-in is still there: an organizer an admin has made a player again.
-    const fake = fakeClient({ delete: { data: [], error: null }, event_checkins: { data: { user_id: "u1" }, error: null } });
+    const fake = fakeClient({ viewer: "u1", delete: { data: [], error: null }, event_checkins: { data: { user_id: "u1" }, error: null } });
     const kept = supabaseEvents(fake.client).undoCheckIn("e1", "u1");
     await expect(kept).rejects.toBeInstanceOf(CheckInKeptError);
     // With the code a write the policies refuse has, so the organizer's page asks about the role.
@@ -905,18 +905,18 @@ describe("supabaseEvents, what a player does", () => {
 
   it("treats a check-in already gone as taken back, not as a failure", async () => {
     // A second tap, or another phone first: nothing removed, and nothing there.
-    const fake = fakeClient({ delete: { data: [], error: null }, event_checkins: { data: null, error: null } });
+    const fake = fakeClient({ viewer: "u1", delete: { data: [], error: null }, event_checkins: { data: null, error: null } });
     await expect(supabaseEvents(fake.client).undoCheckIn("e1", "u1")).resolves.toBeUndefined();
   });
 
   it("fails when it can't tell whether a check-in it removed nothing of is still there", async () => {
     const lost = { code: "", message: "Failed to fetch" };
-    const fake = fakeClient({ delete: { data: [], error: null }, event_checkins: { data: null, error: lost } });
+    const fake = fakeClient({ viewer: "u1", delete: { data: [], error: null }, event_checkins: { data: null, error: lost } });
     await expect(supabaseEvents(fake.client).undoCheckIn("e1", "u1")).rejects.toEqual(lost);
   });
 
   it("treats a row that is already there as done, not as a failure", async () => {
-    const fake = fakeClient({ insert: { error: { code: "23505", message: "duplicate key" } } });
+    const fake = fakeClient({ viewer: "u1", insert: { error: { code: "23505", message: "duplicate key" } } });
     const store = supabaseEvents(fake.client);
     await expect(store.signUp("e1", "u1")).resolves.toBeUndefined();
     await expect(store.checkIn("e1", "u1")).resolves.toBeUndefined();
@@ -924,11 +924,68 @@ describe("supabaseEvents, what a player does", () => {
 
   it("fails when the database refuses: outside the window, or for somebody else", async () => {
     const refused = { code: "42501", message: "new row violates row-level security policy" };
-    const store = supabaseEvents(fakeClient({ insert: { error: refused }, delete: { error: refused } }).client);
+    const store = supabaseEvents(fakeClient({ viewer: "u1", insert: { error: refused }, delete: { error: refused } }).client);
     await expect(store.signUp("e1", "u1")).rejects.toMatchObject(refused);
     await expect(store.checkIn("e1", "u1")).rejects.toEqual(refused);
     await expect(store.withdraw("e1", "u1")).rejects.toEqual(refused);
     await expect(store.undoCheckIn("e1", "u1")).rejects.toEqual(refused);
+  });
+});
+
+describe("supabaseEvents, an organizer checks a player in or out", () => {
+  // The signed-in person is the organizer, o1: a check-in for anybody else goes through the check-in
+  // function, which writes it as them, and the browser writes no row of its own.
+  function door(answer: { data?: unknown; error?: { code: string; message: string } }) {
+    const calls: unknown[] = [];
+    const invoke = (name: string, options: { body: unknown }) => {
+      calls.push({ fn: name, body: options.body });
+      if (!answer.error) return Promise.resolve({ data: answer.data, error: null });
+      const body = JSON.stringify({ error: "refused", sqlState: answer.error.code, message: answer.error.message });
+      return Promise.resolve({ data: null, error: new FunctionsHttpError(new Response(body, { status: 409 })) });
+    };
+    const from = (table: string) => {
+      throw new Error(`the browser wrote ${table} itself`);
+    };
+    const auth = { getSession: () => Promise.resolve({ data: { session: { user: { id: "o1" } } }, error: null }) };
+    return { calls, store: supabaseEvents({ from, auth, functions: { invoke } } as unknown as SupabaseClient<Database>) };
+  }
+
+  it("checks a player in through the check-in function, and one checked in already is no failure", async () => {
+    const { calls, store } = door({ data: { changed: true } });
+    await store.checkIn("e1", "u1");
+    expect(calls).toEqual([{ fn: "check-in", body: { action: "in", eventId: "e1", userId: "u1" } }]);
+    await expect(door({ data: { changed: false } }).store.checkIn("e1", "u1")).resolves.toBeUndefined();
+  });
+
+  it("passes the database's refusal on with its code, and says a full night as it says the player's own", async () => {
+    const refused = { code: "FSB01", message: "a banned player cannot be signed up, checked in or seated" };
+    await expect(door({ error: refused }).store.checkIn("e1", "u1")).rejects.toMatchObject(refused);
+    const full = { code: "FSP01", message: "the night is full: join the waitlist, or find an organizer" };
+    await expect(door({ error: full }).store.checkIn("e1", "u1")).rejects.toBeInstanceOf(NightFullError);
+  });
+
+  it("takes a check-in back through the check-in function", async () => {
+    const { calls, store } = door({ data: { changed: true, checkedIn: false } });
+    await store.undoCheckIn("e1", "u1");
+    expect(calls).toEqual([{ fn: "check-in", body: { action: "out", eventId: "e1", userId: "u1" } }]);
+  });
+
+  it("treats a check-in already gone as taken back, and says so when the database keeps it", async () => {
+    await expect(door({ data: { changed: false, checkedIn: false } }).store.undoCheckIn("e1", "u1")).resolves.toBeUndefined();
+    // Nothing removed, and the check-in is still there: an organizer an admin has made a player again.
+    const kept = door({ data: { changed: false, checkedIn: true } }).store.undoCheckIn("e1", "u1");
+    await expect(kept).rejects.toBeInstanceOf(CheckInKeptError);
+    await expect(kept).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("writes the organizer's own check-in as any player's: the browser's own row", async () => {
+    const fake = fakeClient({ viewer: "o1" });
+    await supabaseEvents(fake.client).checkIn("e1", "o1");
+    await supabaseEvents(fake.client).undoCheckIn("e1", "o1");
+    expect(fake.calls).toEqual([
+      { table: "event_checkins", insert: { event_id: "e1", user_id: "o1" } },
+      { table: "event_checkins", delete: { event_id: "e1", user_id: "o1" }, select: "user_id" },
+    ]);
   });
 });
 
@@ -1044,10 +1101,10 @@ describe("supabaseEvents, a night with a limit", () => {
 
   it("says the night is full when a check-in has no space, and passes other refusals on", async () => {
     const full = { code: "FSP01", message: "the night is full: join the waitlist, or find an organizer" };
-    const store = supabaseEvents(fakeClient({ insert: { error: full } }).client);
+    const store = supabaseEvents(fakeClient({ viewer: "u1", insert: { error: full } }).client);
     await expect(store.checkIn("e1", "u1")).rejects.toBeInstanceOf(NightFullError);
     // Signing up on a full night is no refusal: the database puts them on the waitlist.
-    const joined = fakeClient();
+    const joined = fakeClient({ viewer: "u1" });
     await supabaseEvents(joined.client).signUp("e1", "u3");
     expect(joined.calls).toEqual([{ fn: "sign-up", body: { eventId: "e1", userId: "u3" } }]);
   });
@@ -1705,7 +1762,7 @@ describe("supabaseEvents, a social meetup that keeps finding games", () => {
 
   it("tells the room of a check-in and of one taken back, at a meetup it has seen finding games", async () => {
     const worker = fakeRooms();
-    const fake = fakeClient(room);
+    const fake = fakeClient({ ...room, viewer: "u1" });
     const store = supabaseEvents(fake.client, worker.rooms);
     await store.checkIn("e1", "u1");
     expect(worker.asked).toEqual([]);
