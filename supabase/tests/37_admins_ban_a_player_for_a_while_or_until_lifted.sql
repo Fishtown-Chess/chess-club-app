@@ -115,14 +115,15 @@ select is(
 );
 -- A refusal locks the player's profile before any other trigger locks the night (the waitlist's),
 -- the order a ban takes them in, so a check-in and a ban at once never wait in a circle. The
--- refusal of a sign-up that did not come through the functions runs before it, and
--- locks nothing.
+-- refusal of a sign-up that did not come through the functions, and of a check-in made for
+-- somebody else that did not, runs before it, and locks nothing.
 select is(
   (select array_agg(first order by tbl)
      from (select c.relname as tbl,
                   (select t.tgname from pg_trigger t
                     where t.tgrelid = c.oid and not t.tgisinternal and t.tgtype & 2 = 2 and t.tgtype & 4 = 4
-                      and t.tgfoid <> 'public.written_through_the_functions()'::regprocedure
+                      and t.tgfoid not in ('public.written_through_the_functions()'::regprocedure,
+                                           'public.event_checkins_anothers_through_the_functions()'::regprocedure)
                     order by t.tgname limit 1) as first
              from pg_class c
             where c.oid in ('public.event_signups'::regclass, 'public.event_checkins'::regclass)) x),

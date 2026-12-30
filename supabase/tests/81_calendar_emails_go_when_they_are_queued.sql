@@ -54,8 +54,12 @@ select throws_ok(format($$ update public.events set location = 'Upstairs' where 
   '42501', null, 'to another place');
 select throws_ok(format($$ update public.events set status = 'cancelled' where id = %L $$, tests.id('e1')),
   '42501', null, 'or cancelled');
-select lives_ok(format($$ update public.events set name = 'Eightyone, renamed', next_round_held = true where id = %L $$, tests.id('e1')),
-  'a change that queues no email is still the browser''s: a name, a hold');
+select lives_ok(format($$ update public.events set name = 'Eightyone, renamed' where id = %L $$, tests.id('e1')),
+  'a change that queues no email is still the browser''s: a name');
+-- A hold queues no email either, but it is an organizer's tap during a round, which goes through
+-- the functions too (pgTAP 94).
+select throws_ok(format($$ update public.events set next_round_held = true where id = %L $$, tests.id('e1')),
+  '42501', 'This is written through the club''s functions, not directly (events).', 'a hold is not');
 select lives_ok(format($$ update public.events set starts_at = starts_at where id = %L $$, tests.id('e1')),
   'and so is sending the start back as it is');
 select tests.logout();

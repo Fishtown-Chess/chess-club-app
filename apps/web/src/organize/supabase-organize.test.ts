@@ -447,45 +447,23 @@ describe("supabaseOrganize", () => {
 });
 
 describe("moving a waiting player up", () => {
-  const clientAnswering = (answer: { data: unknown; error: unknown }) => {
-    const calls: { name: string; args: unknown }[] = [];
-    const client = {
-      rpc: (name: string, args: unknown) => {
-        calls.push({ name, args });
-        return { single: () => Promise.resolve(answer) };
-      },
-      // The emails that are due are asked for after a move: recorded as `fn:<name>`.
-      functions: {
-        invoke: (name: string, options: { body: unknown }) => {
-          calls.push({ name: `fn:${name}`, args: options.body });
-          return Promise.resolve({ data: {}, error: null });
-        },
-      },
-    } as unknown as SupabaseClient<Database>;
-    return { client, calls };
-  };
-
-  it("asks the database to, and says whether it went over the limit and ahead of whom", async () => {
-    const { client, calls } = clientAnswering({ data: { moved: true, over_the_limit: true, waiting_ahead: 2 }, error: null });
-    await expect(supabaseOrganize(client).moveUp!("e1", "u3")).resolves.toEqual({ overTheLimit: true, waitingAhead: 2 });
-    // The player moved up is sent a "You're in" email, so the emails due are asked for.
-    expect(calls).toEqual([
-      { name: "move_up", args: { p_event: "e1", p_player: "u3" } },
-      { name: "fn:emails-due", args: {} },
-    ]);
+  it("asks check-in to, and says whether it went over the limit and ahead of whom", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true, overTheLimit: true, waitingAhead: 2 }, error: null }));
+    await expect(supabaseOrganize(fake.client).moveUp!("e1", "u3")).resolves.toEqual({ overTheLimit: true, waitingAhead: 2 });
+    // The function sends the "You're in" email the move queued: one call, and no second one for it.
+    expect(fake.calls).toEqual([{ table: "fn:check-in", steps: [["invoke", { action: "move-up", eventId: "e1", userId: "u3" }]] }]);
   });
 
   it("says the line changed on another phone when they no longer wait", async () => {
-    const { client, calls } = clientAnswering({ data: { moved: false, over_the_limit: false, waiting_ahead: 0 }, error: null });
-    await expect(supabaseOrganize(client).moveUp!("e1", "u3")).rejects.toBeInstanceOf(StaleError);
-    // Nobody moved, so no email is asked for.
-    expect(calls.map((call) => call.name)).toEqual(["move_up"]);
+    const fake = fakeClient(() => ({ data: { changed: false }, error: null }));
+    await expect(supabaseOrganize(fake.client).moveUp!("e1", "u3")).rejects.toBeInstanceOf(StaleError);
+    expect(fake.calls).toHaveLength(1);
   });
 
   it("passes the database's refusal on: a player, or a night that has started", async () => {
     const refused = { code: "22023", message: "the night has started: check them in instead" };
-    const { client } = clientAnswering({ data: null, error: refused });
-    await expect(supabaseOrganize(client).moveUp!("e1", "u3")).rejects.toEqual(refused);
+    const fake = fakeClient(() => ({ data: null, error: refused }));
+    await expect(supabaseOrganize(fake.client).moveUp!("e1", "u3")).rejects.toMatchObject(refused);
   });
 });
 
@@ -507,34 +485,24 @@ describe("putting a player's report back, for Undo after a result on a reported 
 });
 
 describe("swapping two players' boards", () => {
-  const clientAnswering = (answer: { data: unknown; error: unknown }) => {
-    const calls: { name: string; args: unknown }[] = [];
-    const client = {
-      rpc: (name: string, args: unknown) => {
-        calls.push({ name, args });
-        return Promise.resolve(answer);
-      },
-    } as unknown as SupabaseClient<Database>;
-    return { client, calls };
-  };
   const ana = { gameId: "g1", userId: "u-ana" };
   const dee = { gameId: "g2", userId: "u-dee" };
 
-  it("asks the database to, naming each player on the game the screen saw them on", async () => {
-    const { client, calls } = clientAnswering({ data: { swapped: true, flipped: false }, error: null });
-    await supabaseOrganize(client).swapPlayers!(ana, dee);
-    expect(calls).toEqual([{ name: "swap_players", args: { p_first_game: "g1", p_first: "u-ana", p_second_game: "g2", p_second: "u-dee" } }]);
+  it("asks round-taps to, naming each player on the game the screen saw them on", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true }, error: null }));
+    await supabaseOrganize(fake.client).swapPlayers!(ana, dee);
+    expect(fake.calls).toEqual([{ table: "fn:round-taps", steps: [["invoke", { action: "swap", first: ana, second: dee }]] }]);
   });
 
   it.each(["FSC01", "FSC02", "FSC03", "FSC04"])("says the boards changed when the database refuses with %s", async (code) => {
-    const { client } = clientAnswering({ data: null, error: { code, message: "board 2 has started" } });
-    await expect(supabaseOrganize(client).swapPlayers!(ana, dee)).rejects.toBeInstanceOf(StaleError);
+    const fake = fakeClient(() => ({ data: null, error: { code, message: "board 2 has started" } }));
+    await expect(supabaseOrganize(fake.client).swapPlayers!(ana, dee)).rejects.toBeInstanceOf(StaleError);
   });
 
   it("passes any other refusal on: someone who is not an organizer any more", async () => {
     const refused = { code: "42501", message: "only an organizer or an admin can swap players" };
-    const { client } = clientAnswering({ data: null, error: refused });
-    await expect(supabaseOrganize(client).swapPlayers!(ana, dee)).rejects.toEqual(refused);
+    const fake = fakeClient(() => ({ data: null, error: refused }));
+    await expect(supabaseOrganize(fake.client).swapPlayers!(ana, dee)).rejects.toMatchObject(refused);
   });
 });
 
@@ -609,21 +577,25 @@ describe("whether the caller is still an organizer", () => {
 });
 
 describe("an organizer renames a player", () => {
-  it("changes only that player's row, if it is no placeholder, with no look of its own first", async () => {
-    const fake = fakeClient(() => ({ data: [{ id: "u5" }], error: null }));
+  it("asks check-in to change that player's name, with no look of its own first", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true }, error: null }));
     await supabaseOrganize(fake.client).renamePlayer!("u5", "Bo 100%_Li");
-    // The database tells names apart by name_key(), which no filter here can match.
-    expect(fake.calls).toEqual([
-      { table: "profiles", steps: [["update", { display_name: "Bo 100%_Li" }], ["eq", "id", "u5"], ["is", "removed_at", null], ["select", "id"]] },
-    ]);
+    // The database tells names apart by name_key(), and leaves a removed account's name alone.
+    expect(fake.calls).toEqual([{ table: "fn:check-in", steps: [["invoke", { action: "name", userId: "u5", name: "Bo 100%_Li" }]] }]);
   });
 
   it("throws NameTakenError when the database finds a member on it, and StaleError when no row changed", async () => {
     const taken = fakeClient(() => ({ data: null, error: { code: "23505", message: "Someone else here already goes by that name." } }));
     await expect(supabaseOrganize(taken.client).renamePlayer!("u5", "Ada Silva")).rejects.toBeInstanceOf(NameTakenError);
     expect(taken.calls).toHaveLength(1);
-    const gone = fakeClient(() => ({ data: [], error: null }));
+    const gone = fakeClient(() => ({ data: { changed: false }, error: null }));
     await expect(supabaseOrganize(gone.client).renamePlayer!("u5", "Ada Silva")).rejects.toBeInstanceOf(StaleError);
+  });
+
+  it("passes any other refusal on: someone who is not an organizer any more", async () => {
+    const refused = { code: "42501", message: "This is written through the club's functions, not directly (profiles)." };
+    const fake = fakeClient(() => ({ data: null, error: refused }));
+    await expect(supabaseOrganize(fake.client).renamePlayer!("u5", "Ada Silva")).rejects.toMatchObject(refused);
   });
 });
 
@@ -650,17 +622,6 @@ describe("a casual night and the next round by itself", () => {
     await supabaseOrganize(fake.client).createNight({ ...fields, autoRounds: false });
     expect((has(fake.calls[0]!.steps, "invoke")?.[1] as { night: object }).night).toMatchObject({ format: "swiss", auto_rounds: false });
   });
-
-  const rpcClient = (answer: { data: unknown; error: unknown }) => {
-    const calls: { name: string; args: unknown }[] = [];
-    const client = {
-      rpc: (name: string, args: unknown) => {
-        calls.push({ name, args });
-        return Promise.resolve(answer);
-      },
-    } as unknown as SupabaseClient<Database>;
-    return { client, calls };
-  };
 
   // Through the casual-night function, which writes as the organizer.
   it("pairs and closes a casual night through the casual-night function", async () => {
@@ -754,26 +715,26 @@ describe("a casual night and the next round by itself", () => {
     await expect(supabaseOrganize(fake.client).closeCasualNight!("e1")).rejects.toMatchObject(refused);
   });
 
-  it("holds one section's next round through hold_section_round(), which answers false when it changed nothing", async () => {
-    const { client, calls } = rpcClient({ data: true, error: null });
-    await supabaseOrganize(client).holdNextRound!("e1", true, 2);
-    expect(calls).toEqual([{ name: "hold_section_round", args: { p_event: "e1", p_section: 2, p_held: true } }]);
-    const kept = rpcClient({ data: false, error: null });
+  it("holds one section's next round through round-taps, which answers changed: false when it changed nothing", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true }, error: null }));
+    await supabaseOrganize(fake.client).holdNextRound!("e1", true, 2);
+    expect(fake.calls).toEqual([{ table: "fn:round-taps", steps: [["invoke", { action: "hold", eventId: "e1", held: true, section: 2 }]] }]);
+    const kept = fakeClient(() => ({ data: { changed: false }, error: null }));
     await expect(supabaseOrganize(kept.client).holdNextRound!("e1", false, 1)).rejects.toBeInstanceOf(StaleError);
     const refused = { code: "22023", message: "name section 1 or 2, and whether to hold it" };
-    await expect(supabaseOrganize(rpcClient({ data: null, error: refused }).client).holdNextRound!("e1", true, 1)).rejects.toEqual(refused);
+    await expect(supabaseOrganize(fakeClient(() => ({ data: null, error: refused })).client).holdNextRound!("e1", true, 1)).rejects.toMatchObject(refused);
   });
 
-  it("holds the next round, and lets it go, on an open night only", async () => {
-    const fake = fakeClient(() => ({ data: [{ id: "e1" }], error: null }));
+  it("holds the next round, and lets it go, through round-taps, naming no section", async () => {
+    const fake = fakeClient(() => ({ data: { changed: true }, error: null }));
     await supabaseOrganize(fake.client).holdNextRound!("e1", true);
     await supabaseOrganize(fake.client).holdNextRound!("e1", false);
-    expect(fake.calls.map((call) => has(call.steps, "update")?.[1])).toEqual([{ next_round_held: true }, { next_round_held: false }]);
-    expect(fake.calls[0]!.steps.filter(([step]) => step === "eq")).toEqual([
-      ["eq", "id", "e1"],
-      ["eq", "status", "open"],
+    expect(fake.calls.map((call) => has(call.steps, "invoke")?.[1])).toEqual([
+      { action: "hold", eventId: "e1", held: true },
+      { action: "hold", eventId: "e1", held: false },
     ]);
-    const gone = fakeClient(() => ({ data: [], error: null }));
+    // A night that is no longer open, or no longer theirs: nothing changed.
+    const gone = fakeClient(() => ({ data: { changed: false }, error: null }));
     await expect(supabaseOrganize(gone.client).holdNextRound!("e1", true)).rejects.toBeInstanceOf(StaleError);
   });
 });

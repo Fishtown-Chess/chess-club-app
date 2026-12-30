@@ -1032,6 +1032,12 @@ isOneToOne: false
 "casual_room_write":
 { Args: { "p_event": string,"p_games": Json,"p_key": string }; Returns: Json
                            },
+"check_in_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string }; Returns: Json
+                           },
+"check_out_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string }; Returns: Json
+                           },
 "checkin_window_open":
 { Args: { "p_event": string }; Returns: boolean
                            },
@@ -1134,6 +1140,9 @@ isOneToOne: false
 "here_count":
 { Args: { "night": Omit<Database["public"]['Tables']["events"]['Row'], Database["public"]['Tables']["events"]['ComputedFields']> }; Returns: number
                            },
+"hold_next_round_as":
+{ Args: { "p_actor": string,"p_event": string,"p_held": boolean,"p_section": number }; Returns: Json
+                           },
 "hold_section_round":
 { Args: { "p_event": string,"p_held": boolean,"p_section": number }; Returns: boolean
                            },
@@ -1171,6 +1180,9 @@ isOneToOne: false
 { Args: { "p_event": string,"p_player": string }; Returns: {
               "moved": boolean,"over_the_limit": boolean,"waiting_ahead": number
             }[]
+                           },
+"move_up_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string }; Returns: Json
                            },
 "my_ban":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1323,6 +1335,9 @@ isOneToOne: false
 "remove_player":
 { Args: { "p_actor"?: string,"p_confirm_name": string,"p_player": string }; Returns: Json
                            },
+"rename_player_as":
+{ Args: { "p_actor": string,"p_name": string,"p_player": string }; Returns: Json
+                           },
 "renumber_the_ladder":
 { Args: { "p_season": string }; Returns: undefined
                            },
@@ -1337,6 +1352,9 @@ isOneToOne: false
                            },
 "request_bye":
 { Args: { "p_event": string,"p_player"?: string,"p_round": number }; Returns: Json
+                           },
+"request_bye_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string,"p_round": number }; Returns: Json
                            },
 "restore_report":
 { Args: { "p_game": string,"p_result": Database["public"]['Enums']["game_result"] }; Returns: boolean
@@ -1464,6 +1482,9 @@ isOneToOne: false
 "swap_players":
 { Args: { "p_first": string,"p_first_game": string,"p_second": string,"p_second_game": string }; Returns: Json
                            },
+"swap_players_as":
+{ Args: { "p_actor": string,"p_first": string,"p_first_game": string,"p_second": string,"p_second_game": string }; Returns: Json
+                           },
 "take_down_club_note":
 { Args: { "p_note": string }; Returns: boolean
                            },
@@ -1501,6 +1522,9 @@ isOneToOne: false
                            },
 "withdraw_bye":
 { Args: { "p_event": string,"p_player"?: string,"p_round": number }; Returns: Json
+                           },
+"withdraw_bye_as":
+{ Args: { "p_actor": string,"p_event": string,"p_player": string,"p_round": number }; Returns: Json
                            },
 "write_paired_round":
 { Args: { "p_actor": string,"p_boards": Json,"p_checked_in"?: Json,"p_event": string,"p_expected": Json,"p_number": number,"p_pairing"?: Database["public"]['Enums']["round_pairing"],"p_section"?: number }; Returns: Json

@@ -79,8 +79,8 @@ select is((select kind::text from public.games g join public.rounds r on r.id = 
 select tests.arrives(tests.id('e1'), tests.id('5'));
 select is(tests.boards(tests.id('e1')), array['1: 2 v 1', '2: 3 v 4'], 'one arrival alone waits: no board yet');
 
--- An organizer checks the next one in at the door: the same.
-select tests.login_as_browser(tests.id('9'));
+-- An organizer checks the next one in at the door, through the functions: the same.
+select tests.login_as(tests.id('9'));
 insert into public.event_checkins (event_id, user_id) values (tests.id('e1'), tests.id('6'));
 select tests.logout();
 select is(tests.boards(tests.id('e1')), array['1: 2 v 1', '2: 3 v 4', '3: 5 v 6'], 'a check-in an organizer makes pairs them too');
@@ -99,7 +99,7 @@ update public.games g set created_at = now() - interval '6 minutes'
   from public.rounds r where r.id = g.round_id and r.event_id = tests.id('e1');
 select tests.login_as_browser(tests.id('1'));
 delete from public.event_checkins where event_id = tests.id('e1') and user_id = tests.id('1');
-select tests.login_as_browser(tests.id('9'));
+select tests.login_as(tests.id('9'));
 insert into public.event_checkins (event_id, user_id) values (tests.id('e1'), tests.id('1'));
 select tests.logout();
 select is(tests.boards(tests.id('e1')), array['1: 2 v 1', '2: 3 v 4', '3: 5 v 6'], 'a player back in the room keeps the board they had: Late 8 still waits');
@@ -129,7 +129,7 @@ select public.pair_casual_night(tests.id('e3'));
 select is(tests.boards(tests.id('e3')), array['1: 2 v 1', '2: 4 v 3'], 'two boards at the start');
 
 -- Late 2 is not in the room. With nobody waiting, Late 1 has no board until someone comes.
-select tests.login_as_browser(tests.id('9'));
+select tests.login_as(tests.id('9'));
 delete from public.event_checkins where event_id = tests.id('e3') and user_id = tests.id('2');
 select tests.logout();
 select is(tests.boards(tests.id('e3')), array['2: 4 v 3'], 'an organizer marks a no-show as left: the board is taken back');
@@ -142,7 +142,7 @@ select ok(
 
 -- With someone waiting, the opponent plays them at once.
 select tests.arrives(tests.id('e3'), tests.id('6'));
-select tests.login_as_browser(tests.id('9'));
+select tests.login_as(tests.id('9'));
 delete from public.event_checkins where event_id = tests.id('e3') and user_id = tests.id('4');
 select tests.logout();
 select is(tests.boards(tests.id('e3')), array['1: 1 v 5', '2: 3 v 6'], 'with someone waiting, a no-show''s opponent plays them at once, on the same board');
@@ -159,7 +159,7 @@ select is(tests.boards(tests.id('e3')), array['1: 1 v 5', '2: 3 v 6'], 'after 5 
 -- After the window, a player marked as left has played and gone: nothing is taken back.
 update public.games g set created_at = now() - interval '16 minutes'
   from public.rounds r where r.id = g.round_id and r.event_id = tests.id('e3');
-select tests.login_as_browser(tests.id('9'));
+select tests.login_as(tests.id('9'));
 delete from public.event_checkins where event_id = tests.id('e3') and user_id = tests.id('6');
 select tests.logout();
 select is(tests.boards(tests.id('e3')), array['1: 1 v 5', '2: 3 v 6'], 'after 15 minutes a player marked as left has played: the board stays');

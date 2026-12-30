@@ -1,5 +1,5 @@
 // Asking for the calendar emails that are due, after a write the browser made itself.
-// A sign-up taken back, "Can't make it", leaving a season and an organizer's "Move up" each
+// A sign-up taken back, "Can't make it" and leaving a season each
 // move a night's waitlist, and the database queues a "You're in" email for whoever got the space.
 // Those writes are the browser's own, so nothing sends the email by itself: the store
 // calls this straight after, and the `emails-due` function sends what is due.

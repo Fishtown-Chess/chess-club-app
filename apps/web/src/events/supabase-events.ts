@@ -6,7 +6,7 @@
 // hid is read only by them and the organizers, and goes through besideName() like every other.
 import { REALTIME_SUBSCRIBE_STATES, type PostgrestError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
-import type { ByeRefusal, ReportResultAnswer, SignUpAnswer } from "@fscc/rules";
+import type { ByeRefusal, CheckInAnswer, ReportResultAnswer, RoundTapAnswer, SignUpAnswer } from "@fscc/rules";
 import { sendEmailsDue } from "../functions/emails-due";
 import { DatabaseRefusal, writeThrough } from "../functions/write-through";
 import {
@@ -171,7 +171,7 @@ const BYE_REFUSALS: Record<string, ByeRefusal> = {
   FSC04: "not-open",
   FSC08: "not-checked-in",
 };
-function byeRefusal(error: PostgrestError, round: number): Error {
+function byeRefusal(error: PostgrestError | DatabaseRefusal, round: number): Error {
   const reason = BYE_REFUSALS[error.code];
   return reason ? new ByeRefusedError(reason, round, error.message) : error;
 }
@@ -225,6 +225,22 @@ export function supabaseEvents(client: Client, rooms: RoomClient | null = null):
     // The room hears of it at the next tap in any case; told now, the line moves at once.
     if (rooms && finding.has(eventId)) void rooms.sync(eventId, left).catch(() => undefined);
   };
+
+  /**
+   * Whether a write names somebody other than the signed-in person: an organizer's tap for a player,
+   * which goes through a function, where their own goes as it did. The session is kept in this
+   * browser, so asking for it is no request.
+   */
+  const someoneElse = async (userId: string) => (await client.auth.getSession()).data.session?.user.id !== userId;
+
+  /** An organizer's bye for a player, or taking it back, through round-taps: refused as the database refuses the player's own. */
+  async function organizersBye(action: "bye" | "bye-back", eventId: string, userId: string, round: number): Promise<void> {
+    try {
+      await writeThrough<RoundTapAnswer>(client, "round-taps", { action, eventId, userId, round });
+    } catch (error) {
+      throw error instanceof DatabaseRefusal ? byeRefusal(error, round) : error;
+    }
+  }
 
   /** Everything shown about one night: who is coming, its rounds, and its final table once closed. */
   async function details(night: Night): Promise<Tonight> {
@@ -832,7 +848,18 @@ export function supabaseEvents(client: Client, rooms: RoomClient | null = null):
       sendEmailsDue(client);
     },
 
+    // A player's own check-in is the browser's insert. A check-in an organizer makes for somebody
+    // else goes through the check-in function, which writes it as the organizer: the browser's own
+    // write of another person's row is refused.
     async checkIn(eventId, userId) {
+      if (await someoneElse(userId)) {
+        try {
+          await writeThrough<CheckInAnswer>(client, "check-in", { action: "in", eventId, userId });
+        } catch (error) {
+          throw error instanceof DatabaseRefusal && error.code === NIGHT_FULL ? new NightFullError(error.message) : error;
+        }
+        return tellRoom(eventId);
+      }
       const { error } = await client.from("event_checkins").insert({ event_id: eventId, user_id: userId });
       // A full night, and no space of their own: where they stand, not a lost connection.
       if (error?.code === NIGHT_FULL) throw new NightFullError(error.message);
@@ -841,6 +868,14 @@ export function supabaseEvents(client: Client, rooms: RoomClient | null = null):
     },
 
     async undoCheckIn(eventId, userId) {
+      // An organizer's, for somebody else, through the check-in function: it says whether the
+      // check-in went, and whether it is still there when it did not.
+      if (await someoneElse(userId)) {
+        const answer = await writeThrough<CheckInAnswer>(client, "check-in", { action: "out", eventId, userId });
+        if (answer.changed) return tellRoom(eventId, userId);
+        if (answer.checkedIn) throw new CheckInKeptError();
+        return;
+      }
       // A delete the policies don't allow is no error: it removes nothing. So ask for what it removed
       // (an organizer an admin made a player again was told "marked as left"). Nothing removed
       // and the check-in still there is a refusal; already gone, a second tap or another phone, is
@@ -874,15 +909,18 @@ export function supabaseEvents(client: Client, rooms: RoomClient | null = null):
       if (error) throw refusal(error);
     },
 
-    // Requested byes. The two functions hold the rules: who may ask for
-    // whom, and which rounds. The first answers {created}, the second {deleted}; asking twice, or
-    // taking back what is not there, is no failure.
+    // Requested byes. The two database functions hold the rules: who may ask for
+    // whom, and which rounds. A player's own is the browser's call to them. A bye for somebody else
+    // is an organizer's tap, which the round-taps function asks for as the organizer: the
+    // browser's own call is refused. Asking twice, or taking back what is not there, is no failure.
     async requestBye(eventId, userId, round) {
+      if (await someoneElse(userId)) return await organizersBye("bye", eventId, userId, round);
       const { error } = await client.rpc("request_bye", { p_event: eventId, p_round: round, p_player: userId });
       if (error) throw byeRefusal(error, round);
     },
 
     async withdrawBye(eventId, userId, round) {
+      if (await someoneElse(userId)) return await organizersBye("bye-back", eventId, userId, round);
       const { error } = await client.rpc("withdraw_bye", { p_event: eventId, p_round: round, p_player: userId });
       if (error) throw byeRefusal(error, round);
     },

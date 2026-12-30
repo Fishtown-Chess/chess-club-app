@@ -65,6 +65,8 @@ remove_everything
 {
   person "$ORGANIZER" "Race Organizer"
   echo "update public.roles set role = 'organizer' where user_id = '$ORGANIZER';"
+  # Listed for every league, so they run the nights below.
+  echo "insert into public.league_organizers (league_id, user_id) select id, '$ORGANIZER' from public.leagues on conflict do nothing;"
 } | sql >/dev/null
 
 # Night $1: open, Swiss, four spaces, starting in two hours. Players $1 * 10 + 1 to 4 signed up and
@@ -88,8 +90,10 @@ SQL
   } | sql >/dev/null
 }
 
-# What the organizer's connection says before anything else: who is signed in.
-as_organizer="select 'as the organizer' where set_config('request.jwt.claims', json_build_object('sub', '$ORGANIZER', 'role', 'authenticated')::text, true) is not null;"
+# What the organizer's connection says before anything else: who is signed in, and that the write
+# comes through the functions, as an organizer's move up and bye for a player do.
+as_organizer="select 'as the organizer' where set_config('request.jwt.claims', json_build_object('sub', '$ORGANIZER', 'role', 'authenticated')::text, true) is not null
+   and set_config('fscc.through_the_functions', 'on', true) is not null;"
 
 # Runs session $2 at once and session $3 half a second later, each in a connection of its own,
 # and prints what each said, under the labels $4 and $5.

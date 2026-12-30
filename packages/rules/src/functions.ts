@@ -113,6 +113,28 @@ export interface LeagueAnswer {
   league: { id: string; name: string; slug: string; place: string | null; description: string | null } | null;
 }
 
+/**
+ * What `round-taps` answers: `changed` is false when the bye was there already
+ * or was not there to take back, or the meetup was not open, or not the caller's, to hold.
+ */
+export interface RoundTapAnswer {
+  changed: boolean;
+}
+
+/**
+ * What `check-in` answers: `changed` is false when the player was checked in
+ * already, their check-in was gone already, they were no longer waiting, or there was no such profile
+ * for the caller to rename. A check-out says `checkedIn`: true with `changed` false when the
+ * database kept the check-in from the caller. A move up that moved them says whether it took the
+ * meetup over its limit and how many were waiting ahead of them.
+ */
+export interface CheckInAnswer {
+  changed: boolean;
+  checkedIn?: boolean;
+  overTheLimit?: boolean;
+  waitingAhead?: number;
+}
+
 /** What `send-emails` answers: how one send went. `noKey` when there is no Resend key, and everything stays queued. */
 export interface SendEmailsAnswer {
   sent: number;

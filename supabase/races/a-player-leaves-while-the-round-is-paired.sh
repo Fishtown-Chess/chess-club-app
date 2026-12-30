@@ -80,6 +80,8 @@ remove_everything
 {
   person "$ORGANIZER" "Race Organizer"
   echo "update public.roles set role = 'organizer' where user_id = '$ORGANIZER';"
+  # Listed for every league, so they run the nights below.
+  echo "insert into public.league_organizers (league_id, user_id) select id, '$ORGANIZER' from public.leagues on conflict do nothing;"
 } | sql >/dev/null
 
 # Player $2 of night $1.
@@ -124,6 +126,13 @@ pair_round_1() {
 as_user() {
   echo "set local role authenticated;"
   echo "select 'as $2' where set_config('request.jwt.claims', json_build_object('sub', '$1', 'role', 'authenticated')::text, true) is not null;"
+}
+
+# The organizer, whose writes for a player (a check-in, marking one as left, a bye) come through the
+# functions, which mark them as their own. The second line says nothing: it only sets the mark.
+as_organizer() {
+  as_user "$ORGANIZER" 'the organizer'
+  echo "select 1 where set_config('fscc.through_the_functions', 'on', true) is null;"
 }
 
 leave() {
@@ -196,7 +205,7 @@ echo "2. On a night with a limit, an organizer is marking a player as left when 
 night 2 4
 N="$(night_id 2)"
 race markleft "begin;
-$(as_user "$ORGANIZER" 'the organizer')
+$(as_organizer)
 $(leave "$N" "$(player 2 4)")
 select pg_sleep(2);
 commit;" "$(pair_round_1 2)" 'mark left' pairing
@@ -208,7 +217,7 @@ echo "3. An organizer is checking a fifth player in when round 1 is paired witho
 night 3 null
 N="$(night_id 3)"
 race arrive "begin;
-$(as_user "$ORGANIZER" 'the organizer')
+$(as_organizer)
 insert into public.event_checkins (event_id, user_id) values ('$N', '$(player 3 5)') returning 'checked in';
 select pg_sleep(2);
 commit;" "$(pair_round_1 3)" 'check-in' pairing
@@ -249,7 +258,7 @@ echo "6. On a night with no limit, an organizer asks for a bye for a player as t
 night 6 null
 N="$(night_id 6)"
 race askbye "begin;
-$(as_user "$ORGANIZER" 'the organizer')
+$(as_organizer)
 select 1 from public.events where id = '$N' for update;
 select 'night held';
 select pg_sleep(2);
@@ -266,7 +275,7 @@ night 7 null
 N="$(night_id 7)"
 sql >/dev/null -c "insert into public.bye_requests (event_id, user_id, round) values ('$N', '$(player 7 1)', 2);"
 race takeback "begin;
-$(as_user "$ORGANIZER" 'the organizer')
+$(as_organizer)
 select 1 from public.events where id = '$N' for update;
 select 'night held';
 select pg_sleep(2);

@@ -52,14 +52,18 @@ begin
   return tests.place_of(p_tail, p_player);
 end $$;
 
--- A check-in written by p_by, who is the player themselves or an organizer, from the browser, as
--- the app writes it: null when it went in, or the SQLSTATE it was refused with.
+-- A check-in written by p_by, as the app writes it: the player themselves from the browser, or an
+-- organizer through the functions. Null when it went in, or the SQLSTATE it was refused with.
 create or replace function tests.check_in(p_tail text, p_player text, p_by text)
 returns text language plpgsql as $$
 declare
   v_refused text;
 begin
-  perform tests.login_as_browser(tests.id(p_by));
+  if p_by = p_player then
+    perform tests.login_as_browser(tests.id(p_by));
+  else
+    perform tests.login_as(tests.id(p_by));
+  end if;
   begin
     insert into public.event_checkins (event_id, user_id) values (tests.id(p_tail), tests.id(p_player));
   exception when others then

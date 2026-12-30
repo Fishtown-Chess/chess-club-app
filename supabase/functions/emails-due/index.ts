@@ -3,9 +3,9 @@
 //   POST /functions/v1/emails-due   {}
 //
 // Any signed-in member. Most writes that queue a calendar email go through a function that sends it
-// (sign-up, save-night). A few of the browser's own writes can now queue one for somebody else: a
-// sign-up taken back, "Can't make it", leaving a season and an organizer's "Move up" each move the
-// waitlist, and the player who gets the space is sent a "You're in" email. The web app calls this
+// (sign-up, save-night, and check-in for an organizer's "Move up"). A few of the browser's own
+// writes can queue one for somebody else: a sign-up taken back, "Can't make it" and leaving a season
+// each move the waitlist, and the player who gets the space is sent a "You're in" email. The web app calls this
 // straight after such a write, so that email goes at once and does not wait for the club's next
 // sign-up.
 //

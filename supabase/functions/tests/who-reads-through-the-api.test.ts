@@ -4,7 +4,7 @@
 // anyone else until the ban is lifted. pgTAP 86 has every table; this is the same rule over HTTP,
 // as a browser or a script with a member's token would meet it. Needs `supabase start`.
 import { assert, assertEquals } from "@std/assert";
-import { assertThrough, clientAs, makeSeason, person, serviceRole, through, withCleanup } from "./local.ts";
+import { assertThrough, call, clientAs, makeSeason, person, serviceRole, through, withCleanup } from "./local.ts";
 
 const admin = await serviceRole();
 
@@ -61,11 +61,12 @@ Deno.test("who reads members' data, through the API", async (t) => {
     });
 
     await t.step("an organizer checks it in, and it reads what members read", async () => {
-      const { error } = await (await clientAs(organizer)).from("event_checkins").insert({
-        event_id: tonight,
-        user_id: nia.id,
+      // Through the check-in function, as an organizer's check-in for a player is written.
+      const checkedIn = await call("check-in", {
+        token: organizer.token,
+        body: { action: "in", eventId: tonight, userId: nia.id },
       });
-      if (error) throw error;
+      assertEquals(checkedIn.body, { changed: true });
       const asNia = await clientAs(nia);
       assertEquals((await asNia.rpc("sees_members")).data, true);
       const profiles = await asNia.from("profiles").select("id").in("id", ours);

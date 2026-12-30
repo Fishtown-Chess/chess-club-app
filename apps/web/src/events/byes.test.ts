@@ -1,6 +1,6 @@
 // Requested byes as the app reads them: the board, the player's own round, the
 // table, what a player may ask for, and the Supabase store's two calls.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { FunctionsFetchError, FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
 import { tableIsBehind } from "../organize/organize";
 import { outcomeOf, outcomeWords } from "../profile/history";
@@ -164,34 +164,57 @@ describe("what a player may ask for (no limits)", () => {
 });
 
 describe("the Supabase store's requested byes", () => {
+  // The signed-in person is u1: their own bye is the browser's call, and anyone else's is an
+  // organizer's tap, through the round-taps function.
   function client(answer: { error: { code: string; message: string } | null }) {
     const rpc = vi.fn(() => Promise.resolve({ data: null, ...answer }));
-    return { rpc, events: supabaseEvents({ rpc } as unknown as SupabaseClient<Database>) };
+    const invoke = vi.fn<(name: string, options: { body: unknown }) => Promise<{ data: unknown; error: unknown }>>(() => {
+      if (!answer.error) return Promise.resolve({ data: { changed: true }, error: null });
+      if (answer.error.code === "") return Promise.resolve({ data: null, error: new FunctionsFetchError(answer.error.message) });
+      const body = JSON.stringify({ error: "refused", sqlState: answer.error.code, message: answer.error.message });
+      return Promise.resolve({ data: null, error: new FunctionsHttpError(new Response(body, { status: 409 })) });
+    });
+    const auth = { getSession: () => Promise.resolve({ data: { session: { user: { id: "u1" } } }, error: null }) };
+    return { rpc, invoke, events: supabaseEvents({ rpc, auth, functions: { invoke } } as unknown as SupabaseClient<Database>) };
   }
 
-  it("asks and takes back through the two database functions, naming the player", async () => {
-    const { rpc, events } = client({ error: null });
+  it("asks and takes back the player's own through the two database functions, naming the player", async () => {
+    const { rpc, invoke, events } = client({ error: null });
     await events.requestBye!("n1", "u1", 3);
     await events.withdrawBye!("n1", "u1", 3);
     expect(rpc.mock.calls).toEqual([
       ["request_bye", { p_event: "n1", p_round: 3, p_player: "u1" }],
       ["withdraw_bye", { p_event: "n1", p_round: 3, p_player: "u1" }],
     ]);
+    expect(invoke).not.toHaveBeenCalled();
   });
 
-  it("turns the database's refusals into what they mean, with the round", async () => {
-    for (const [code, reason] of [
-      ["FSC03", "round-paired"],
-      ["FSC04", "not-open"],
-      ["FSC08", "not-checked-in"],
-    ] as const) {
-      const { events } = client({ error: { code, message: "no" } });
-      const refused = await events.requestBye!("n1", "u1", 2).catch((error: unknown) => error);
-      expect(refused).toBeInstanceOf(ByeRefusedError);
-      expect([(refused as ByeRefusedError).reason, (refused as ByeRefusedError).round]).toEqual([reason, 2]);
+  it("asks and takes back somebody else's, an organizer's tap, through the round-taps function", async () => {
+    const { rpc, invoke, events } = client({ error: null });
+    await events.requestBye!("n1", "u2", 3);
+    await events.withdrawBye!("n1", "u2", 3);
+    expect(invoke.mock.calls).toEqual([
+      ["round-taps", { body: { action: "bye", eventId: "n1", userId: "u2", round: 3 } }],
+      ["round-taps", { body: { action: "bye-back", eventId: "n1", userId: "u2", round: 3 } }],
+    ]);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("turns the database's refusals into what they mean, with the round, whoever the bye is for", async () => {
+    for (const player of ["u1", "u2"]) {
+      for (const [code, reason] of [
+        ["FSC03", "round-paired"],
+        ["FSC04", "not-open"],
+        ["FSC08", "not-checked-in"],
+      ] as const) {
+        const { events } = client({ error: { code, message: "no" } });
+        const refused = await events.requestBye!("n1", player, 2).catch((error: unknown) => error);
+        expect(refused).toBeInstanceOf(ByeRefusedError);
+        expect([(refused as ByeRefusedError).reason, (refused as ByeRefusedError).round]).toEqual([reason, 2]);
+      }
+      const { events } = client({ error: { code: "FSC03", message: "round 2 is paired already" } });
+      await expect(events.withdrawBye!("n1", player, 2)).rejects.toBeInstanceOf(ByeRefusedError);
     }
-    const { events } = client({ error: { code: "FSC03", message: "round 2 is paired already" } });
-    await expect(events.withdrawBye!("n1", "u1", 2)).rejects.toBeInstanceOf(ByeRefusedError);
   });
 
   it("passes anything else on as it is: not allowed, or no answer", async () => {
@@ -200,6 +223,8 @@ describe("the Supabase store's requested byes", () => {
     expect(error).not.toBeInstanceOf(ByeRefusedError);
     expect(error).toMatchObject({ code: "42501" });
     const offline = client({ error: { code: "", message: "Failed to fetch" } });
-    await expect(offline.events.withdrawBye!("n1", "u2", 2)).rejects.toMatchObject({ message: "Failed to fetch" });
+    await expect(offline.events.withdrawBye!("n1", "u1", 2)).rejects.toMatchObject({ message: "Failed to fetch" });
+    // Through the function, no answer is said as the functions say it.
+    await expect(offline.events.withdrawBye!("n1", "u2", 2)).rejects.toMatchObject({ code: "unreachable" });
   });
 });
