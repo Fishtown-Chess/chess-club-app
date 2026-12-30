@@ -18,11 +18,15 @@
 // What a post may hold is Markdown alone. HTML typed into a post is refused, and so is a link or a
 // picture that is not an address on this site, an https address or a mailto: the HTML made here is
 // put on the page as it is, so nothing in it may be able to run.
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Marked, type Token, type Tokens } from "marked";
 import type { Plugin } from "vite";
-import type { Post, PostSummary } from "../src/blog/blog.ts";
+import { newestFirst, postPath, type Post, type PostSummary } from "../src/blog/blog.ts";
+
+/** The club's folder of posts, whether or not this checkout has one. */
+export const CLUB_POSTS = fileURLToPath(new URL("../../../club/posts", import.meta.url));
 
 /** A post's file name: the day, then the slug. */
 const FILE_NAME = /^(\d{4}-\d{2}-\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
@@ -106,6 +110,32 @@ export function readPost(fileName: string, text: string): Post {
 /** A post without its words, for a list. */
 export function summaryOf({ slug, title, date, summary }: Post): PostSummary {
   return { slug, title, date, summary };
+}
+
+/**
+ * The posts in a folder, newest first and without their words, or none when the folder is not
+ * there. They are the files the app itself takes in (the two globs in src/blog/posts-in-files.ts):
+ * every file ending .md directly in the folder, but for one whose name starts with a dot.
+ *
+ * The build asks so that it can tell the host and the sitemap which blog addresses are real
+ * (site-files.ts), and those have to be one post each. Two files with one slug would be two posts
+ * at one address, where only one could ever be opened, so that stops the build by both names.
+ */
+export function postsIn(folder: string): PostSummary[] {
+  if (!existsSync(folder)) return [];
+  const names = readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => !entry.isDirectory() && entry.name.endsWith(".md") && !entry.name.startsWith("."))
+    .map((entry) => entry.name)
+    .sort();
+  const fileAt = new Map<string, string>();
+  const posts = names.map((name) => {
+    const post = summaryOf(readPost(name, readFileSync(join(folder, name), "utf8")));
+    const other = fileAt.get(post.slug);
+    if (other) throw new Error(`Blog posts ${other} and ${name}: both are at ${postPath(post.slug)}. Give one of them another address.`);
+    fileAt.set(post.slug, name);
+    return post;
+  });
+  return newestFirst(posts);
 }
 
 /** The part of an id before its query. */

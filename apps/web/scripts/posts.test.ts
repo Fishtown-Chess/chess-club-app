@@ -2,9 +2,11 @@
 // A blog post's file, read at build time: what a post must be, what it may
 // not hold, and that every post in the repository passes. The last part is what holds the club's
 // posts to the copy rules, since a post is words nobody types into a screen.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { blogPosts, readPost, summaryOf } from "./posts";
+import { blogPosts, CLUB_POSTS, postsIn, readPost, summaryOf } from "./posts";
 
 const NAME = "2026-12-10-our-first-meetup.md";
 const file = (body = "Some words.\n", header = "title: Our first meetup\nsummary: Who came, and what happens next.") => `---\n${header}\n---\n\n${body}`;
@@ -92,6 +94,60 @@ describe("a post is refused, by name, when", () => {
 
   it("and lets through an address on this site, a section, an https site and an email", () => {
     expect(refused(NAME, file("[a](/rules) [b](#a-section) [c](https://lichess.org/) [d](mailto:someone@example.com)\n"))).toBe("accepted");
+  });
+});
+
+// What the build asks before it writes the host's rules and the sitemap: which posts there are.
+// Over a folder made up here, so it holds with no club folder in the checkout.
+describe("the posts in a folder", () => {
+  let folder = "";
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), "posts-"));
+  });
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+  const put = (name: string, text = file()) => writeFileSync(join(folder, name), text);
+
+  it("are every post without its words, newest first", () => {
+    put("2026-12-10-our-first-meetup.md");
+    put("2027-01-05-winter-season.md", file(undefined, "title: The winter season\nsummary: Six Thursdays."));
+    put("2026-12-10-a-second-that-day.md");
+    expect(postsIn(folder)).toEqual([
+      { slug: "winter-season", date: "2027-01-05", title: "The winter season", summary: "Six Thursdays." },
+      { slug: "a-second-that-day", date: "2026-12-10", title: "Our first meetup", summary: "Who came, and what happens next." },
+      { slug: "our-first-meetup", date: "2026-12-10", title: "Our first meetup", summary: "Who came, and what happens next." },
+    ]);
+  });
+
+  it("are none with the folder empty, or not there", () => {
+    expect(postsIn(folder)).toEqual([]);
+    expect(postsIn(join(folder, "no-such-folder"))).toEqual([]);
+  });
+
+  it("are the files the app takes in: not a folder inside, and not a file kept out of sight", () => {
+    put("2026-12-10-our-first-meetup.md");
+    put(".2026-12-11-not-yet.md", "Not a post yet.\n");
+    mkdirSync(join(folder, "pictures.md"));
+    expect(postsIn(folder).map((post) => post.slug)).toEqual(["our-first-meetup"]);
+  });
+
+  it("refuse a post that cannot be shown, by its name", () => {
+    put("2026-12-10-our-first-meetup.md");
+    put("notes.md");
+    expect(() => postsIn(folder)).toThrow("Blog post notes.md: its name must be a day and an address");
+  });
+
+  it("refuse two posts at one address, by both names", () => {
+    put("2026-12-10-our-first-meetup.md");
+    put("2027-01-05-our-first-meetup.md");
+    expect(() => postsIn(folder)).toThrow("Blog posts 2026-12-10-our-first-meetup.md and 2027-01-05-our-first-meetup.md: both are at /blog/our-first-meetup.");
+  });
+
+  it("are read from the club's folder at the top of the repository, which a checkout may not have", () => {
+    expect(CLUB_POSTS).toBe(fileURLToPath(new URL("../../../club/posts", import.meta.url)));
+    const files = existsSync(CLUB_POSTS) ? readdirSync(CLUB_POSTS).filter((name) => name.endsWith(".md") && !name.startsWith(".")) : [];
+    expect(postsIn(CLUB_POSTS)).toHaveLength(files.length);
   });
 });
 
