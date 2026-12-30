@@ -4,7 +4,7 @@
 //
 // Organizers and admins. The functions whose writes queue an email (sign-up, save-night) send what
 // is due themselves once the write is done; this is for an organizer who wants what is waiting gone
-// now, such as an email that failed and is due again. No timer calls it. It takes the due emails 20
+// now, such as an email that failed and is due again. Nothing calls it on the clock. It takes the due emails 20
 // at a time until none is left (claim_calendar_emails(), which also keeps to 60 in any 24 hours and
 // drops what should no longer go), builds each with packages/rules, sends it through
 // Resend's HTTP API from the club's address, and marks it sent, due again later or

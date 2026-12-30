@@ -1,9 +1,10 @@
 // Sending the calendar emails a write queued.
 //
-// The database's triggers queue them in email_outbox. Nothing sends on a
-// timer: each function whose write can queue one (sign-up, save-night) sends what is due once its
-// write is done, without making the person wait for it, and an organizer's "Send now" (send-emails)
-// sends at once. A send takes every due email, twenty at a time until none is left,
+// The database's triggers queue them in email_outbox. Each function whose write can queue one
+// (sign-up, save-night) sends what is due once its write is done, without making the person wait
+// for it, and an organizer's "Send now" (send-emails) sends at once. Only a reminder before a
+// meetup, for a club that has turned it on, has no write to go with: the database's job that queues
+// it asks emails-due for the send. A send takes every due email, twenty at a time until none is left,
 // and not only the ones its own write queued, so one that failed earlier and is due again goes with it. Without a RESEND_API_KEY function secret nothing is
 // taken and every email stays queued.
 import type { Client } from "./auth.ts";
