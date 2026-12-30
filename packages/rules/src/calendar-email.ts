@@ -1,7 +1,8 @@
 /**
  * The calendar emails: a confirmation when a player signs up for a night or
- * for a season, a short note when a night they are signed up for moves or is cancelled, and one
- * when the waitlist moves them into a space. Each
+ * for a season, a short note when a night they are signed up for moves or is cancelled, one
+ * when the waitlist moves them into a space, and, for a club that has turned it on, a reminder some
+ * hours before a night starts. Each
  * is a subject, a plain-text part and an HTML part, built from the night as it stands, with
  * the links the sender passes in. Pure, so the words can be tested and the demo can show one.
  *
@@ -314,6 +315,47 @@ export function movedInEmail(input: { name: string | null; night: CalendarNight;
     input.name,
     [
       [`A space opened up on ${night.name}, and it's yours. You're off the waitlist and signed up.`],
+      nightLines(night, club),
+      calendarLinks(night, links, club),
+      ["Can't make it after all? Take yourself off in the app, so your space goes to someone else."],
+    ],
+    links,
+    club,
+  );
+}
+
+/** How many days on the club's calendar lie between two moments: 0 the same day, 1 the next. */
+function daysUntil(iso: string, from: string, timeZone: string): number {
+  const day = (moment: string) => {
+    const [year, month, date] = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
+      .format(new Date(moment))
+      .split("-")
+      .map(Number);
+    return Date.UTC(year!, month! - 1, date);
+  };
+  return Math.round((day(iso) - day(from)) / 86_400_000);
+}
+
+/**
+ * The reminder a club can turn on: sent some hours before a night to each player with a space on
+ * it. It is the confirmation over again, with the same facts, calendar links and way out, under a
+ * line that says how soon the night is. `now` is when it is sent, since "today" depends on it: a
+ * club that reminds a day ahead says "tomorrow", and one that reminds further ahead names the day.
+ */
+export function reminderEmail(input: { name: string | null; night: CalendarNight; links: NightEmailLinks; club: Club; now: string }): CalendarEmail {
+  const { night, links, club } = input;
+  const at = clockTime(night.startsAt, club.timeZone);
+  const days = daysUntil(night.startsAt, input.now, club.timeZone);
+  const soon = days === 0 ? "today" : days === 1 ? "tomorrow" : null;
+  const status = soon === "today" ? "Today" : soon === "tomorrow" ? "Tomorrow" : "Coming up";
+  const subject = soon ? `${status} at ${at}: ${night.name}` : `${status}: ${night.name}, ${subjectDay(night.startsAt, club.timeZone)}`;
+  const when = soon ? `${soon} at ${at}` : `on ${subjectDay(night.startsAt, club.timeZone)} at ${at}`;
+  return compose(
+    subject,
+    { status, title: night.name },
+    input.name,
+    [
+      [`${night.name} is ${when}. You're signed up.`],
       nightLines(night, club),
       calendarLinks(night, links, club),
       ["Can't make it after all? Take yourself off in the app, so your space goes to someone else."],

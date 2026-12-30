@@ -153,17 +153,17 @@ Throws every rating and rating-history line away and replays every rated game fr
 
 ## Clear out the old Vault secrets
 
-Nothing reads Vault any more: a round is paired by the write that finishes the one before, and calendar emails go out from the write that queues them. If `project_url` or `service_role_key` were ever set in the hosted project's Vault for the old jobs, delete them in the dashboard's Vault, or in the SQL editor:
+Nothing reads `project_url` or `service_role_key` from Vault any more: a round is paired by the write that finishes the one before, and calendar emails go out from the write that queues them. If `project_url` or `service_role_key` were ever set in the hosted project's Vault for the old jobs, delete them in the dashboard's Vault, or in the SQL editor:
 
 ```sql
 delete from vault.secrets where name in ('project_url', 'service_role_key');
 ```
 
-The `casual-nights` job, which pairs and closes casual nights by the clock, needs no secret.
+The `casual-nights` job, which pairs and closes casual nights by the clock, needs no secret. Two secrets in Vault are in use, and stay: `meetup_room_key_hash`, which the Deploy workflow writes, and `email_timer_key`, which the database makes for itself once a club has [reminders on](#turn-on-the-reminder-before-a-meetup).
 
 ## Send calendar emails from the hosted project
 
-The triggers queue calendar emails in `email_outbox`; the function whose write queued them (`sign-up`, `save-night`) sends what is due straight after, the web app asks `emails-due` to after a write of its own that moves a waitlist, and an organizer can send what is waiting with `send-emails` ("Send now"). No timer sends. Until the functions have a Resend key they send nothing and leave every email queued.
+The triggers queue calendar emails in `email_outbox`; the function whose write queued them (`sign-up`, `save-night`) sends what is due straight after, the web app asks `emails-due` to after a write of its own that moves a waitlist, and an organizer can send what is waiting with `send-emails` ("Send now"). Nothing sends on a timer unless the club has turned on [the reminder before a meetup](#turn-on-the-reminder-before-a-meetup). Until the functions have a Resend key they send nothing and leave every email queued.
 
 1. In Resend, make an API key with **Sending access** to the club's domain only. Make a new one rather than reusing the SMTP key in Authentication > SMTP, so either can be rotated alone.
 2. Give it to the functions, from a machine with the Supabase CLI and an access token:
@@ -257,6 +257,49 @@ The database refuses a zone it doesn't know, an address that isn't one, and a si
 - **`sender_email`**: has to be on a domain verified with Resend, or every calendar email is refused. The sign-in emails are Supabase Auth's and have their own sender, in the dashboard.
 
 The SQL editor leaves no row in the audit log: write down what was changed, when, and who asked.
+
+## Turn on the reminder before a meetup
+
+A club can have everyone with a space on a meetup sent a reminder email some hours before it starts. A new project starts with it off. It needs the calendar emails to be sending already (see [Send calendar emails from the hosted project](#send-calendar-emails-from-the-hosted-project)). Turn it on in the SQL editor, with the number of hours and the project's own functions address:
+
+```sql
+update public.club_settings
+   set reminder_hours = 8,
+       functions_url = 'https://<project-ref>.supabase.co/functions/v1'
+ where true;
+```
+
+- **`reminder_hours`**: how long before the start the reminder goes, from 1 to 168. With 8, a meetup at 7:00 PM is reminded at 11:00 AM. Empty, no reminder is sent.
+- **`functions_url`**: where the project's edge functions answer, with no slash at the end. The database has no other way to know it. Left empty, reminders are still queued, and go with the next send anything else asks for rather than on time.
+
+What it does from then on: every five minutes the `meetup-reminders` job queues one reminder for each player who has had a space on an open meetup since before those hours began, and asks the `emails-due` function to send what is due. Each player is reminded of a meetup once. Nobody is reminded who is on the waitlist, has calendar emails turned off, is already checked in, or signed up or was moved in from the waitlist inside those hours, since they have just had an email saying the same. A meetup already inside its hours when this is turned on is reminded at the next run.
+
+The job shows `emails-due` a key the database makes for itself the first time a reminder is due, kept in Vault as `email_timer_key`. Nobody sets it or needs to read it, and it opens that one send and nothing else. To change it, delete it; the next run makes another:
+
+```sql
+delete from vault.secrets where name = 'email_timer_key';
+```
+
+Reminders count toward the 60 calendar emails in any 24 hours, and go after cancellations, moves, "You're in" emails and confirmations. One held back by the limit is tried again every five minutes until the meetup starts, and dropped then. Check how they went:
+
+```sql
+select e.name, e.starts_at,
+       count(*) filter (where o.sent_at is not null) as sent,
+       count(*) filter (where o.skipped_at is not null) as skipped,
+       count(*) filter (where o.sent_at is null and o.failed_at is null and o.skipped_at is null) as waiting
+  from public.email_outbox o join public.events e on e.id = o.event_id
+ where o.kind = 'reminder' group by e.id order by e.starts_at desc limit 10;
+-- What the job's asks were answered: 200 is a send asked for, 401 a key the function did not know.
+select id, status_code, error_msg, created from net._http_response order by id desc limit 10;
+```
+
+To turn it off, empty the hours; reminders already queued still go:
+
+```sql
+update public.club_settings set reminder_hours = null where true;
+```
+
+Write down when it was turned and who asked: the SQL editor leaves no row in the audit log.
 
 ## Turn on the first-check-in gate
 

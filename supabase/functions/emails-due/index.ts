@@ -14,14 +14,25 @@
 // it is safe for any member to call, as often as they like, and it tells them nothing about the
 // queue. If it is never called, the email goes with the next send, as a failed one does.
 //
-// Answers `{}`. Refusals: 401 with no token.
-import { requireSignedIn, serviceClient, supabaseIdentity } from "../_shared/auth.ts";
+// The one caller that is not a member is the database's own reminders job (remind_of_meetups()),
+// for a club that has turned reminders on: it has no write of a person's to ride on, so every five
+// minutes, while a reminder is due, it asks here. It shows `{ "timer_key": "..." }`, a key the
+// database made for itself and keeps in Vault, and the database is asked whether that is the key.
+// It opens this send and nothing else.
+//
+// Answers `{}`. Refusals: 401 with no token, or with a timer key that is not the database's.
+import { serviceClient, supabaseIdentity } from "../_shared/auth.ts";
 import { sendSoon } from "../_shared/emails.ts";
 import { serve } from "../_shared/http.ts";
+import { requireMemberOrTimer } from "./caller.ts";
 
 Deno.serve(serve(async (request): Promise<Record<string, never>> => {
   const admin = serviceClient();
-  await requireSignedIn(request, supabaseIdentity(admin));
+  await requireMemberOrTimer(request, supabaseIdentity(admin), async (key) => {
+    const { data, error } = await admin.rpc("email_timer_key_is", { p_key: key });
+    if (error) throw error;
+    return data === true;
+  });
   await sendSoon(admin);
   return {};
 }));

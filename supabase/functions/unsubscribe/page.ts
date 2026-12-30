@@ -81,7 +81,7 @@ export async function unsubscribeResponse(
     return page(
       200,
       "Stop calendar emails?",
-      `<p>The club will stop emailing you when you sign up for a meetup, when a space opens up for you, and when a meetup you signed up for moves or is cancelled. Sign-in emails still come when you ask for one.</p>
+      `<p>The club will stop emailing you when you sign up for a meetup, when a space opens up for you, when a meetup you signed up for moves or is cancelled, and to remind you of a meetup. Sign-in emails still come when you ask for one.</p>
 <form method="post" action="?token=${escapeHtml(encodeURIComponent(token))}">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
 <button type="submit">Stop calendar emails</button>

@@ -2375,6 +2375,84 @@ describe("the demo organizer's taps at a social meetup that keeps finding games"
     await expect(on.tap(DEMO_NIGHT_ID, { kind: "seat", board: first.board, playerId: first.black!.userId, withId: waiter })).rejects.toBeInstanceOf(StaleError);
   });
 
+  /** What the organizer's map reads of the room: the games that are on, who is looking and where, and the marks. */
+  const mapOf = (tonight: Tonight) => ({ rounds: tonight.rounds, looking: tonight.looking, inUse: tonight.inUse });
+
+  it("seats someone with whoever waits at a board, and takes that back", async () => {
+    const on = running(12);
+    const first = (await on.load()).rounds[0]!.boards[0]!;
+    await on.tap(DEMO_NIGHT_ID, { kind: "end", gameId: first.gameId });
+    // The two whose game ended are in no game, and the fifth still waits at a board of their own.
+    const before = await on.load();
+    const waiting = before.looking![0]!;
+    const tapId = await on.tap(DEMO_NIGHT_ID, { kind: "seat", board: waiting.board!, playerId: first.white.userId, withId: waiting.userId });
+    const seated = await on.load();
+    expect(seated.looking).toEqual([]);
+    expect(playing(seated)).toContainEqual([waiting.board, waiting.userId, first.white.userId]);
+
+    await on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, tapId!);
+    expect(mapOf(await on.load())).toEqual(mapOf(before));
+    // Taken back already: no failure, and nothing more changes.
+    await on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, tapId!);
+    expect(mapOf(await on.load())).toEqual(mapOf(before));
+  });
+
+  it("marks a free board in use, and takes that back", async () => {
+    const on = running(12);
+    const before = await on.load();
+    const tapId = await on.tap(DEMO_NIGHT_ID, { kind: "mark", board: 5 });
+    expect((await on.load()).inUse).toEqual([5]);
+
+    await on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, tapId!);
+    expect(mapOf(await on.load())).toEqual(mapOf(before));
+  });
+
+  it("finds a game for a player, who is sent to the one waiting, and takes that back", async () => {
+    const on = running(12);
+    const first = (await on.load()).rounds[0]!.boards[0]!;
+    await on.tap(DEMO_NIGHT_ID, { kind: "end", gameId: first.gameId });
+    const before = await on.load();
+    const waiting = before.looking![0]!;
+    const tapId = await on.tap(DEMO_NIGHT_ID, { kind: "find_for", playerId: first.white.userId });
+    const found = await on.load();
+    expect(found.looking).toEqual([]);
+    expect(playing(found)).toContainEqual([waiting.board, waiting.userId, first.white.userId]);
+
+    await on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, tapId!);
+    const back = await on.load();
+    expect(mapOf(back)).toEqual(mapOf(before));
+    // The one who was waiting has the wait they had, not a new one.
+    expect(back.looking).toEqual([waiting]);
+  });
+
+  it("takes a player out of the line, and takes that back", async () => {
+    const on = running(12);
+    const before = await on.load();
+    const waiting = before.looking![0]!;
+    const tapId = await on.tap(DEMO_NIGHT_ID, { kind: "drop", playerId: waiting.userId });
+    expect((await on.load()).looking).toEqual([]);
+
+    await on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, tapId!);
+    const back = await on.load();
+    expect(mapOf(back)).toEqual(mapOf(before));
+    expect(back.looking).toEqual([waiting]);
+  });
+
+  it("refuses an organizer's Undo after thirty seconds, or once the room has moved on, as the database refuses it", async () => {
+    const on = running(12);
+    const late = await on.tap(DEMO_NIGHT_ID, { kind: "mark", board: 5 });
+    const marked = await on.load();
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 31_000 });
+    await expect(on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, late!)).rejects.toBeInstanceOf(StaleError);
+    expect(mapOf(await on.load())).toEqual(mapOf(marked));
+
+    // In time, but the one taken out of the line is looking again.
+    const waiting = marked.looking![0]!;
+    const dropped = await on.tap(DEMO_NIGHT_ID, { kind: "drop", playerId: waiting.userId });
+    await on.tap(DEMO_NIGHT_ID, { kind: "find_for", playerId: waiting.userId });
+    await expect(on.organize!.takeBackRoomTap!(DEMO_NIGHT_ID, dropped!)).rejects.toBeInstanceOf(StaleError);
+  });
+
   it("is an organizer's only, and only at a meetup that keeps finding games", async () => {
     const on = running(12);
     on.demo.signInAs("player");

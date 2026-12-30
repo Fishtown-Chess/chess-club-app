@@ -1,5 +1,6 @@
-# Response headers Cloudflare Pages adds to every file of the site, previews and the demo included.
-# The format is Cloudflare's: a path, then its headers indented under it.
+# Response headers Cloudflare Pages adds to every file of the site.
+# The format is Cloudflare's: a path or an address, then its headers indented under it. Rules are
+# applied in the order they are written, and "! Name" takes away a header an earlier rule added.
 # https://developers.cloudflare.com/pages/configuration/headers/
 #
 # No other site may show the app inside a frame, so a page cannot be laid over it to trick a tap
@@ -10,9 +11,27 @@
 # microphone or location, so the browser refuses any script that tries.
 # A full Content Security Policy is not here yet: it needs checking on a real deploy against
 # Supabase, the fonts and the build's scripts first.
+#
+# Strict-Transport-Security has a browser go straight to https the next time, with no plain http
+# request first for a bad network to answer. A browser keeps the promise for max-age seconds after
+# it last saw the header, and nothing takes it back sooner, so it starts short, at one day. It is
+# meant to be raised once clubs have seen it work. It names this host only: no includeSubDomains,
+# because the app cannot know that everything under a club's domain serves https, and no preload,
+# which is a list a domain's owner joins on purpose.
 /*
   Content-Security-Policy: frame-ancestors 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=86400
+
+# Not at the addresses Cloudflare gives a project, which are where previews and the demo live:
+# <project>.pages.dev, and <branch or deployment>.<project>.pages.dev. They are served as they
+# were. Nothing is lost there: browsers already refuse plain http for every address ending in
+# .dev. These two rules must stay below the one above, or they take nothing away.
+https://:project.pages.dev/*
+  ! Strict-Transport-Security
+
+https://:version.:project.pages.dev/*
+  ! Strict-Transport-Security
