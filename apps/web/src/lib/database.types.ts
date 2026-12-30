@@ -821,6 +821,38 @@ isOneToOne: false
       referencedColumns: ["id","event_id"]
     }
                   ]
+                },"season_awards": {
+                  Row: {
+                    "award": string,"awarded_at": string,"id": number,"rating_from": number | null,"rating_to": number | null,"rival_id": string | null,"season_id": string,"tally": number,"user_id": string,"wins": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "award": string,"awarded_at"?: string,"id"?: never,"rating_from"?: number | null,"rating_to"?: number | null,"rival_id"?: string | null,"season_id": string,"tally": number,"user_id": string,"wins"?: number | null
+                  }
+                  Update: {
+                    "award"?: string,"awarded_at"?: string,"id"?: never,"rating_from"?: number | null,"rating_to"?: number | null,"rival_id"?: string | null,"season_id"?: string,"tally"?: number,"user_id"?: string,"wins"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "season_awards_rival_id_fkey"
+      columns: ["rival_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "season_awards_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "season_awards_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"season_signups": {
                   Row: {
                     "created_at": string,"season_id": string,"user_id": string
@@ -873,6 +905,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"season_trophies": {
+                  Row: {
+                    "awarded_at": string,"awarded_by": string | null,"nights_played": number,"place": number,"points": number,"season_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "awarded_at"?: string,"awarded_by"?: string | null,"nights_played": number,"place": number,"points": number,"season_id": string,"user_id": string
+                  }
+                  Update: {
+                    "awarded_at"?: string,"awarded_by"?: string | null,"nights_played"?: number,"place"?: number,"points"?: number,"season_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "season_trophies_awarded_by_fkey"
+      columns: ["awarded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "season_trophies_season_id_fkey"
+      columns: ["season_id"]
+isOneToOne: false
+      referencedRelation: "seasons"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "season_trophies_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"seasons": {
                   Row: {
                     "created_at": string,"ends_on": string,"format": Database["public"]['Enums']["event_format"],"id": string,"league_id": string,"name": string,"scoring_rule": string,"starts_on": string,"updated_at": string
@@ -913,6 +977,9 @@ isOneToOne: false
                            },
 "audit_row_is_mine":
 { Args: { "p_new": Json,"p_old": Json,"p_row_id": string,"p_table": string }; Returns: boolean
+                           },
+"award_season":
+{ Args: { "p_season": string }; Returns: undefined
                            },
 "ban_in_force":
 { Args: { "p_player": string }; Returns: boolean
@@ -1322,6 +1389,21 @@ isOneToOne: false
 "save_season_as":
 { Args: { "p_actor": string,"p_ends_on": string,"p_format": Database["public"]['Enums']["event_format"],"p_league": string,"p_name": string,"p_season": string,"p_starts_on": string }; Returns: Json
                            },
+"season_podium":
+{ Args: { "p_season": string }; Returns: {
+              "nights_played": number,"place": number,"points": number,"user_id": string
+            }[]
+                           },
+"season_podium_of":
+{ Args: { "p_season": string }; Returns: {
+              "nights_played": number,"place": number,"points": number,"user_id": string
+            }[]
+                           },
+"season_rated_games":
+{ Args: { "p_season": string }; Returns: {
+              "black_id": string,"game_id": string,"result": Database["public"]['Enums']["game_result"],"white_id": string
+            }[]
+                           },
 "season_takes_signups":
 { Args: { "p_season": string }; Returns: boolean
                            },
@@ -1422,6 +1504,9 @@ isOneToOne: false
                            },
 "write_paired_round":
 { Args: { "p_actor": string,"p_boards": Json,"p_checked_in"?: Json,"p_event": string,"p_expected": Json,"p_number": number,"p_pairing"?: Database["public"]['Enums']["round_pairing"],"p_section"?: number }; Returns: Json
+                           },
+"write_season_awards":
+{ Args: { "p_season": string }; Returns: undefined
                            }
           }
           Enums: {

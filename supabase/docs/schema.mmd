@@ -230,6 +230,27 @@ erDiagram
         int forfeit_wins
         int forfeit_losses
     }
+    season_trophies {
+        uuid season_id PK, FK
+        uuid user_id PK, FK
+        smallint place "1 gold, 2 silver, 3 bronze; shared when level"
+        numeric points "as they stood when awarded"
+        int nights_played
+        timestamptz awarded_at
+        uuid awarded_by FK "nullable"
+    }
+    season_awards {
+        bigint id PK
+        uuid season_id FK
+        text award "rating_gain | meetups | games | nemesis"
+        uuid user_id FK
+        uuid rival_id FK "nemesis only"
+        int tally "meetups, rated games, or games between the pair"
+        int wins "nemesis only"
+        int rating_from "rating_gain only"
+        int rating_to "rating_gain only"
+        timestamptz awarded_at
+    }
     event_results {
         uuid event_id PK, FK
         uuid user_id PK, FK
@@ -366,6 +387,10 @@ erDiagram
     profiles ||--o{ rating_history : "rating moves"
     seasons ||--o{ ladder_positions : "per player"
     seasons ||--o{ season_standings : "per player"
+    seasons ||--o{ season_trophies : "top three, once awarded"
+    profiles ||--o{ season_trophies : "wins"
+    seasons ||--o{ season_awards : "four awards, once awarded"
+    profiles ||--o{ season_awards : "is named in"
     events ||--o{ event_results : "per player per night"
     profiles ||--o{ event_results : ""
     profiles ||--o{ ladder_positions : "sits in quad"

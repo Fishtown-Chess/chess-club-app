@@ -13,9 +13,9 @@ describe("the core's theme", () => {
     expect(themedTokens(tokens, plain)).toEqual(tokens);
   });
 
-  it("has a palette without a tint: every colour but the reds is a grey", () => {
+  it("has a palette without a tint: every colour but the reds and the three trophy metals is a grey", () => {
     for (const token of tokens.color.tokens) {
-      if (token.name.startsWith("red")) continue;
+      if (token.name.startsWith("red") || ["gold", "silver", "bronze"].includes(token.name)) continue;
       for (const value of [token.value.dark, token.value.light]) {
         expect(value, token.name).toMatch(/^#([0-9A-F]{2})\1\1$/);
       }

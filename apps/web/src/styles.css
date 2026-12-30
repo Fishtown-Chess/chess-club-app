@@ -7125,3 +7125,159 @@ ul.club-pages {
     margin-top: var(--space-3);
   }
 }
+
+/* A season's trophies and awards (routes/SeasonHonours.tsx, TrophyReveal.tsx, TrophiesRow.tsx).
+   The trophy is one line drawing in three metals. Each metal is a token of its own, used on a
+   trophy and nowhere else: the one place the app shows a colour beyond the ground, the text and
+   the accent. */
+.trophy {
+  flex: none;
+}
+
+.trophy-gold {
+  color: var(--gold);
+}
+
+.trophy-silver {
+  color: var(--silver);
+}
+
+.trophy-bronze {
+  color: var(--bronze);
+}
+
+.honours,
+.award-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 400px;
+}
+
+.honours > .label,
+.honours p,
+.award-offer p {
+  margin: 0;
+}
+
+/* The three standing together: silver, gold, bronze, on one raised card, with gold in the middle
+   and a step higher. A place two players share stands side by side. */
+.podium {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-height: 200px;
+  margin: 0;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--ground-raised);
+  list-style: none;
+}
+
+/* While the reveal plays, a tap anywhere on it skips to the end. */
+.podium.playing {
+  cursor: pointer;
+}
+
+.podium-place {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: center;
+}
+
+.podium-gold {
+  padding-bottom: var(--space-4);
+}
+
+.podium-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A figure, so in mono with tabular figures (rule 4). */
+.podium-points {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* Not on the stage yet: it keeps its room, so nothing moves sideways when it arrives. */
+.podium-place.waiting {
+  visibility: hidden;
+}
+
+@keyframes trophy-rises {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The reveal: each trophy rises in once, in its turn. Nothing loops, and under reduced motion
+   nothing moves: the app shows the three standing instead (TrophyReveal.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .podium-place.rising {
+    animation: trophy-rises 700ms ease-out both;
+  }
+}
+
+/* The season's awards: each one's name over who won it. */
+.award-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.award {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.award dt {
+  font: var(--type-heading);
+  color: var(--text-muted);
+}
+
+.award dd {
+  margin: 0;
+}
+
+/* Who would get which, in the sheet that asks the organizer first. */
+.award-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.award-preview li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A trophy on a player's card: the drawing, then its metal and season over the season's dates. */
+.trophy-row-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.season-row.trophy-row .season-line {
+  text-align: left;
+}

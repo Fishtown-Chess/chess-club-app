@@ -21,7 +21,9 @@ import { LinkRow } from "../lib/LinkRow";
 import { useLoaded } from "../lib/useLoaded";
 import { SettingUp, Waiting } from "../lib/Waiting";
 import { isPlayerId, playerPath } from "../profile/card";
+import type { TrophyStore } from "../trophies/trophies";
 import { LeaguePicker } from "./League";
+import { SeasonHonours } from "./SeasonHonours";
 import { SeasonLine } from "./SeasonLine";
 import { SeasonSignUp } from "./SeasonSignUp";
 import { HowThisTableWorks, YourPlace } from "./YourPlace";
@@ -46,6 +48,8 @@ interface Props {
    * two or more. Left out, every season is one list, as before there were leagues.
    */
   leagues?: LeagueStore | null;
+  /** The season's trophies and awards. Left out, the page shows none and offers none. */
+  trophies?: TrophyStore | null;
   /** The time, for the tests. */
   now?: () => Date;
 }
@@ -69,7 +73,7 @@ function nightUnderWay(shown: Shown): string | undefined {
  * has their nights; a card's link back here marks their row (`?player=`). Earlier seasons are
  * listed underneath.
  */
-function SeasonPage({ events, leagues = null, seasonId, askedLeague, now = realNow }: Props & { seasonId: string | null; askedLeague: string | null }) {
+function SeasonPage({ events, leagues = null, trophies = null, seasonId, askedLeague, now = realNow }: Props & { seasonId: string | null; askedLeague: string | null }) {
   const { state } = useAuth();
   const userId = state.status === "signed-in" ? state.session.user.id : null;
   // The player's row, for "Jump to your row" above a long table.
@@ -187,6 +191,8 @@ function SeasonPage({ events, leagues = null, seasonId, askedLeague, now = realN
       {signUps && takesSignUps(season, today) && (
         <SeasonSignUp events={signUps.events} season={season} userId={userId} signedUp={signUps.list.includes(userId)} />
       )}
+      {/* Once the season is over: its trophies and awards, or for its organizer the button that awards them. */}
+      <SeasonHonours trophies={trophies} leagues={leagues} table={table} now={now} />
       {rows.length === 0 ? (
         <p className="muted">No meetup of this season has been closed yet. The table starts with the first.</p>
       ) : (
@@ -349,7 +355,7 @@ function EarlierSeasons({ seasons, current }: { seasons: Season[]; current: stri
  * The season in the address, or the current one of the league in the address, or of the league the
  * player sees first. Keyed by both, so another season's or league's page starts afresh.
  */
-export function SeasonRoute({ events, leagues = null, now }: Props) {
+export function SeasonRoute({ events, leagues = null, trophies = null, now }: Props) {
   const { id = null } = useParams();
   // The league picker's choice is in the address, so a link to it can be shared.
   const [params] = useSearchParams();
@@ -359,6 +365,7 @@ export function SeasonRoute({ events, leagues = null, now }: Props) {
       key={id ?? `current:${askedLeague ?? ""}`}
       events={events}
       leagues={leagues}
+      trophies={trophies}
       seasonId={id}
       askedLeague={askedLeague}
       {...(now ? { now } : {})}

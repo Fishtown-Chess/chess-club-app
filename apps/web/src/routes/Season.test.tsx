@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { AuthContext, type AuthValue, type Session } from "../auth/auth";
 import type { EventStore } from "../events/events";
 import { SeasonOverError, SuspendedError, type Season, type SeasonStanding, type SeasonTable } from "../events/season";
+import { NOT_AWARDED, type SeasonHonours, type TrophyStore } from "../trophies/trophies";
 import { SeasonRoute } from "./Season";
 import { SETTLE_MS, SPREAD_MS, type NightWatch } from "../lib/useNightChannel";
 
@@ -504,5 +505,60 @@ describe("signing up for the whole season", () => {
     at("/season", store());
     expect(await screen.findByRole("heading", { level: 1, name: "Winter season" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: SIGN_UP })).toBeNull();
+  });
+});
+
+describe("a season that is over", () => {
+  // Autumn ended on 31 October and was awarded the next day.
+  const autumnTable: SeasonTable = {
+    season: autumn,
+    standings: [standing("u-marcus", "Marcus Bell", 50), standing("u-priya", "Priya Raman", 40), standing(ME, "Ellie Park", 30)],
+    openNights: [],
+  };
+  const honours: SeasonHonours = {
+    awardedAt: "2026-11-01T02:00:00Z",
+    trophies: autumnTable.standings.map((row, index) => ({
+      userId: row.userId,
+      displayName: row.displayName,
+      place: (index + 1) as 1 | 2 | 3,
+      points: row.points,
+      nightsPlayed: 2,
+    })),
+    awards: [{ award: "meetups", userId: ME, displayName: "Ellie Park", meetups: 8 }],
+  };
+  const trophies = {
+    loadHonours: (id: string) => Promise.resolve(id === "autumn" ? honours : NOT_AWARDED),
+  } as unknown as TrophyStore;
+
+  function open(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <AuthContext.Provider value={auth}>
+          <Routes>
+            <Route
+              path="/season/:id"
+              element={<SeasonRoute events={store({ loadSeason: (id) => Promise.resolve(id === "autumn" ? autumnTable : winterTable) })} trophies={trophies} now={() => NOW} />}
+            />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows its trophies and awards above its table", async () => {
+    open("/season/autumn");
+    const heading = await screen.findByRole("heading", { name: "Trophies" });
+    // The first visit plays the reveal; skipped, the three stand and the result is said.
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(screen.getByText("First: Marcus Bell, 50 points. Second: Priya Raman, 40 points. Third: Ellie Park, 30 points.")).toBeInTheDocument();
+    expect(screen.getByText("Ellie Park, 8 meetups")).toBeInTheDocument();
+    expect(heading.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows none on a season that has not been awarded, and offers a player nothing", async () => {
+    open("/season/winter");
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Trophies" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Award the trophies" })).toBeNull();
   });
 });

@@ -47,11 +47,11 @@ These are the ones that have bitten. Tests enforce the first three.
 - **Change many final games in one statement.** Ratings replay once per statement that touches a final game, from the first game it could have moved. One statement per game is one replay per game.
 - **The rating formula lives in two places**, SQL and `packages/rules/src/glicko2.ts`, tested against the same 144 cases. Change both in one PR, end the migration with `recompute_ratings()`, and regenerate the cases with `pnpm --filter rules rating-cases`.
 - **Some columns can't be read through the API at all** (`profiles.external_rating`, `terms_version`, the exact rating doubles), so `select=*` on `profiles`, `ratings` or `rating_history` is refused (`42501`). Name the columns you need, or use the function that exposes them (`outside_rating()`, `my_terms_agreement()`, `exact_rating()`).
-- **Error codes.** Our own refusals use `FS` codes, grouped by letter: `FSC` the night or round changed or isn't in a state for this, `FSB` bans, `FSP` spaces, `FSN` nights and seasons, `FSR` results, `FST` terms, `FSK` casual nights. The ones the edge functions react to are named in `functions/_shared/retry.ts`. Grep the migrations for a code to find what raises it.
+- **Error codes.** Our own refusals use `FS` codes, grouped by letter: `FSC` the night or round changed or isn't in a state for this, `FSB` bans, `FSP` spaces, `FSN` nights and seasons (`FSN11` to `FSN15` are `award_season()`'s), `FSR` results, `FST` terms, `FSK` casual nights. The ones the edge functions react to are named in `functions/_shared/retry.ts`. Grep the migrations for a code to find what raises it.
 
 ## Tables
 
-Thirty-six, all in `public`. Column details are in the migrations' `comment on` lines and the diagram.
+Thirty-eight, all in `public`. Column details are in the migrations' `comment on` lines and the diagram.
 
 | Group | Tables |
 | --- | --- |
@@ -59,6 +59,7 @@ Thirty-six, all in `public`. Column details are in the migrations' `comment on` 
 | Nights | `leagues`, `league_organizers`, `seasons`, `season_signups`, `events` (`format` is `swiss`, `casual` or `ladder`), `event_signups`, `event_checkins`, `event_declines`, `bye_requests`, `event_sections`, `event_section_members` |
 | Play | `rounds`, `games`, `result_submissions`, `result_confirmations` (no longer written), `result_flags` (disputes), `no_show_claims` |
 | Derived | `ratings`, `rating_history`, `event_results`, `season_standings`, `ladder_positions` (the Ladder's) |
+| Awarded | `season_trophies` (a season's top three), `season_awards` (its four awards), both written once by `award_season()` |
 | What players say | `night_feedback` (no player column), `night_feedback_done`, `club_notes`, `club_note_dismissals` |
 | Audit | `audit_log` |
 | Sending | `email_outbox` (no API role reads it) |
@@ -95,6 +96,7 @@ Two layers. Table grants are the ceiling: `anon` has nothing, `authenticated` ha
 | `result_submissions`, `result_flags`, `no_show_claims` | read own games'; insert for own game while the night is open: a report through `report-result` only, a no-show claim five minutes after the round is paired | read all; settle claims, through `settle-result` only | as organizer | yes |
 | `ratings`, `rating_history` | read all but another's hidden rows; never the exact doubles (own through `exact_rating*()`) | read all; exact through the functions | as organizer | n/a |
 | `event_results`, `season_standings`, `ladder_positions` | read | read | read | n/a |
+| `season_trophies`, `season_awards` | read; a rating gain only while its winner shows their rating | read; for the leagues they run, award a Swiss season once it is over and every meetup of it is closed, through `award_season()`, once | as organizer, for any league; put a mistake right in the SQL editor (runbook) | one row for each award of a season |
 | `night_feedback` | answer once per closed night played, through functions | read night, choice and line; never who | as organizer | no, on purpose |
 | `club_notes` | read the current note | post and take down through functions | as organizer | yes |
 | `club_note_dismissals`, `night_feedback_done`, `how_they_heard` | own rows | own; read all `how_they_heard` | as organizer | no |

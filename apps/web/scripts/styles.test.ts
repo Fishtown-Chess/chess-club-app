@@ -83,9 +83,10 @@ describe("styles.css", () => {
     }
   });
 
-  // The loading clock is the app's one motion, and nothing moves under reduced
-  // motion. Every animation is set inside a no-preference block, so a still clock is the default.
-  it("animates only the loading clock, and only when motion is welcome", () => {
+  // The loading clock and a season's trophies rising in are the app's two animations, and nothing
+  // moves under reduced motion. Every animation is set inside a no-preference block, so a still
+  // clock and three trophies standing are the default.
+  it("animates only the loading clock and the trophies' reveal, and only when motion is welcome", () => {
     const animated: string[] = [];
     for (const block of css.matchAll(/@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{((?:[^{}]*\{[^}]*\})*)\s*\}/g)) {
       for (const rule of block[1]!.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
@@ -95,6 +96,8 @@ describe("styles.css", () => {
     const everywhere = [...css.matchAll(/([^{}]+)\{[^{}]*\banimation:[^{}]*\}/g)].map((rule) => rule[1]!.trim());
     expect(everywhere).toEqual(animated);
     expect(animated.length).toBeGreaterThan(0);
-    for (const selector of animated) expect(selector).toMatch(/^\.loading-clock/);
+    for (const selector of animated) expect(selector).toMatch(/^\.loading-clock|^\.podium-place\.rising$/);
+    // The reveal plays once: only the clock loops.
+    for (const rule of css.matchAll(/([^{}]+)\{[^{}]*\banimation:[^{};]*infinite[^{}]*\}/g)) expect(rule[1]!.trim()).toMatch(/^\.loading-clock/);
   });
 });

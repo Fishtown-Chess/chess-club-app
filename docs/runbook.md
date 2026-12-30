@@ -122,6 +122,27 @@ select public.rebuild_season_standings('<season id>');
 
 Give a rehearsal a season of its own if you can, so its table goes with it.
 
+## Take back a season's trophies and awards
+
+"Award the trophies" on a season's page writes its top three and its four awards once, and nothing in the app changes them afterwards: a result corrected later moves the table and leaves the trophies where they were. When they were awarded too soon, or a correction should have counted, an admin takes them back here and an organizer awards them again from the season's page.
+
+```sql
+select id, name, ends_on from public.seasons order by starts_on desc limit 5;
+
+-- Who holds what now.
+select t.place, p.display_name, t.points, t.awarded_at
+  from public.season_trophies t join public.profiles p on p.id = t.user_id
+ where t.season_id = '<season id>' order by t.place, p.display_name;
+
+-- Take them all back, trophies and awards together, so the season can be awarded again.
+begin;
+delete from public.season_awards where season_id = '<season id>';
+delete from public.season_trophies where season_id = '<season id>';
+commit;
+```
+
+Then "Award the trophies" is on the season's page again, and gives them by the table as it stands. Everyone who watched the first reveal has "Watch again" for the new one; the card on Home does not come back for them. To move one trophy by hand instead, update its `user_id` or `place` in `season_trophies`: a place is 1 for gold, 2 for silver, 3 for bronze.
+
 ## Rebuild every rating
 
 ```sql

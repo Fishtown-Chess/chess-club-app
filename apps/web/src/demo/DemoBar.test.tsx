@@ -109,6 +109,14 @@ describe("the demo bar", () => {
     expect(bar.queryByText(/Code in the email/)).toBeNull();
   });
 
+  it("opens last season's page, where its trophies are awarded, for anyone signed in", () => {
+    const { demo, reload, bar } = show();
+    expect(bar.queryByRole("button", { name: "Open last season" })).toBeNull();
+    act(() => demo.signInAs("organizer"));
+    fireEvent.click(bar.getByRole("button", { name: "Open last season" }));
+    expect(reload).toHaveBeenCalledExactlyOnceWith("/season/b0000000-0000-4000-8000-000000000002");
+  });
+
   it("switches Google off and on, and loads the page again so the sign-in screen asks afresh", () => {
     const { demo, reload, bar } = show();
     fireEvent.click(bar.getByRole("button", { name: "Switch Google off" }));

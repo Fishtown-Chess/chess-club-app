@@ -25,6 +25,8 @@ import { byNight, outcomeOf, outcomeWords, ratingChange } from "../profile/histo
 import { formatChange, type ProfileStore } from "../profile/profile";
 import type { NightPoint } from "../profile/trend";
 import { RatingTrend } from "./RatingTrend";
+import { TrophiesRow } from "./TrophiesRow";
+import type { TrophyStore } from "../trophies/trophies";
 
 // Copy follows design/design-system/README.md: plain words, say what happens, no exclamation marks.
 const LOAD_FAILED = "We couldn't fetch this player's card. Check your connection and reload.";
@@ -471,6 +473,8 @@ function CardGamesTable({ games, now }: { games: readonly CardGame[]; now: Date 
 interface Props {
   /** Null only in a build with no Supabase settings, where nobody can be signed in. */
   profiles: ProfileStore | null;
+  /** The player's trophies and season awards. Left out, the card shows none. */
+  trophies?: TrophyStore | null;
   /** The time, for the tests. */
   now?: () => Date;
 }
@@ -482,7 +486,7 @@ interface Props {
  * hidden rating is "Rating hidden" to everyone but the player and staff. On a
  * laptop, the games are a pane of their own beside the rest, as on the profile.
  */
-function PlayerCardPage({ profiles, playerId, now = realNow }: Props & { playerId: string }) {
+function PlayerCardPage({ profiles, trophies = null, playerId, now = realNow }: Props & { playerId: string }) {
   const { state } = useAuth();
   const session = state.status === "signed-in" ? state.session : null;
   const load = useMemo(() => (profiles?.loadCard ? () => profiles.loadCard!(playerId) : null), [profiles, playerId]);
@@ -541,6 +545,7 @@ function PlayerCardPage({ profiles, playerId, now = realNow }: Props & { playerI
         )}
       </ClubRating>
       <RecordSection record={card.record} hidden={card.hidden} />
+      <TrophiesRow trophies={trophies} userId={card.player.userId} />
       <SeasonsSection seasons={card.seasons} userId={card.player.userId} />
       <CardGames profiles={profiles} userId={card.player.userId} count={card.gameCount} hidden={card.hidden} now={today} />
     </section>
@@ -548,7 +553,7 @@ function PlayerCardPage({ profiles, playerId, now = realNow }: Props & { playerI
 }
 
 /** The player in the address. Keyed by them, so another player's card starts afresh. */
-export function PlayerCardRoute({ profiles, now }: Props) {
+export function PlayerCardRoute({ profiles, trophies = null, now }: Props) {
   const { id = "" } = useParams();
-  return <PlayerCardPage key={id} profiles={profiles} playerId={id} {...(now ? { now } : {})} />;
+  return <PlayerCardPage key={id} profiles={profiles} trophies={trophies} playerId={id} {...(now ? { now } : {})} />;
 }

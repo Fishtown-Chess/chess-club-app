@@ -185,12 +185,18 @@ export function percentOf(count: number, games: number): string | null {
   return games === 0 ? null : `${Math.round((count / games) * 100)}%`;
 }
 
+/** What a season's table orders a player by. */
+export interface PlaceLine {
+  points: number;
+  nightsPlayed: number;
+}
+
 /**
- * A player's place in a season's table, as the Season page counts it (seasonPlaces): players level
- * on points share the place of the first of them.
+ * A player's place in a season's table, as the Season page counts it (seasonPlaces): more points
+ * first, then the fewer meetups, and players level on both share the place of the first of them.
  */
-export function seasonPlace(points: number, everyone: readonly number[]): number {
-  return everyone.filter((other) => other > points).length + 1;
+export function seasonPlace(mine: PlaceLine, everyone: readonly PlaceLine[]): number {
+  return everyone.filter((other) => other.points > mine.points || (other.points === mine.points && other.nightsPlayed < mine.nightsPlayed)).length + 1;
 }
 
 /** "Rating hidden": what the card says in place of a number the viewer may not see. */
