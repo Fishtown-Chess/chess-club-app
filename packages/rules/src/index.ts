@@ -218,3 +218,13 @@ export {
   type SeasonEmailLinks,
   type SignupPlace,
 } from "./calendar-email.ts";
+
+export {
+  NEMESIS_MIN_DECIDED,
+  RATING_GAIN_MIN_GAMES,
+  seasonAwards,
+  seasonPodium,
+  type AwardGame,
+  type PodiumPlace,
+  type SeasonAwards,
+} from "./season-awards.ts";

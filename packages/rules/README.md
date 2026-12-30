@@ -19,6 +19,7 @@ pnpm --filter rules rating-cases  # regenerate the shared rating cases
   - The Glicko-2 formula (`glicko2.ts`) is also in SQL. Both are tested against `src/__fixtures__/rating-cases.json` (144 cases, written by `scripts/rating-cases.mjs` without importing the package). Change both in one PR and regenerate.
   - Casual pairing (`casual.ts`) mirrors `pair_casual_night()`; `supabase/tests/53_a_casual_night.sql` uses the same eight players. `seatLateArrivals()` mirrors `seat_late_arrivals()`, with the arrivals of `89_a_late_arrival_at_a_casual_night_gets_a_board.sql`.
   - Requested-bye limits (`swiss/byes.ts`) mirror `request_bye()`; the database is the one that decides.
+  - A season's trophies and awards (`season-awards.ts`) mirror `award_season()`, which decides; the demo runs this copy. `supabase/tests/94_trophies_for_a_seasons_top_three.sql` and `95_the_season_awards.sql` use the same table and the same season.
 - **The edge functions' answers are typed in `functions.ts`**, which the web app imports too, so the two sides can't drift without failing typecheck.
 
 ## What's where
@@ -38,6 +39,7 @@ pnpm --filter rules rating-cases  # regenerate the shared rating cases
 | `time-odds.ts` | `timeOddsFor()`: suggests time odds when two paired players are far apart. A suggestion only. |
 | `glicko2.ts` | The club rating: one game, idle weeks, starting points, a full replay. |
 | `season.ts` | Season scoring rules: 10 a win, 6 a draw, 2 a loss. |
+| `season-awards.ts` | `seasonPodium()` and `seasonAwards()`: a season's top three and its four awards, for the demo. |
 | `functions.ts` | The edge functions' answer types and error codes. |
 | `club.ts` | `Club`: a club's name, contact address, time zone and site. Nothing here knows which club it is for; whatever tells a time or prints a name takes the club as an argument. |
 | `calendar.ts` | A night in a calendar: the `.ics` file, the player's feed, the Google Calendar link, and the night's format line. The web's "Add to calendar" and the `calendar` and `send-emails` functions build every entry with it. |
