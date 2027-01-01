@@ -3,7 +3,7 @@
 -- Who may award them: an organizer listed for the season's league or an admin, and nobody else.
 -- When: refused before the season's last day, while one of its meetups is not closed, a second
 -- time, for a Ladder season and for a season with nobody in its table. Who gets which: most points,
--- then the fewer meetups; players level on both share a place and the next is skipped; a season of
+-- then the more meetups played; players level on both share a place and the next is skipped; a season of
 -- two awards two. Who reads them: members who read the season's table, a new account only its own,
 -- a visitor nothing, and nobody writes them through the API. And that they stay: a table changed
 -- afterwards moves no trophy, and a removed account's trophy goes to its placeholder with its row.
@@ -53,7 +53,7 @@ values (tests.club(), tests.id('a1')), (tests.id('1a'), tests.id('a2'));
 
 -- The season under test, in the club's league: one closed meetup and one still open, and its last
 -- day is tomorrow. Ana and Bo are level on points and meetups. Cy and Di are level on points, and
--- Cy took fewer meetups to get them. Eve came and scored nothing.
+-- Cy played more meetups. Eve came and scored nothing.
 insert into public.seasons (id, name, league_id, starts_on, ends_on)
 values (tests.id('5a'), 'Ninetyfour autumn', tests.club(), public.club_day(now()) - 60, public.club_day(now()) + 1);
 insert into public.events (id, season_id, league_id, name, format, status, starts_at, checkin_opens_at, checkin_closes_at, settings)
@@ -64,8 +64,8 @@ insert into public.season_standings (season_id, user_id, points, nights_played)
 values
   (tests.id('5a'), tests.id('1'), 30, 3),
   (tests.id('5a'), tests.id('2'), 30, 3),
-  (tests.id('5a'), tests.id('3'), 24, 2),
-  (tests.id('5a'), tests.id('4'), 24, 3),
+  (tests.id('5a'), tests.id('3'), 24, 3),
+  (tests.id('5a'), tests.id('4'), 24, 2),
   (tests.id('5a'), tests.id('5'), 0, 1);
 
 -- What was added ----------------------------------------------------------------------------------
@@ -93,8 +93,8 @@ select tests.login_as_browser(tests.id('1'));
 select is(
   (select string_agg(p.display_name || ' ' || s.place || ' ' || s.points || ' ' || s.nights_played, ', ' order by s.place, p.display_name)
      from public.season_podium(tests.id('5a')) s join public.profiles p on p.id = s.user_id),
-  'Ana Ninetyfour 1 30.0 3, Bo Ninetyfour 1 30.0 3, Cy Ninetyfour 3 24.0 2',
-  'the podium: two level on points and meetups share first, second is skipped, and of two level on points the fewer meetups is third');
+  'Ana Ninetyfour 1 30.0 3, Bo Ninetyfour 1 30.0 3, Cy Ninetyfour 3 24.0 3',
+  'the podium: two level on points and meetups share first, second is skipped, and of two level on points the one who played more meetups is third');
 select tests.login_as_browser(tests.id('6'));
 select is((select count(*) from public.season_podium(tests.id('5a'))), 0::bigint, 'a new account is told nothing about who would get which');
 select tests.login_anon();
@@ -131,7 +131,7 @@ select is(tests.trophies(tests.id('5a')), 'Ana Ninetyfour 1, Bo Ninetyfour 1, Cy
 select is(
   (select t.points::text || ' ' || t.nights_played || ' ' || (t.awarded_by = tests.id('a1'))::text
      from public.season_trophies t where t.season_id = tests.id('5a') and t.user_id = tests.id('3')),
-  '24.0 2 true',
+  '24.0 3 true',
   'each keeps the points and meetups it was won with, and who awarded it');
 select throws_ok($$ select public.award_season(tests.id('5a')) $$, 'FSN14', null, 'a second time is refused');
 select tests.logout();
@@ -146,7 +146,7 @@ select is(
 select tests.login_as_browser(tests.id('4'));
 select is((select count(*) from public.season_trophies where season_id = tests.id('5a')), 3::bigint, 'a member who reads the season''s table reads its trophies');
 select throws_ok(
-  $$ insert into public.season_trophies (season_id, user_id, place, points, nights_played) values (tests.id('5a'), tests.id('4'), 2, 24, 3) $$,
+  $$ insert into public.season_trophies (season_id, user_id, place, points, nights_played) values (tests.id('5a'), tests.id('4'), 2, 24, 2) $$,
   '42501', null, 'and cannot give themselves one');
 select throws_ok($$ update public.season_trophies set place = 1 where season_id = tests.id('5a') $$, '42501', null, 'or change one');
 select throws_ok($$ delete from public.season_trophies where season_id = tests.id('5a') $$, '42501', null, 'or take one away');

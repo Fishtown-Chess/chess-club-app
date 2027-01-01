@@ -21,9 +21,9 @@ export interface PodiumStanding extends PodiumRow {
   place: PodiumPlace;
 }
 
-/** A season's table in order: most points first, then the fewer meetups those points took. */
+/** A season's table in order: most points first, then the more meetups played. */
 function ahead(a: PodiumRow, b: PodiumRow): number {
-  return b.points - a.points || a.meetups - b.meetups;
+  return b.points - a.points || b.meetups - a.meetups;
 }
 
 /**

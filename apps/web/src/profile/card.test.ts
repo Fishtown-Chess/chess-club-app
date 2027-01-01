@@ -78,9 +78,9 @@ describe("a season's place", () => {
     expect(seasonPlace(line(20), [50, 36, 36, 20].map((points) => line(points)))).toBe(4);
   });
 
-  it("puts the fewer meetups first between players level on points, as the trophies go", () => {
-    expect(seasonPlace(line(36, 3), [line(50, 3), line(36, 2), line(36, 3)])).toBe(3);
-    expect(seasonPlace(line(36, 2), [line(50, 3), line(36, 2), line(36, 3)])).toBe(2);
+  it("puts the more meetups played first between players level on points, as the trophies go", () => {
+    expect(seasonPlace(line(36, 3), [line(50, 3), line(36, 2), line(36, 3)])).toBe(2);
+    expect(seasonPlace(line(36, 2), [line(50, 3), line(36, 2), line(36, 3)])).toBe(3);
   });
 });
 
