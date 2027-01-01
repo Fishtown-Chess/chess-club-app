@@ -1,6 +1,6 @@
 // A season's trophies and awards on its page: the reveal and the three standing together, the four
 // awards under them, and, for an organizer of the season's league once it is over, "Award the
-// trophies", which asks first in a sheet (rule 5). Who gets which is the database's.
+// trophies", which asks first in a sheet (rule 5) that lists the trophies and the awards. Who gets which is the database's.
 import { useCallback, useId, useMemo, useState } from "react";
 import { useAuth } from "../auth/auth";
 import { canOrganize, isAdmin } from "../auth/roles";
@@ -12,6 +12,7 @@ import {
   AwardRefused,
   awardOffered,
   awardsByKind,
+  awardsToConfirm,
   deviceStorage,
   hasWatched,
   HOW_THE_AWARDS_WORK,
@@ -22,6 +23,7 @@ import {
   ptsOf,
   REFUSAL_WORDS,
   rememberWatched,
+  type SeasonAward,
   type SeasonHonours as Honours,
   type Trophy as TrophyRow,
   type TrophyStore,
@@ -136,8 +138,8 @@ function PodiumList({ podium }: { podium: readonly TrophyRow[] }) {
 }
 
 /**
- * The organizer's button, and the sheet that asks first: who gets which, as the database ranks
- * them now, and that it is written once. A refusal is said in the sheet, in the database's terms.
+ * The organizer's button, and the sheet that asks first: who gets which trophy and which award, as
+ * the database works them out now, and that it is written once. A refusal is said in the sheet, in the database's terms.
  */
 function AwardTheTrophies({ trophies, table, done }: { trophies: TrophyStore; table: SeasonTable; done: () => void }) {
   const seasonId = table.season.id;
@@ -147,6 +149,9 @@ function AwardTheTrophies({ trophies, table, done }: { trophies: TrophyStore; ta
   const [awardedHere, setAwardedHere] = useState(false);
   const askPodium = useMemo(() => (asking ? () => trophies.loadPodium(seasonId) : null), [asking, trophies, seasonId]);
   const podium = useAnswer<TrophyRow[] | null>(askPodium, null, "Could not load who would get which trophy");
+  // The awards too: they are written in the same tap, so they are read before it.
+  const askAwards = useMemo(() => (asking ? () => trophies.loadAwardsDue(seasonId) : null), [asking, trophies, seasonId]);
+  const awards = useAnswer<SeasonAward[] | null>(askAwards, null, "Could not load the awards the season would get");
 
   // The sheet goes, and one line stands in for the button until the page has read the trophies.
   function finish() {
@@ -189,14 +194,30 @@ function AwardTheTrophies({ trophies, table, done }: { trophies: TrophyStore; ta
           yes="Award the trophies"
           working="Awarding"
           busy={busy}
-          disabled={podium === null || podium.length === 0}
+          disabled={podium === null || podium.length === 0 || awards === null}
           onYes={() => void award()}
           onBack={() => {
             setAsking(false);
             setProblem(null);
           }}
         >
-          {podium === null ? <p>Working out who gets which…</p> : <PodiumList podium={podium} />}
+          {podium === null || awards === null ? (
+            <p>Working out who gets which…</p>
+          ) : (
+            <>
+              <PodiumList podium={podium} />
+              <dl className="award-list award-confirm">
+                {awardsToConfirm(awards).map(({ kind, title, lines }) => (
+                  <div key={kind} className="award">
+                    <dt>{title}</dt>
+                    {lines.map((line) => (
+                      <dd key={line}>{line}</dd>
+                    ))}
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
           <p>
             Everyone sees them the next time they open the season. They are written once: the app can&apos;t take a trophy back or move one, even if a
             result is corrected later.

@@ -133,6 +133,24 @@ describe("supabaseTrophies", () => {
     expect(empty.calls).toHaveLength(1);
   });
 
+  it("asks the database which awards the season would get, and names the players", async () => {
+    const fake = fakeClient({ season_awards_due: ok(AWARDS), profiles: PROFILES });
+    const due = await supabaseTrophies(fake.client).loadAwardsDue("s1");
+    expect(fake.calls).toEqual([
+      ["season_awards_due", { p_season: "s1" }],
+      ["profiles", ["select", "id, display_name"], ["in", "id", ["a-ana", "b-bo", "c-cy"]]],
+    ]);
+    expect(due.map((award) => award.award)).toEqual(["rating_gain", "meetups", "games", "nemesis"]);
+    expect(due[0]).toEqual({ award: "rating_gain", userId: "a-ana", displayName: "Ana Quinn", from: 1000, to: 1100, games: 18 });
+    // Nobody who could award it, or nothing to give: no rows, and no names asked for.
+    const none = fakeClient({ season_awards_due: ok([]) });
+    expect(await supabaseTrophies(none.client).loadAwardsDue("s1")).toEqual([]);
+    expect(none.calls).toHaveLength(1);
+    await expect(supabaseTrophies(fakeClient({ season_awards_due: { data: null, error: { message: "offline" } } }).client).loadAwardsDue("s1")).rejects.toEqual({
+      message: "offline",
+    });
+  });
+
   it("awards through award_season() and turns each refusal into its reason", async () => {
     const fake = fakeClient({});
     await supabaseTrophies(fake.client).award("s1");

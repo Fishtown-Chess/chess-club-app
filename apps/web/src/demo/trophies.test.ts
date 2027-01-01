@@ -77,6 +77,28 @@ describe("the demo's trophies", () => {
     expect(await trophies!.loadPlayerHonours("nobody")).toEqual({ trophies: [], awards: [] });
   });
 
+  it("shows the organizer the awards before awarding, the same ones it then gives, and a player none", async () => {
+    const { trophies, demo } = demoOn();
+    demo.signInAs("player");
+    expect(await trophies!.loadAwardsDue(DEMO_LAST_SEASON_ID)).toEqual([]);
+    demo.signInAs("organizer");
+    const due = await trophies!.loadAwardsDue(DEMO_LAST_SEASON_ID);
+    expect([...new Set(due.map((award) => award.award))].sort()).toEqual(["games", "meetups", "nemesis", "rating_gain"]);
+    expect(await trophies!.loadAwardsDue("no-such-season")).toEqual([]);
+    await trophies!.award(DEMO_LAST_SEASON_ID);
+    expect((await trophies!.loadHonours(DEMO_LAST_SEASON_ID)).awards).toEqual(due);
+  });
+
+  it("counts a meetup for everyone in its table, as the season's table does", async () => {
+    const { trophies, events, demo } = demoOn();
+    demo.signInAs("organizer");
+    const most = (await trophies!.loadAwardsDue(DEMO_LAST_SEASON_ID)).filter((award) => award.award === "meetups");
+    const table = (await events!.loadSeason(DEMO_LAST_SEASON_ID))!.standings;
+    const top = Math.max(...table.map((row) => row.nightsPlayed));
+    expect(most.map((award) => award.userId).sort()).toEqual(table.filter((row) => row.nightsPlayed === top).map((row) => row.userId).sort());
+    for (const award of most) expect(award.award === "meetups" && award.meetups).toBe(top);
+  });
+
   it("shows a new account none of it, as the database would", async () => {
     const { trophies, demo } = demoOn();
     demo.signInAs("organizer");
