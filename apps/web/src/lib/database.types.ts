@@ -1389,6 +1389,16 @@ isOneToOne: false
 "save_season_as":
 { Args: { "p_actor": string,"p_ends_on": string,"p_format": Database["public"]['Enums']["event_format"],"p_league": string,"p_name": string,"p_season": string,"p_starts_on": string }; Returns: Json
                            },
+"season_awards_due":
+{ Args: { "p_season": string }; Returns: {
+              "award": string,"rating_from": number,"rating_to": number,"rival_id": string,"tally": number,"user_id": string,"wins": number
+            }[]
+                           },
+"season_awards_of":
+{ Args: { "p_season": string }; Returns: {
+              "award": string,"rating_from": number,"rating_to": number,"rival_id": string,"tally": number,"user_id": string,"wins": number
+            }[]
+                           },
 "season_podium":
 { Args: { "p_season": string }; Returns: {
               "nights_played": number,"place": number,"points": number,"user_id": string

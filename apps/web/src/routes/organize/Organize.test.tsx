@@ -914,8 +914,11 @@ describe("the season form's edges", () => {
     // Swiss night 3 starts at 7 PM on Thursday, November 26, in Rookwood.
     type("Last day", "2026-11-25");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    // The day carries its year once the test is run in a later one than the night's.
     expect(
-      screen.getByText("Swiss night 3, on Thursday, November 26, is in this season. Keep the days around it, or move the meetup to another season first."),
+      screen.getByText(
+        /^Swiss night 3, on Thursday, November 26(, 2026)?, is in this season\. Keep the days around it, or move the meetup to another season first\.$/,
+      ),
     ).toBeInTheDocument();
     expect(field("Last day")).toHaveFocus();
     expect(organize.updateSeason).not.toHaveBeenCalled();

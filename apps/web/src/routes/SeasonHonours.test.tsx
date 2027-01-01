@@ -58,6 +58,7 @@ function trophyStore(overrides: Partial<TrophyStore> = {}): TrophyStore {
   return {
     loadHonours: () => Promise.resolve(NOT_AWARDED),
     loadPodium: () => Promise.resolve(PODIUM),
+    loadAwardsDue: () => Promise.resolve(AWARDED.awards),
     award: () => Promise.resolve(),
     loadPlayerHonours: () => Promise.resolve({ trophies: [], awards: [] }),
     loadLatestAwarded: () => Promise.resolve(null),
@@ -144,6 +145,18 @@ describe("Award the trophies", () => {
     expect(await within(sheet).findByText("Gold: Ana Quinn, 124 pts")).toBeInTheDocument();
     expect(within(sheet).getByText("Silver: Bo Li, 110 pts")).toBeInTheDocument();
     expect(within(sheet).getByText("Bronze: Cy Park, 96 pts")).toBeInTheDocument();
+    // The four awards too, in the page's words: they are written in the same tap.
+    expect(within(sheet).getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Highest rating gain",
+      "Most meetups attended",
+      "Most rated games",
+      "Arch nemesis",
+    ]);
+    expect(within(sheet).getByText("Di Novak, up 10%: 1000 to 1100 over 18 rated games")).toBeInTheDocument();
+    expect(within(sheet).getByText("Ana Quinn, 8 meetups")).toBeInTheDocument();
+    expect(within(sheet).getByText("Bo Li and Cy Park, 2 wins each over 5 games")).toBeInTheDocument();
+    // Nobody won the rated games here: the sheet says so plainly.
+    expect(within(sheet).getByText("Nobody qualifies this season.")).toBeInTheDocument();
     expect(sheet).toHaveTextContent("They are written once");
     expect(award).not.toHaveBeenCalled();
 
@@ -153,6 +166,25 @@ describe("Award the trophies", () => {
     expect(await screen.findByRole("heading", { name: "Trophies" })).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.queryByRole("button", { name: "Award the trophies" })).toBeNull();
+  });
+
+  it("waits for the awards as well as the podium before there is anything to agree to", async () => {
+    let tell: (awards: typeof AWARDED.awards) => void = () => undefined;
+    const loadAwardsDue = () => new Promise<typeof AWARDED.awards>((resolve) => (tell = resolve));
+    show(trophyStore({ loadAwardsDue }), { roles: ["admin"] });
+    fireEvent.click(await screen.findByRole("button", { name: "Award the trophies" }));
+    const sheet = screen.getByRole("alertdialog");
+    await settle();
+    expect(within(sheet).getByText("Working out who gets which…")).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Award the trophies" })).toBeDisabled();
+    await act(async () => {
+      tell([]);
+      await Promise.resolve();
+    });
+    expect(within(sheet).getByText("Gold: Ana Quinn, 124 pts")).toBeInTheDocument();
+    // A season that gives no award at all says so four times over, once under each name.
+    expect(within(sheet).getAllByText("Nobody qualifies this season.")).toHaveLength(4);
+    expect(within(sheet).getByRole("button", { name: "Award the trophies" })).toBeEnabled();
   });
 
   it("leaves without awarding on Not now", async () => {

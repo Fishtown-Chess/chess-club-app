@@ -1,6 +1,6 @@
 // A season's trophies and awards in Supabase, behind the TrophyStore seam. Reads of season_trophies
-// and season_awards, which members read as they read the season's table; season_podium() for who
-// would get which; and award_season(), which decides and writes them. Nothing is worked out here.
+// and season_awards, which members read as they read the season's table; season_podium() and
+// season_awards_due() for who would get which; and award_season(), which decides and writes them. Nothing is worked out here.
 import type { PodiumPlace } from "@fscc/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../lib/database.types";
@@ -106,6 +106,14 @@ export function supabaseTrophies(client: Client): TrophyStore {
           ? [{ userId: row.user_id, displayName: nameOf(row.user_id), place: row.place, points: Number(row.points), nightsPlayed: row.nights_played }]
           : [],
       );
+    },
+
+    // The same rows award_season() would write, and only for someone who could award the season.
+    async loadAwardsDue(seasonId) {
+      const due = await client.rpc("season_awards_due", { p_season: seasonId });
+      if (due.error) throw due.error;
+      const nameOf = await namesOf(client, due.data.flatMap((row) => (row.rival_id ? [row.user_id, row.rival_id] : [row.user_id])));
+      return toAwards(due.data, nameOf);
     },
 
     // The database decides who gets which and whether it is time; a refusal comes back by its code.

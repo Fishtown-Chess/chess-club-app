@@ -11,6 +11,6 @@ A season's trophies: a gold, a silver and a bronze for its top three, standing t
 - It plays the first time a member opens the season's page after the award. A tap on the card, or "Skip", goes to the end; "Watch again" plays it any time after. The two are one button whose words change, so the keyboard stays on it.
 - Under reduced motion nothing moves and there is no button: the three are shown standing, with the same words.
 - The drawing is hidden from a screen reader on the podium, which reads one sentence instead, once: "First: Mei Tanaka, 336 points. Second: Owen Fitzgerald, 328 points. Third: Sofia Marchetti, 296 points." On a card, the words beside the drawing say "Gold trophy".
-- The organizer's "Award the trophies" is a notice with a default button, and asks in the sheet (rule 5, see Sheet), listing who gets which with a 28px trophy beside each line.
+- The organizer's "Award the trophies" is a notice with a default button, and asks in the sheet (rule 5, see Sheet), listing who gets which with a 28px trophy beside each line, then the four awards in the words the season's page uses, as `dl.award-list`. An award nobody qualifies for keeps its name over "Nobody qualifies this season."
 
 Static rendition of the markup in `apps/web/src/routes/TrophyReveal.tsx`, `apps/web/src/routes/SeasonHonours.tsx` and `apps/web/src/routes/TrophiesRow.tsx`.

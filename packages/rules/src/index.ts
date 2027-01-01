@@ -221,8 +221,8 @@ export {
 } from "./calendar-email.ts";
 
 export {
+  AWARD_MIN_GAMES,
   NEMESIS_MIN_DECIDED,
-  RATING_GAIN_MIN_GAMES,
   seasonAwards,
   seasonPodium,
   type AwardGame,

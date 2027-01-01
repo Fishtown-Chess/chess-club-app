@@ -6,6 +6,7 @@ import {
   awardLine,
   awardOffered,
   awardsByKind,
+  awardsToConfirm,
   gainPercent,
   hasWatched,
   homeCardDue,
@@ -103,6 +104,17 @@ describe("the season awards", () => {
       ]).map((row) => row.lines),
     ).toEqual([["Iris Bellamy and Zed Young, 1 game each"], ["Priya Raman and Sam Okafor, 2 wins each over 5 games"]]);
     expect(awardsByKind([])).toEqual([]);
+  });
+});
+
+describe("the awards in the sheet that asks first", () => {
+  it("lists all four in the page's order and words, with a plain line for one nobody qualifies for", () => {
+    expect(awardsToConfirm([{ award: "games", userId: "u1", displayName: "Iris Bellamy", games: 38 }])).toEqual([
+      { kind: "rating_gain", title: "Highest rating gain", lines: ["Nobody qualifies this season."] },
+      { kind: "meetups", title: "Most meetups attended", lines: ["Nobody qualifies this season."] },
+      { kind: "games", title: "Most rated games", lines: ["Iris Bellamy, 38 games"] },
+      { kind: "nemesis", title: "Arch nemesis", lines: ["Nobody qualifies this season."] },
+    ]);
   });
 });
 

@@ -22,7 +22,7 @@ import type { DemoStore } from "./store";
 
 const PLAYED: readonly string[] = ["1-0", "0-1", "1/2-1/2"];
 
-/** Last season's rated games played to a result, its meetups by player, and each player's rating over it. */
+/** Last season's rated games played to a result, each meetup's table, and each player's rating over it. */
 function lastSeasonFacts(now: Date) {
   const nights = demoLastSeasonNights(now);
   const games: AwardGame[] = nights.flatMap(({ rounds }) =>
@@ -32,14 +32,13 @@ function lastSeasonFacts(now: Date) {
       ),
     ),
   );
-  const came = new Map<string, number>();
-  for (const { results } of nights) for (const { id } of results) came.set(id, (came.get(id) ?? 0) + 1);
-  const meetups = [...came].map(([id, count]) => ({ id, meetups: count }));
-  const ratings = [...came.keys()].flatMap((id) => {
+  // Who is in each closed meetup's table: what the season's table counts as a meetup played.
+  const tables = nights.map(({ results }) => results.map(({ id }) => id));
+  const ratings = [...new Set(tables.flat())].flatMap((id) => {
     const standing = lastSeasonStanding(id);
     return standing ? [{ id, from: standing.from, to: standing.to }] : [];
   });
-  return { games, meetups, ratings };
+  return { games, tables, ratings };
 }
 
 export function demoTrophies(store: DemoStore, events: Pick<EventStore, "loadSeason">): TrophyStore {
@@ -67,7 +66,7 @@ export function demoTrophies(store: DemoStore, events: Pick<EventStore, "loadSea
   function awards(seasonId: string, now: Date): SeasonAward[] {
     if (seasonId !== DEMO_LAST_SEASON_ID) return [];
     const facts = lastSeasonFacts(now);
-    const everyone = facts.meetups.map((row) => row.id);
+    const everyone = [...new Set(facts.tables.flat())];
     const won = seasonAwards({
       ...facts,
       unnamed: new Set(everyone.filter((id) => store.banOf(id) !== null)),
@@ -103,6 +102,12 @@ export function demoTrophies(store: DemoStore, events: Pick<EventStore, "loadSea
     async loadPodium(seasonId) {
       await pause(delayMs / 2);
       return seesMembers() ? podium(seasonId) : [];
+    },
+
+    // As season_awards_due(): for someone who could award the season, and nobody else.
+    async loadAwardsDue(seasonId) {
+      await pause(delayMs / 2);
+      return store.viewerCanOrganize() && (await events.loadSeason(seasonId)) ? awards(seasonId, new Date()) : [];
     },
 
     // What award_season() checks, in its order.
