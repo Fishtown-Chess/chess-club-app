@@ -119,12 +119,12 @@ export function seasonState(season: Season, now: Date): "under-way" | "finished"
 }
 
 /**
- * The table in order: most points first, then the fewer meetups those points took, which is the
+ * The table in order: most points first, then the more meetups played, which is the
  * order the season's trophies go by (season_podium_of()). Players level on both share a place, and
  * are listed by name. Places are the only thing worked out here: the points are the database's.
  */
 export function seasonPlaces(standings: readonly SeasonStanding[]): (SeasonStanding & { place: number })[] {
-  const ahead = (a: SeasonStanding, b: SeasonStanding) => b.points - a.points || a.nightsPlayed - b.nightsPlayed;
+  const ahead = (a: SeasonStanding, b: SeasonStanding) => b.points - a.points || b.nightsPlayed - a.nightsPlayed;
   const ordered = [...standings].sort((a, b) => ahead(a, b) || a.displayName.localeCompare(b.displayName));
   // Level on points and meetups, level in place: each shares the place of the first of them.
   return ordered.map((standing) => ({ ...standing, place: ordered.findIndex((other) => ahead(other, standing) === 0) + 1 }));

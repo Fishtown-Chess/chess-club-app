@@ -193,10 +193,10 @@ export interface PlaceLine {
 
 /**
  * A player's place in a season's table, as the Season page counts it (seasonPlaces): more points
- * first, then the fewer meetups, and players level on both share the place of the first of them.
+ * first, then the more meetups played, and players level on both share the place of the first of them.
  */
 export function seasonPlace(mine: PlaceLine, everyone: readonly PlaceLine[]): number {
-  return everyone.filter((other) => other.points > mine.points || (other.points === mine.points && other.nightsPlayed < mine.nightsPlayed)).length + 1;
+  return everyone.filter((other) => other.points > mine.points || (other.points === mine.points && other.nightsPlayed > mine.nightsPlayed)).length + 1;
 }
 
 /** "Rating hidden": what the card says in place of a number the viewer may not see. */

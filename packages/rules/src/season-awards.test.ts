@@ -5,8 +5,8 @@ describe("seasonPodium", () => {
   // The table of supabase/tests/94_trophies_for_a_seasons_top_three.sql.
   const table = [
     { id: "eve", points: 0, meetups: 1 },
-    { id: "di", points: 24, meetups: 3 },
-    { id: "cy", points: 24, meetups: 2 },
+    { id: "di", points: 24, meetups: 2 },
+    { id: "cy", points: 24, meetups: 3 },
     { id: "bo", points: 30, meetups: 3 },
     { id: "ana", points: 30, meetups: 3 },
   ];
@@ -15,11 +15,11 @@ describe("seasonPodium", () => {
     expect(seasonPodium(table)).toEqual([
       { id: "ana", points: 30, meetups: 3, place: 1 },
       { id: "bo", points: 30, meetups: 3, place: 1 },
-      { id: "cy", points: 24, meetups: 2, place: 3 },
+      { id: "cy", points: 24, meetups: 3, place: 3 },
     ]);
   });
 
-  it("puts the fewer meetups first between two level on points", () => {
+  it("puts the more meetups played first between two level on points", () => {
     expect(seasonPodium(table.filter((row) => row.id === "cy" || row.id === "di")).map((row) => [row.id, row.place])).toEqual([
       ["cy", 1],
       ["di", 2],
