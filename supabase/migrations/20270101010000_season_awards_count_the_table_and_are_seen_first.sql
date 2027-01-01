@@ -1,4 +1,5 @@
--- The season awards count meetups as the season's table does, and can be seen before they are written.
+-- The season awards count meetups as the season's table does, can be seen before they are
+-- written, and all ask for fifteen rated games.
 --
 -- 1. "Most meetups attended" counted check-ins. A player who says they are leaving removes their
 --    own check-in, so someone who came, played and left properly lost that meetup, and the award
@@ -9,7 +10,10 @@
 --    without writing, write_season_awards() writes what it answers, and season_awards_due() gives
 --    the same rows to someone who could award that season, for the sheet that asks them first.
 --
--- Every other rule is as it was: the rating gain, its fifteen games, the nemesis, and who is
+-- 3. Every award now asks what the rating gain asked: at least fifteen rated games in the season.
+--    A player with fewer is named in none of the four, and a nemesis needs it of both players.
+--
+-- Every other rule is as it was: how the rating gain and the nemesis are worked out, and who is
 -- left out (a hidden rating from the gain and the games; a ban in force and a removed account
 -- from all four).
 
@@ -21,9 +25,20 @@ returns table(award text, user_id uuid, rival_id uuid, tally integer, wins integ
     set search_path to ''
     as $$
   with
+  -- Who an award may name at all: a player with at least fifteen rated games in the season.
+  eligible as (
+    select s.user_id
+      from (
+        select g.white_id as user_id from public.season_rated_games(p_season) g
+        union all
+        select g.black_id from public.season_rated_games(p_season) g
+      ) s
+     group by s.user_id
+    having count(*) >= 15
+  ),
   -- The biggest rise in club rating, as a share of the rating the season began on, so a rise of
-  -- 100 from 1000 beats one of 100 from 2000. At least fifteen rated games in the season: fewer is
-  -- a new rating finding its level, not a player improving.
+  -- 100 from 1000 beats one of 100 from 2000. Fifteen rated games matter most here: fewer is a new
+  -- rating finding its level, not a player improving.
   gains as (
     select x.*, rank() over (order by (x.rating_to - x.rating_from)::numeric / x.rating_from desc) as place
       from (
@@ -50,6 +65,7 @@ returns table(award text, user_id uuid, rival_id uuid, tally integer, wins integ
           join public.events e on e.id = r.event_id
           join public.profiles p on p.id = r.user_id
          where e.season_id = p_season and e.status = 'closed'
+           and r.user_id in (select el.user_id from eligible el)
            and p.removed_at is null and not public.ban_in_force(p.id)
          group by r.user_id
       ) x
@@ -67,6 +83,7 @@ returns table(award text, user_id uuid, rival_id uuid, tally integer, wins integ
           join public.profiles p on p.id = s.user_id
          where p.removed_at is null and not p.rating_hidden and not public.ban_in_force(p.id)
          group by s.user_id
+        having count(*) >= 15
       ) x
   ),
   -- The pair whose games against each other came out closest to even: at least three of them won
@@ -88,6 +105,8 @@ returns table(award text, user_id uuid, rival_id uuid, tally integer, wins integ
       join public.profiles b on b.id = x.other
      where x.one_won + x.other_won >= 3
        and abs(x.one_won - x.other_won) <= 1
+       and x.one in (select el.user_id from eligible el)
+       and x.other in (select el.user_id from eligible el)
        and a.removed_at is null and not public.ban_in_force(a.id)
        and b.removed_at is null and not public.ban_in_force(b.id)
   )
@@ -103,7 +122,7 @@ returns table(award text, user_id uuid, rival_id uuid, tally integer, wins integ
 $$;
 
 comment on function public.season_awards_of(uuid) is
-  'A season''s four awards as they would be written now, a row for each player named, from its closed meetups: the biggest rating gain as a share of where it began (fifteen rated games or more), the most meetups played in as the season''s table counts them, the most rated games, and the closest pair. Players level on an award share it; an award nobody qualifies for has no row. A hidden rating is left out of the gain and the games, a ban in force and a removed account out of all four. It writes nothing. Internal: it answers for any season to whoever calls it, a hidden rating''s opponents included, so no API role can.';
+  'A season''s four awards as they would be written now, a row for each player named, from its closed meetups, each for a player with at least fifteen rated games in the season: the biggest rating gain as a share of where it began, the most meetups played in as the season''s table counts them, the most rated games, and the closest pair. Players level on an award share it; an award nobody qualifies for has no row. A hidden rating is left out of the gain and the games, a ban in force and a removed account out of all four. It writes nothing. Internal: it answers for any season to whoever calls it, a hidden rating''s opponents included, so no API role can.';
 
 revoke execute on function public.season_awards_of(uuid) from public, anon, authenticated;
 grant execute on function public.season_awards_of(uuid) to service_role;

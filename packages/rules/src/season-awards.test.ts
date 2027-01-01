@@ -61,21 +61,26 @@ describe("seasonAwards", () => {
     ...games("eve", "fay", "1/2-1/2", 6),
     ...games("fay", "gus", "1-0", 5),
     ...games("fay", "gus", "0-1", 5),
+    // Cy and Di reach fifteen games against Hal, who has ten: too few to be named in any award.
+    ...games("cy", "hal", "1-0", 7),
+    ...games("di", "hal", "1-0", 3),
   ];
-  // Each closed meetup's table. Ana and Gus are in all three, Bo and Cy in two. Ana said she was
+  // Each closed meetup's table. Ana, Gus and Hal are in all three, Bo and Cy in two. Ana said she was
   // leaving the third before it closed, so she is no longer checked in there: she is in its table,
   // and that is what counts.
   const tables = [
-    ["ana", "gus", "bo", "cy"],
-    ["ana", "gus", "bo", "cy"],
-    ["ana", "gus"],
+    ["ana", "gus", "hal", "bo", "cy"],
+    ["ana", "gus", "hal", "bo", "cy"],
+    ["ana", "gus", "hal"],
   ];
   const ratings = [
     { id: "ana", from: 1000, to: 1100 },
     { id: "bo", from: 2000, to: 2150 },
     { id: "eve", from: 500, to: 480 },
     { id: "fay", from: 400, to: 800 },
-    { id: "cy", from: 600, to: 1200 },
+    { id: "cy", from: 600, to: 590 },
+    { id: "di", from: 700, to: 690 },
+    { id: "hal", from: 300, to: 900 },
   ];
   const unnamed = new Set(["gus"]);
 
@@ -83,7 +88,7 @@ describe("seasonAwards", () => {
     expect(seasonAwards({ games: season, tables, ratings, unnamed, hidden: new Set(["fay"]) })).toEqual({
       // By share, not points: a hidden rating, a fall and fewer than fifteen games are left out.
       ratingGain: [{ id: "ana", from: 1000, to: 1100, games: 15 }],
-      // As the tables have it: a player who left a meetup is counted for it. A banned player is left out.
+      // As the tables have it: a player who left a meetup is counted for it. A banned player and one with fewer than fifteen games are left out.
       meetups: [{ id: "ana", meetups: 3 }],
       // A hidden rating is left out.
       games: [{ id: "eve", games: 16 }],
@@ -122,10 +127,7 @@ describe("seasonAwards", () => {
     expect(seasonAwards({ games: games("di", "nia", "1/2-1/2", 1), tables: [[]], ratings: [{ id: "di", from: 700, to: 705 }] })).toEqual({
       ratingGain: [],
       meetups: [],
-      games: [
-        { id: "di", games: 1 },
-        { id: "nia", games: 1 },
-      ],
+      games: [],
       nemesis: [],
     });
     expect(seasonAwards({ games: [], tables: [], ratings: [{ id: "ana", from: 0, to: 10 }, { id: "bo", from: 900, to: 950 }] })).toEqual({
@@ -137,18 +139,36 @@ describe("seasonAwards", () => {
   });
 
   it("counts a meetup once for a player, however the table lists them", () => {
-    expect(seasonAwards({ games: [], tables: [["ana", "ana", "bo"], ["ana"]], ratings: [] }).meetups).toEqual([{ id: "ana", meetups: 2 }]);
+    expect(seasonAwards({ games: games("ana", "bo", "1/2-1/2", 15), tables: [["ana", "ana", "bo"], ["ana"]], ratings: [] }).meetups).toEqual([
+      { id: "ana", meetups: 2 },
+    ]);
+  });
+
+  it("names nobody with fewer than fifteen rated games in the season, in any of the four", () => {
+    // Ana and Bo are a win apart over fourteen games, each came to every meetup, and Ana's rating rose.
+    const fourteen = [...games("ana", "bo", "1-0", 7), ...games("bo", "ana", "1-0", 6), ...games("ana", "bo", "1/2-1/2", 1)];
+    const facts = { tables: [["ana", "bo"]], ratings: [{ id: "ana", from: 1000, to: 1100 }] };
+    expect(seasonAwards({ games: fourteen, ...facts })).toEqual({ ratingGain: [], meetups: [], games: [], nemesis: [] });
+    // One more game between them, and each award has its winner.
+    const fifteen = seasonAwards({ games: [...fourteen, ...games("ana", "bo", "1/2-1/2", 1)], ...facts });
+    expect(fifteen.ratingGain).toEqual([{ id: "ana", from: 1000, to: 1100, games: 15 }]);
+    expect(fifteen.meetups.map((row) => row.id)).toEqual(["ana", "bo"]);
+    expect(fifteen.games.map((row) => row.id)).toEqual(["ana", "bo"]);
+    expect(fifteen.nemesis).toEqual([{ one: { id: "ana", wins: 7 }, other: { id: "bo", wins: 6 }, games: 15 }]);
+    // A nemesis needs fifteen of both: Cy has them and Dee, his closest rival, does not.
+    const lopsided = [...games("cy", "dee", "1-0", 2), ...games("dee", "cy", "1-0", 2), ...games("cy", "eve", "1-0", 11)];
+    expect(seasonAwards({ games: lopsided, tables: [], ratings: [] }).nemesis).toEqual([]);
   });
 
   it("leaves a pair out when either player is not named, and orders pairs that share a player", () => {
-    const three = [...games("ana", "bo", "1-0", 2), ...games("ana", "bo", "0-1", 2), ...games("cy", "ana", "1-0", 2), ...games("ana", "cy", "1-0", 2)];
+    const three = [...games("ana", "bo", "1-0", 8), ...games("ana", "bo", "0-1", 8), ...games("cy", "ana", "1-0", 8), ...games("ana", "cy", "1-0", 8)];
     expect(seasonAwards({ games: three, tables: [], ratings: [] }).nemesis).toEqual([
-      { one: { id: "ana", wins: 2 }, other: { id: "bo", wins: 2 }, games: 4 },
-      { one: { id: "ana", wins: 2 }, other: { id: "cy", wins: 2 }, games: 4 },
+      { one: { id: "ana", wins: 8 }, other: { id: "bo", wins: 8 }, games: 16 },
+      { one: { id: "ana", wins: 8 }, other: { id: "cy", wins: 8 }, games: 16 },
     ]);
     expect(seasonAwards({ games: three, tables: [], ratings: [], unnamed: new Set(["ana"]) }).nemesis).toEqual([]);
     expect(seasonAwards({ games: three, tables: [], ratings: [], unnamed: new Set(["bo"]) }).nemesis).toEqual([
-      { one: { id: "ana", wins: 2 }, other: { id: "cy", wins: 2 }, games: 4 },
+      { one: { id: "ana", wins: 8 }, other: { id: "cy", wins: 8 }, games: 16 },
     ]);
   });
 });

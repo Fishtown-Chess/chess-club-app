@@ -39,7 +39,7 @@ pnpm --filter rules rating-cases  # regenerate the shared rating cases
 | `time-odds.ts` | `timeOddsFor()`: suggests time odds when two paired players are far apart. A suggestion only. |
 | `glicko2.ts` | The club rating: one game, idle weeks, starting points, a full replay. |
 | `season.ts` | Season scoring rules: 10 a win, 6 a draw, 2 a loss. |
-| `season-awards.ts` | `seasonPodium()` and `seasonAwards()`: a season's top three and its four awards, for the demo. |
+| `season-awards.ts` | `seasonPodium()` and `seasonAwards()`: a season's top three and its four awards (each for a player with at least 15 rated games in the season), for the demo. |
 | `functions.ts` | The edge functions' answer types and error codes. |
 | `club.ts` | `Club`: a club's name, contact address, time zone and site. Nothing here knows which club it is for; whatever tells a time or prints a name takes the club as an argument. |
 | `calendar.ts` | A night in a calendar: the `.ics` file, the player's feed, the Google Calendar link, and the night's format line. The web's "Add to calendar" and the `calendar` and `send-emails` functions build every entry with it. |

@@ -38,8 +38,11 @@ export function seasonPodium(rows: readonly PodiumRow[]): PodiumStanding[] {
   });
 }
 
-/** Fewer rated games in a season than this is a new rating finding its level, not a gain to reward. */
-export const RATING_GAIN_MIN_GAMES = 15;
+/**
+ * An award names only a player with at least this many rated games in the season. It matters most
+ * for the rating gain, where fewer is a new rating finding its level, and it holds for all four.
+ */
+export const AWARD_MIN_GAMES = 15;
 /** A nemesis needs this many games won by one or the other. */
 export const NEMESIS_MIN_DECIDED = 3;
 /** And the two players' wins no further apart than this. */
@@ -86,7 +89,8 @@ function best<T>(items: readonly T[], order: (a: T, b: T) => number): T[] {
 }
 
 /**
- * The four awards of a season. Players level on one share it; an award nobody qualifies for is
+ * The four awards of a season, each for a player with at least AWARD_MIN_GAMES rated games in it.
+ * Players level on one share it; an award nobody qualifies for is
  * empty. Each list is in order of id, so the same season always reads the same way.
  */
 export function seasonAwards(input: SeasonAwardsInput): SeasonAwards {
@@ -94,6 +98,11 @@ export function seasonAwards(input: SeasonAwardsInput): SeasonAwards {
   const hidden = input.hidden ?? new Set<string>();
   const named = (id: string) => !unnamed.has(id);
   const shown = (id: string) => named(id) && !hidden.has(id);
+  const played = new Map<string, number>();
+  for (const game of input.games) {
+    for (const id of [game.white, game.black]) played.set(id, (played.get(id) ?? 0) + 1);
+  }
+  const eligible = (id: string) => (played.get(id) ?? 0) >= AWARD_MIN_GAMES;
   const byId = <T extends { id: string }>(list: T[]): T[] => list.sort((a, b) => a.id.localeCompare(b.id));
 
   const cameTo = new Map<string, number>();
@@ -101,16 +110,11 @@ export function seasonAwards(input: SeasonAwardsInput): SeasonAwards {
     for (const id of new Set(table)) cameTo.set(id, (cameTo.get(id) ?? 0) + 1);
   }
 
-  const played = new Map<string, number>();
-  for (const game of input.games) {
-    for (const id of [game.white, game.black]) played.set(id, (played.get(id) ?? 0) + 1);
-  }
-
   // By share of the starting rating, compared as whole numbers so two equal shares are level.
   const byShare = (a: { from: number; to: number }, b: { from: number; to: number }) => (b.to - b.from) * a.from - (a.to - a.from) * b.from;
   const risers = input.ratings
     .map((rating) => ({ ...rating, games: played.get(rating.id) ?? 0 }))
-    .filter((rating) => shown(rating.id) && rating.games >= RATING_GAIN_MIN_GAMES && rating.from > 0 && rating.to > rating.from);
+    .filter((rating) => shown(rating.id) && eligible(rating.id) && rating.from > 0 && rating.to > rating.from);
 
   const pairs = new Map<string, { one: { id: string; wins: number }; other: { id: string; wins: number }; games: number }>();
   for (const game of input.games) {
@@ -127,14 +131,16 @@ export function seasonAwards(input: SeasonAwardsInput): SeasonAwards {
     (pair) =>
       named(pair.one.id) &&
       named(pair.other.id) &&
+      eligible(pair.one.id) &&
+      eligible(pair.other.id) &&
       pair.one.wins + pair.other.wins >= NEMESIS_MIN_DECIDED &&
       apart(pair) <= NEMESIS_MAX_DIFFERENCE,
   );
 
   return {
     ratingGain: byId(best(risers, byShare)),
-    meetups: byId(best([...cameTo].filter(([id]) => named(id)).map(([id, meetups]) => ({ id, meetups })), (a, b) => b.meetups - a.meetups)),
-    games: byId(best([...played].filter(([id]) => shown(id)).map(([id, games]) => ({ id, games })), (a, b) => b.games - a.games)),
+    meetups: byId(best([...cameTo].filter(([id]) => named(id) && eligible(id)).map(([id, meetups]) => ({ id, meetups })), (a, b) => b.meetups - a.meetups)),
+    games: byId(best([...played].filter(([id]) => shown(id) && eligible(id)).map(([id, games]) => ({ id, games })), (a, b) => b.games - a.games)),
     nemesis: best(close, (a, b) => b.games - a.games || apart(a) - apart(b)).sort((a, b) => a.one.id.localeCompare(b.one.id) || a.other.id.localeCompare(b.other.id)),
   };
 }

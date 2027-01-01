@@ -2,7 +2,7 @@
 // an organizer is offered "Award the trophies", how the reveal runs, and which reveals this device
 // has watched. Who gets what is the database's (award_season()); nothing here decides it. No React
 // and no Supabase, so it is tested on its own.
-import { NEMESIS_MIN_DECIDED, RATING_GAIN_MIN_GAMES, type PodiumPlace } from "@fscc/rules";
+import { AWARD_MIN_GAMES, NEMESIS_MIN_DECIDED, type PodiumPlace } from "@fscc/rules";
 import { clubDate, formatPoints } from "../events/events";
 import type { Season, SeasonTable } from "../events/season";
 
@@ -265,7 +265,8 @@ export function awardsToConfirm(awards: readonly SeasonAward[]): { kind: AwardKi
 
 /** How each award is won, for the fold under them. The numbers are the rule's own. */
 export const HOW_THE_AWARDS_WORK: readonly string[] = [
-  `Highest rating gain is the club rating that rose the most over the season, as a share of where it started, for a player with at least ${RATING_GAIN_MIN_GAMES} rated games in it.`,
+  `Each award is for a player with at least ${AWARD_MIN_GAMES} rated games in the season.`,
+  "Highest rating gain is the club rating that rose the most over the season, as a share of where it started.",
   "Most meetups attended counts the league meetups of the season a player played in, the same number as beside their name in the table. Most rated games counts games played to a result.",
   `Arch nemesis is the two players whose games against each other came out closest to even: at least ${NEMESIS_MIN_DECIDED} of them won by one or the other, and their wins no more than one apart.`,
   "Players level on an award share it. A player who hides their rating is left out of the rating gain and the rated games. The awards are worked out once, when the trophies are awarded, and stay as they were.",
