@@ -54,8 +54,12 @@ export interface AwardGame {
 
 export interface SeasonAwardsInput {
   games: readonly AwardGame[];
-  /** How many of the season's closed meetups each player checked in to. */
-  meetups: readonly { id: string; meetups: number }[];
+  /**
+   * Who is in the table of each of the season's closed meetups: one list of players a meetup. A
+   * meetup counts for everyone in its table, as the season's table counts it, whether or not they
+   * were still checked in when it closed. A check-in alone counts for nothing.
+   */
+  tables: readonly (readonly string[])[];
   /** Each player's club rating before their first rated game of the season and after their last. */
   ratings: readonly { id: string; from: number; to: number }[];
   /** Players no award names: anyone under a ban, and a removed account's placeholder. */
@@ -67,7 +71,7 @@ export interface SeasonAwardsInput {
 export interface SeasonAwards {
   /** The biggest rise in club rating as a share of where it began. `games` is their rated games of the season. */
   ratingGain: { id: string; from: number; to: number; games: number }[];
-  /** The most meetups checked in to. */
+  /** The most of the season's closed meetups played in. */
   meetups: { id: string; meetups: number }[];
   /** The most rated games played. */
   games: { id: string; games: number }[];
@@ -91,6 +95,11 @@ export function seasonAwards(input: SeasonAwardsInput): SeasonAwards {
   const named = (id: string) => !unnamed.has(id);
   const shown = (id: string) => named(id) && !hidden.has(id);
   const byId = <T extends { id: string }>(list: T[]): T[] => list.sort((a, b) => a.id.localeCompare(b.id));
+
+  const cameTo = new Map<string, number>();
+  for (const table of input.tables) {
+    for (const id of new Set(table)) cameTo.set(id, (cameTo.get(id) ?? 0) + 1);
+  }
 
   const played = new Map<string, number>();
   for (const game of input.games) {
@@ -124,7 +133,7 @@ export function seasonAwards(input: SeasonAwardsInput): SeasonAwards {
 
   return {
     ratingGain: byId(best(risers, byShare)),
-    meetups: byId(best(input.meetups.filter((row) => named(row.id) && row.meetups > 0), (a, b) => b.meetups - a.meetups)),
+    meetups: byId(best([...cameTo].filter(([id]) => named(id)).map(([id, meetups]) => ({ id, meetups })), (a, b) => b.meetups - a.meetups)),
     games: byId(best([...played].filter(([id]) => shown(id)).map(([id, games]) => ({ id, games })), (a, b) => b.games - a.games)),
     nemesis: best(close, (a, b) => b.games - a.games || apart(a) - apart(b)).sort((a, b) => a.one.id.localeCompare(b.one.id) || a.other.id.localeCompare(b.other.id)),
   };
