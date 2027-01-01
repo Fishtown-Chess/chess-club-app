@@ -2219,6 +2219,12 @@ p[tabindex="-1"]:focus {
     white-space: nowrap;
   }
 
+  /* A day of another year has its year under it, not beside it: the column stays as narrow as
+     "Dec 25", and the opponent's name keeps its line. The cell spans its meetup's rows. */
+  .history-table .history-year {
+    display: block;
+  }
+
   /* The night's name is a 48px target all the same (rule 6): padding out, margin back. */
   .history-table .history-night-name a {
     position: relative;
