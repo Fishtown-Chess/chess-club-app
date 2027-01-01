@@ -22,6 +22,25 @@ import {
 } from "../profile/history";
 import { formatChange, type ProfileStore } from "../profile/profile";
 
+
+/**
+ * A day in the table's Date column. A day of another year carries it, "Dec 25, 2026", and on one
+ * line that took the room the opponent's name needs, so every name wrapped and a page of games no
+ * longer fitted the window. The year goes under the day instead: the cell spans its meetup's rows,
+ * so it has the height to spare. A screen reader still hears the day as one, comma and all.
+ */
+function DayInColumn({ day }: { day: string }) {
+  const year = /^(.*), (\d{4})$/.exec(day);
+  if (!year) return <>{day}</>;
+  return (
+    <>
+      {year[1]}
+      <span className="visually-hidden">, </span>
+      <span className="history-year">{year[2]}</span>
+    </>
+  );
+}
+
 /** The heading of the games, which the link under the rating goes down to, and a new page starts from. */
 export const GAMES_TITLE = "your-games";
 
@@ -152,7 +171,7 @@ function GamesTable({
                 {index === 0 && (
                   <>
                     <td className="history-date" rowSpan={ofNight.length}>
-                      {shortDayLabel(night.startsAt, now())}
+                      <DayInColumn day={shortDayLabel(night.startsAt, now())} />
                     </td>
                     <th scope="rowgroup" className="history-night-name" rowSpan={ofNight.length}>
                       <Link

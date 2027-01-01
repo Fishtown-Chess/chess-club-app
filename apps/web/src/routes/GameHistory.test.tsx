@@ -124,6 +124,18 @@ describe("the player's games", () => {
     expect(rows()).toEqual(["Round 1Priya RamanLost−30", "Round 2Sam OkaforDrew−4", "Round 1Owen FitzgeraldWon+32"]);
   });
 
+  it("puts a day's year under it in the table's Date column, and a screen reader still hears one date", async () => {
+    // A meetup of the year before: its day carries the year, which would widen the column on one line.
+    const lastYear = { ...first, id: "e0", name: "Swiss night 0", startsAt: "2025-12-19T00:00:00Z" };
+    await show("/me", { games: [game("g1", { night: second }), game("g0", { night: lastYear })], total: 2, seasons: SEASONS });
+    const dates = Array.from(document.querySelectorAll(".history-table .history-date")).filter((cell) => cell.tagName === "TD");
+    expect(dates.map((cell) => cell.textContent)).toEqual(["Nov 19", "Dec 18, 2025"]);
+    expect(dates[0]!.querySelector(".history-year")).toBeNull();
+    expect(dates[1]!.querySelector(".history-year")).toHaveTextContent("2025");
+    // The comma is there for a screen reader and drawn for nobody: the year is on its own line.
+    expect(dates[1]!.querySelector(".visually-hidden")).toHaveTextContent(",");
+  });
+
   it("asks for the first page of everything when the address says nothing", async () => {
     const { loadHistory } = await show("/me", fullPage(1, 3));
     expect(loadHistory).toHaveBeenCalledExactlyOnceWith(ALL);

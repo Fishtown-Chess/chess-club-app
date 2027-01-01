@@ -282,7 +282,7 @@ test("at 1440px the past nights are a wide list: a column each for the day, the 
   expect((await list.boundingBox())?.width).toBe(912);
   // The day under the name gives way to the day's column: the row's name says it once.
   const row = list.getByRole("link").first();
-  await expect(row).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+ Swiss \d+ rounds? Closed$/);
+  await expect(row).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+(, \d{4})? Swiss \d+ rounds? Closed$/);
   await expect(row.locator(".link-row-words .small")).toBeHidden();
   await page.screenshot({ path: test.info().outputPath("nights-1440.png"), fullPage: true });
 });
@@ -293,7 +293,7 @@ test("at 1440px the organizer's nights are a wide list, with who came in a colum
   await expect(headings(page, "night-columns")).toHaveText(["Date", "Meetup", "Format", "Players", "Rounds", "Status", ""]);
   const past = page.getByRole("region", { name: "Past" });
   expect((await past.getByRole("list").boundingBox())?.width).toBe(912);
-  await expect(past.getByRole("link").first()).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+, \d+:\d\d [AP]M Swiss \d+ played \d+ rounds? Closed$/);
+  await expect(past.getByRole("link").first()).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+(, \d{4})?, \d+:\d\d [AP]M Swiss \d+ played \d+ rounds? Closed$/);
   // The cells line up with their headings: Players over who came.
   const heading = await headings(page, "night-columns").nth(3).boundingBox();
   const cell = await past.getByRole("link").first().locator(".link-row-cell").nth(2).boundingBox();
@@ -360,13 +360,13 @@ test("at 390px the organizer's history is the phone's, as it was", async ({ page
   await historyAs(page, "organizer", "/nights", "Past meetups");
   await expect(page.locator(".wide-head")).toBeHidden();
   const row = page.locator("ul.past-nights").getByRole("link").first();
-  await expect(row).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+$/);
+  await expect(row).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+(, \d{4})?$/);
   await expect(row.locator(".link-row-cell").first()).toBeHidden();
   await page.screenshot({ path: test.info().outputPath("nights-390.png"), fullPage: true });
 
   await historyAs(page, "organizer", "/organize", "Meetups");
   await expect(page.locator(".wide-head")).toBeHidden();
-  await expect(page.getByRole("region", { name: "Past" }).getByRole("link").first()).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+, \d+ played Closed$/);
+  await expect(page.getByRole("region", { name: "Past" }).getByRole("link").first()).toHaveAccessibleName(/^Swiss night \d+ \w+day, \w+ \d+(, \d{4})?, \d+ played Closed$/);
   await page.screenshot({ path: test.info().outputPath("organize-390.png"), fullPage: true });
 
   await historyAs(page, "organizer", "/organize/came-back", "Who came back");
